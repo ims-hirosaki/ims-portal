@@ -55,7 +55,7 @@ final class TravelCsvExportService
 
             $u    = ['code' => trim((string) get_user_meta($user->ID, 'employee_code', true)), 'name' => (string) $user->display_name];
             $recs = array_merge(
-                array_values(ExpenseRepository::commutes_in_range($user->ID, $period['start'], $period['end'])),
+                ExpenseRepository::commutes_in_range($user->ID, $period['start'], $period['end']),
                 ExpenseRepository::vehicles_in_range($user->ID, $period['start'], $period['end'])
             );
             usort($recs, static fn(array $a, array $b): int => [(string) $a['work_date'], (int) ($a['expense_type'] !== 'commute'), (int) $a['id']] <=> [(string) $b['work_date'], (int) ($b['expense_type'] !== 'commute'), (int) $b['id']]);

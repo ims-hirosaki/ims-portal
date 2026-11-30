@@ -66,7 +66,7 @@ final class StatementExpenses
         }
 
         return [
-            'commute' => StatementExpensesCalculator::by_business(array_values(ExpenseRepository::commutes_in_range($user_id, $period['start'], $period['end'])), $businesses),
+            'commute' => StatementExpensesCalculator::by_business(ExpenseRepository::commutes_in_range($user_id, $period['start'], $period['end']), $businesses),
             'vehicle' => StatementExpensesCalculator::by_business(ExpenseRepository::vehicles_in_range($user_id, $period['start'], $period['end']), $businesses),
         ];
     }

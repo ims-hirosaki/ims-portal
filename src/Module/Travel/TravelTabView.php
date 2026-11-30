@@ -73,7 +73,8 @@ final class TravelTabView
         $commutes = ExpenseRepository::commutes_in_range($user_id, $start, $end);
         $by_day   = ExpenseRepository::project_minutes_by_date($user_id, $start, $end);
         $suggested = [];
-        foreach ($commutes as $date => $rec) {
+        foreach ($commutes as $rec) {
+            $date = (string) $rec['work_date'];
             if ($rec['business_id'] === null) {
                 $sg = BusinessSuggester::suggest($by_day[$date] ?? []);
                 if ($sg['basis'] === BusinessSuggester::TOP) {
@@ -152,13 +153,18 @@ final class TravelTabView
                 <td class="tv-empty" colspan="4">―</td>
             <?php else : ?>
                 <td>
-                    <?php if ($editable && !$row['is_zero']) : ?>
+                    <?php if ($editable && !$row['is_zero'] && $row['leg'] === null) : ?>
                         <select class="tv-select" data-field="commute_type" data-id="<?php echo (int) $row['record']['id']; ?>" data-current="<?php echo esc_attr((string) $row['record']['commute_type']); ?>" aria-label="往復・片道">
                             <option value="round_trip"<?php echo $row['record']['commute_type'] === 'one_way' ? '' : ' selected'; ?>>通勤（往復）</option>
                             <option value="one_way"<?php echo $row['record']['commute_type'] === 'one_way' ? ' selected' : ''; ?>>通勤（片道）</option>
                         </select>
                     <?php else : ?>
                         <?php echo esc_html($row['content']); ?>
+                    <?php endif; ?>
+                    <?php if ($editable && $row['can_split']) : ?>
+                        <button type="button" class="tv-split" data-id="<?php echo (int) $row['record']['id']; ?>">往路・復路で事業を分ける</button>
+                    <?php elseif ($editable && $row['leg'] === 'outbound') : ?>
+                        <button type="button" class="tv-merge" data-id="<?php echo (int) $row['record']['id']; ?>">分けるのをやめる</button>
                     <?php endif; ?>
                     <?php if ($row['is_zero']) : ?><span class="tv-zero-label"><?php echo esc_html($row['zero_label']); ?></span><?php endif; ?>
                 </td>

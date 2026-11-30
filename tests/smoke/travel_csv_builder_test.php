@@ -22,6 +22,11 @@ t('明細：事業未設定', B::detail_row(['business_id' => null] + $commute, 
 t('明細：削除された事業', B::detail_row(['business_id' => 99] + $commute, $u, '2026-10', null, 'floor')[6], '（削除された事業）');
 t('明細：丸め設定', B::detail_row($commute, $u, '2026-10', $biz[1], 'ceil')[10], '13');
 
+// 往路・復路に分けた通勤（4t）
+t('明細：往路', B::detail_row(['commute_leg' => 'outbound'] + $commute, $u, '2026-10', $biz[1], 'floor')[9], '往路');
+t('明細：復路', B::detail_row(['commute_leg' => 'inbound'] + $commute, $u, '2026-10', $biz[2], 'floor')[9], '復路');
+t('明細：分けていない片道は片道のまま', B::detail_row($commute, $u, '2026-10', $biz[1], 'floor')[9], '片道');
+
 // Excelの数式として実行させない
 t('数式の無害化 =', B::text('=HYPERLINK("x")'), "'=HYPERLINK(\"x\")");
 t('数式の無害化 + - @', [B::text('+1'), B::text('-1'), B::text('@a')], ["'+1", "'-1", "'@a"]);

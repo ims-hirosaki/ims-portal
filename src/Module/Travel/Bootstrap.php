@@ -14,6 +14,7 @@ if (!defined('ABSPATH')) {
  * 4a：テーブル（wp_travel_expenses・wp_gasoline_price_history）、金額計算（ExpenseCalculator）、
  * 距離の丸め設定の保存（CalcSettings）。4b：その設定画面（AdminCalcRulesPage）。
  * 4c：ガソリン単価の変更履歴と一括再計算（GasolinePriceCalculator・GasolinePriceService・AdminGasolinePricePage）。
+ * 4t：通勤を往路・復路の2件に分けて事業を選べる（CommuteEditService::split/merge・commute_leg）。
  * 4s：最終承認で事業別集計を固定し、確定後の集計表はそれを使う（StatementExpenses）。
  * 4q：根拠（出勤打刻・有給）が無くなった日の通勤レコードの削除（CommuteService。提出前の月度のみ）。
  * 4m：車両借り上げ行の修正（VehicleRentalService::update・REST・タブの「修正」）。

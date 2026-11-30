@@ -51,3 +51,5 @@
 .tv-edit { padding: 2px 10px; margin-right: 4px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: transparent; color: var(--ink, #222); font: inherit; font-size: 0.85em; cursor: pointer; }
 .tv-cancel { margin-left: 8px; padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: transparent; font: inherit; cursor: pointer; }
 .tv-ops { white-space: nowrap; }
+.tv-split, .tv-merge { margin-left: 8px; padding: 1px 8px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: transparent; color: var(--ink-soft); font: inherit; font-size: 0.8em; cursor: pointer; }
+.tv-split:disabled, .tv-merge:disabled { opacity: 0.6; cursor: default; }

@@ -82,17 +82,25 @@ final class CommuteService
 
         $decision = CommutePlanner::decide($flag, $has_clock_in);
         $mode     = CalcSettings::rounding_mode();
-        $existing = ExpenseRepository::find_commute($user_id, $work_date);
+        $existing = ExpenseRepository::commutes_for_date($user_id, $work_date);
 
-        if ($existing !== null) {
+        if ($existing !== []) {
             if (CommutePlanner::should_delete($decision)) {
                 return ExpenseRepository::delete_commutes($user_id, $work_date) ? self::RESULT_DELETED : self::RESULT_FAILED;
             }
-            $update = CommutePlanner::reconcile($existing, $decision, $mode, self::zero_business_id());
-            if ($update === null) {
-                return self::RESULT_UNCHANGED;
+            // 往路・復路に分けた日は2件。それぞれを判定に合わせて直す。
+            $result = self::RESULT_UNCHANGED;
+            foreach ($existing as $rec) {
+                $update = CommutePlanner::reconcile($rec, $decision, $mode, self::zero_business_id());
+                if ($update === null) {
+                    continue;
+                }
+                if (!ExpenseRepository::update((int) $rec['id'], $user_id, $update)) {
+                    return self::RESULT_FAILED;
+                }
+                $result = self::RESULT_UPDATED;
             }
-            return ExpenseRepository::update((int) $existing['id'], $user_id, $update) ? self::RESULT_UPDATED : self::RESULT_FAILED;
+            return $result;
         }
 
         $price = CommutePlanner::resolve_unit_price(UserRepository::get_travel_unit_price($user_id), GasolinePriceService::current_price());

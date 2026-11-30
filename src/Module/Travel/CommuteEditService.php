@@ -47,6 +47,121 @@ final class CommuteEditService
     }
 
     /**
+     * 通勤を往路・復路の2件に分ける（04 §3.3②。「出勤時は事業A・退勤時は事業B」に対応）。
+     *
+     * ・分けられるのは、往復で、0円処理でない、まだ分けていない通勤だけ。
+     * ・各件は片道（one_way）で、往路は元の行、復路は同じ内容の新しい行。事業は元の事業を両方に引き継ぐ（片方だけ変えればよい）。
+     * ・各件の金額は、往復距離の半分を丸めて計算する（往路・復路で同じ距離）。
+     * ・元の行の更新と復路の追加は1つのトランザクション。失敗したら何も変えない。
+     *
+     * @return true|\WP_Error
+     */
+    public static function split(int $user_id, int $expense_id)
+    {
+        global $wpdb;
+
+        $record = ExpenseRepository::find_by_id($expense_id, $user_id);
+        if ($record === null || $record['expense_type'] !== 'commute') {
+            return new \WP_Error('not_found', '対象の交通費が見つかりません。');
+        }
+        $locked = self::lock_error($user_id, (string) $record['work_date']);
+        if ($locked !== null) {
+            return $locked;
+        }
+        if (($record['commute_leg'] ?? null) !== null) {
+            return new \WP_Error('validation', 'この日はすでに往路・復路に分けています。');
+        }
+        if ($record['commute_type'] !== 'round_trip') {
+            return new \WP_Error('validation', '往復の通勤だけ、往路・復路に分けられます。');
+        }
+        if ((int) $record['is_zero_suppressed'] === 1) {
+            return new \WP_Error('validation', '有給・振替休の日（0円）は、往路・復路に分けられません。');
+        }
+
+        $amount = ExpenseCalculator::commute_amount((float) $record['distance_km'], 'one_way', (float) $record['unit_price'], CalcSettings::rounding_mode());
+        $inbound = [
+            'user_id'            => $user_id,
+            'work_date'          => $record['work_date'],
+            'expense_type'       => 'commute',
+            'commute_type'       => 'one_way',
+            'commute_leg'        => 'inbound',
+            'is_round_trip'      => 0,
+            'business_id'        => $record['business_id'] !== null ? (int) $record['business_id'] : null,
+            'distance_km'        => $record['distance_km'],
+            'unit_price'         => $record['unit_price'],
+            'amount'             => $amount,
+            'is_auto_generated'  => 1,
+            'is_zero_suppressed' => 0,
+        ];
+
+        $wpdb->query('START TRANSACTION');
+        $ok = ExpenseRepository::update($expense_id, $user_id, ['commute_type' => 'one_way', 'commute_leg' => 'outbound', 'amount' => $amount])
+            && ExpenseRepository::insert($inbound);
+        if (!$ok) {
+            $wpdb->query('ROLLBACK');
+            return new \WP_Error('db_error', '保存に失敗しました。何も変更していません。');
+        }
+        $wpdb->query('COMMIT');
+        return true;
+    }
+
+    /**
+     * 往路・復路の分割をやめて、1件の往復に戻す。事業は往路の事業にそろえる（復路の行は削除する）。
+     * 往路の更新と復路の削除は1つのトランザクション。
+     *
+     * @return true|\WP_Error
+     */
+    public static function merge(int $user_id, int $expense_id)
+    {
+        global $wpdb;
+
+        $record = ExpenseRepository::find_by_id($expense_id, $user_id);
+        if ($record === null || $record['expense_type'] !== 'commute') {
+            return new \WP_Error('not_found', '対象の交通費が見つかりません。');
+        }
+        $locked = self::lock_error($user_id, (string) $record['work_date']);
+        if ($locked !== null) {
+            return $locked;
+        }
+
+        $outbound = null;
+        $inbound  = null;
+        foreach (ExpenseRepository::commutes_for_date($user_id, (string) $record['work_date']) as $r) {
+            if ($r['commute_leg'] === 'outbound') {
+                $outbound = $r;
+            } elseif ($r['commute_leg'] === 'inbound') {
+                $inbound = $r;
+            }
+        }
+        if ($outbound === null || $inbound === null) {
+            return new \WP_Error('validation', 'この日は往路・復路に分けていません。');
+        }
+
+        $amount = (int) $outbound['is_zero_suppressed'] === 1
+            ? 0
+            : ExpenseCalculator::commute_amount((float) $outbound['distance_km'], 'round_trip', (float) $outbound['unit_price'], CalcSettings::rounding_mode());
+
+        $wpdb->query('START TRANSACTION');
+        $ok = ExpenseRepository::update((int) $outbound['id'], $user_id, ['commute_type' => 'round_trip', 'commute_leg' => null, 'amount' => $amount])
+            && ExpenseRepository::delete_commute_by_id((int) $inbound['id'], $user_id);
+        if (!$ok) {
+            $wpdb->query('ROLLBACK');
+            return new \WP_Error('db_error', '保存に失敗しました。何も変更していません。');
+        }
+        $wpdb->query('COMMIT');
+        return true;
+    }
+
+    /** 提出済み以降の月度なら編集できないエラーを返す（編集できるなら null）。 */
+    private static function lock_error(int $user_id, string $work_date): ?\WP_Error
+    {
+        if (!MonthlySummaryService::is_editable($user_id, SalaryCycleSettings::year_month_for_date($work_date))) {
+            return new \WP_Error('month_locked', 'この月度はすでに提出されているため、編集できません。');
+        }
+        return null;
+    }
+
+    /**
      * 期間内で事業が未設定の通勤レコードのうち、事業別時間が1事業だけの日に、その事業を設定する。
      * 提出済み以降の月度には何もしない。ベストエフォート（失敗しても画面表示は続ける）。
      */
@@ -58,7 +173,8 @@ final class CommuteEditService
         try {
             $active = self::active_business_ids();
             $by_day = ExpenseRepository::project_minutes_by_date($user_id, $start, $end);
-            foreach (ExpenseRepository::commutes_in_range($user_id, $start, $end) as $date => $rec) {
+            foreach (ExpenseRepository::commutes_in_range($user_id, $start, $end) as $rec) {
+                $date = (string) $rec['work_date'];
                 if ($rec['business_id'] !== null) {
                     continue;
                 }

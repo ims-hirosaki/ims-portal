@@ -20,6 +20,8 @@ final class RestController
 {
     private const NAMESPACE = 'ims/v1';
     private const ROUTE_COMMUTE = '/travel/commute/(?P<id>\d+)';
+    private const ROUTE_COMMUTE_SPLIT = '/travel/commute/(?P<id>\d+)/split';
+    private const ROUTE_COMMUTE_MERGE = '/travel/commute/(?P<id>\d+)/merge';
     private const ROUTE_VEHICLE = '/travel/vehicle';
     private const ROUTE_VEHICLE_ONE = '/travel/vehicle/(?P<id>\d+)';
 
@@ -49,6 +51,16 @@ final class RestController
             ],
         ]);
 
+        register_rest_route(self::NAMESPACE, self::ROUTE_COMMUTE_SPLIT, [
+            'methods'             => 'POST',
+            'callback'            => [self::class, 'handle_split_commute'],
+            'permission_callback' => [self::class, 'can_use'],
+        ]);
+        register_rest_route(self::NAMESPACE, self::ROUTE_COMMUTE_MERGE, [
+            'methods'             => 'POST',
+            'callback'            => [self::class, 'handle_merge_commute'],
+            'permission_callback' => [self::class, 'can_use'],
+        ]);
         register_rest_route(self::NAMESPACE, self::ROUTE_VEHICLE, [
             'methods'             => 'POST',
             'callback'            => [self::class, 'handle_create_vehicle'],
@@ -101,6 +113,20 @@ final class RestController
             'business_id' => $result['business_id'] !== null ? (int) $result['business_id'] : null,
             'commute_type' => (string) $result['commute_type'],
         ], 200);
+    }
+
+    /** 通勤を往路・復路の2件に分ける（本人分のみ）。 */
+    public static function handle_split_commute(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $result = CommuteEditService::split(get_current_user_id(), (int) $request->get_param('id'));
+        return is_wp_error($result) ? self::error($result) : new \WP_REST_Response(['ok' => true], 200);
+    }
+
+    /** 往路・復路の分割をやめて1件の往復に戻す（本人分のみ）。 */
+    public static function handle_merge_commute(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $result = CommuteEditService::merge(get_current_user_id(), (int) $request->get_param('id'));
+        return is_wp_error($result) ? self::error($result) : new \WP_REST_Response(['ok' => true], 200);
     }
 
     /** 車両借り上げの追加（本人分のみ）。 */

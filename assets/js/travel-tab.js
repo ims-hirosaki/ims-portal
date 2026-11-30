@@ -19,6 +19,24 @@
       return;
     }
 
+    // 往路・復路の分割（4t）：分ける／分けるのをやめる
+    table.addEventListener('click', function (e) {
+      var split = e.target.closest('.tv-split');
+      var merge = e.target.closest('.tv-merge');
+      var button = split || merge;
+      if (!button) {
+        return;
+      }
+      var message = split
+        ? 'この日の通勤を往路と復路に分けます。分けると、往路・復路それぞれに事業を選べます（金額は往復の半分ずつ）。よろしいですか？'
+        : '往路・復路に分けるのをやめて、1件の往復に戻します。事業は往路の事業にそろえます。よろしいですか？';
+      if (!window.confirm(message)) {
+        return;
+      }
+      button.disabled = true;
+      request('POST', 'travel/commute/' + button.dataset.id + (split ? '/split' : '/merge'), {}, function () { button.disabled = false; });
+    });
+
     table.addEventListener('change', function (e) {
       var select = e.target.closest('.tv-select');
       if (!select || !select.value) {

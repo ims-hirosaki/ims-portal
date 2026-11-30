@@ -99,6 +99,7 @@ $wpdb->insert('wp_attendance_logs',['user_id'=>1,'work_date'=>'2026-12-05','punc
 t('候補日（打刻のある日＋0円フラグの日。範囲外・取り消し済み・半日休のみは除く）', \IMS\Module\Travel\ExpenseRepository::candidate_dates(1,'2026-12-01','2026-12-15'), ['2026-12-01','2026-12-02','2026-12-03']);
 C::sync_period(1,'2026-12-01','2026-12-15');
 $in=\IMS\Module\Travel\ExpenseRepository::commutes_in_range(1,'2026-12-01','2026-12-31');
+$in=array_column($in,null,'work_date'); // 日付をキーにする
 t('期間内の3日ぶんだけ作られる', array_keys($in), ['2026-12-01','2026-12-02','2026-12-03']);
 t('有給は0円', [$in['2026-12-02']['amount'],$in['2026-12-02']['is_zero_suppressed']], ['0','1']);
 C::sync_period(1,'2026-12-01','2026-12-15');

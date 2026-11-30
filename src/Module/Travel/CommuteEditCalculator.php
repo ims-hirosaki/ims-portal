@@ -36,6 +36,9 @@ final class CommuteEditCalculator
         }
 
         if ($commute_type !== null) {
+            if (($record['commute_leg'] ?? null) !== null) {
+                return ['error' => ['validation', '往路・復路に分けている日は、往復／片道を変えられません。分けるのをやめてから変更してください。']];
+            }
             if (!in_array($commute_type, self::TYPES, true)) {
                 return ['error' => ['validation', '往復／片道の指定が正しくありません。']];
             }
