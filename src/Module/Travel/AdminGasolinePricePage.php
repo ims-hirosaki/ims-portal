@@ -87,10 +87,14 @@ final class AdminGasolinePricePage
     }
 
     /**
-     * @param array<string, mixed>|null $preview 確認画面のとき、GasolinePriceService::preview() の結果
+     * メニューの画面として WordPress が呼ぶときは、引数に空文字が渡される（do_action の仕様）。
+     * そのため引数に型は付けず、配列のときだけ確認画面として扱う。
+     *
+     * @param mixed $preview 確認画面のとき、GasolinePriceService::preview() の結果（配列）
      */
-    public static function render(?array $preview = null): void
+    public static function render($preview = null): void
     {
+        $preview = is_array($preview) ? $preview : null;
         self::guard();
 
         $notice  = sanitize_key($_GET['ims_notice'] ?? '');
