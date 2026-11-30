@@ -32,6 +32,8 @@ final class VehicleTabCalculator
                 'from'      => (string) $r['route_from'],
                 'to'        => (string) $r['route_to'],
                 'is_round'  => $round,
+                'distance_km' => number_format((float) $r['distance_km'], 2, '.', ''), // 入力した片道距離（編集フォームの初期値）
+                'business_id' => $bid,
                 'distance'  => ExpenseCalculator::vehicle_distance((float) $r['distance_km'], $round, $mode),
                 'amount'    => (int) $r['amount'],
             ];

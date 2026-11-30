@@ -43,6 +43,44 @@ final class VehicleRentalService
         return $row;
     }
 
+    /**
+     * 既存の借り上げの修正（日付・区間・距離・往復・事業）。
+     *
+     * ・単価は変えない（保存済みの単価で計算し直す。単価の変更はガソリン単価の変更画面で行う）。
+     * ・日付を別の月度に動かす場合は、元の月度も新しい月度も編集できる状態であること。
+     * ・今の事業が停止中でも、その事業のままなら他の項目を直せる。
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>|\WP_Error 成功時は更新後のレコード
+     */
+    public static function update(int $user_id, int $expense_id, array $input)
+    {
+        $record = ExpenseRepository::find_by_id($expense_id, $user_id);
+        if ($record === null || $record['expense_type'] !== 'vehicle_rental') {
+            return new \WP_Error('not_found', '対象の借り上げが見つかりません。');
+        }
+
+        $active = CommuteEditService::active_business_ids();
+        if ($record['business_id'] !== null) {
+            $active[(int) $record['business_id']] = true;
+        }
+        $result = VehicleRentalCalculator::build_row($user_id, $input, $active, number_format((float) $record['unit_price'], 2, '.', ''), CalcSettings::rounding_mode());
+        if (isset($result['error'])) {
+            return new \WP_Error($result['error'][0], $result['error'][1]);
+        }
+        $row = $result['row'];
+
+        if (!self::is_editable($user_id, (string) $record['work_date']) || !self::is_editable($user_id, (string) $row['work_date'])) {
+            return new \WP_Error('month_locked', 'この月度はすでに提出されているため、編集できません。');
+        }
+
+        $columns = array_intersect_key($row, array_flip(['work_date', 'route_from', 'route_to', 'is_round_trip', 'business_id', 'distance_km', 'amount']));
+        if (!ExpenseRepository::update($expense_id, $user_id, $columns)) {
+            return new \WP_Error('db_error', '保存に失敗しました。');
+        }
+        return ExpenseRepository::find_by_id($expense_id, $user_id) ?? $record;
+    }
+
     /** @return true|\WP_Error */
     public static function delete(int $user_id, int $expense_id)
     {

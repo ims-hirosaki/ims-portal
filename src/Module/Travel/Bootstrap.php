@@ -14,6 +14,7 @@ if (!defined('ABSPATH')) {
  * 4a：テーブル（wp_travel_expenses・wp_gasoline_price_history）、金額計算（ExpenseCalculator）、
  * 距離の丸め設定の保存（CalcSettings）。4b：その設定画面（AdminCalcRulesPage）。
  * 4c：ガソリン単価の変更履歴と一括再計算（GasolinePriceCalculator・GasolinePriceService・AdminGasolinePricePage）。
+ * 4m：車両借り上げ行の修正（VehicleRentalService::update・REST・タブの「修正」）。
  * 4l：印刷用の交通費・車両借り上げ明細（TravelPrintPage。確定済みの月度だけ）。
  * 4k：確定済みデータの交通費・車両借り上げCSV（TravelCsvBuilder・TravelCsvExportService・TravelCsvExportPage）。
  * 4j：管理者の確認画面（勤怠管理 > 勤務表の確認）に交通費・車両借り上げのタブ（閲覧のみ。TravelTabView・VehicleTabView を読み取り専用で再利用）。

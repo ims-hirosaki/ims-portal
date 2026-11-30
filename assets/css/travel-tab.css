@@ -48,3 +48,6 @@
 .tv-submit { padding: 6px 18px; border: 0; border-radius: var(--r-sm, 8px); background: var(--ink, #222); color: #fff; font: inherit; cursor: pointer; }
 .tv-submit:disabled, .tv-delete:disabled { opacity: 0.6; cursor: default; }
 .tv-delete { padding: 2px 10px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: transparent; color: #A8412E; font: inherit; font-size: 0.85em; cursor: pointer; }
+.tv-edit { padding: 2px 10px; margin-right: 4px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: transparent; color: var(--ink, #222); font: inherit; font-size: 0.85em; cursor: pointer; }
+.tv-cancel { margin-left: 8px; padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: transparent; font: inherit; cursor: pointer; }
+.tv-ops { white-space: nowrap; }

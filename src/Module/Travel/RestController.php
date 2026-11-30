@@ -55,9 +55,16 @@ final class RestController
             'permission_callback' => [self::class, 'can_use'],
         ]);
         register_rest_route(self::NAMESPACE, self::ROUTE_VEHICLE_ONE, [
-            'methods'             => 'DELETE',
-            'callback'            => [self::class, 'handle_delete_vehicle'],
-            'permission_callback' => [self::class, 'can_use'],
+            [
+                'methods'             => 'POST',
+                'callback'            => [self::class, 'handle_update_vehicle'],
+                'permission_callback' => [self::class, 'can_use'],
+            ],
+            [
+                'methods'             => 'DELETE',
+                'callback'            => [self::class, 'handle_delete_vehicle'],
+                'permission_callback' => [self::class, 'can_use'],
+            ],
         ]);
     }
 
@@ -101,6 +108,14 @@ final class RestController
     {
         $p = $request->get_json_params();
         $result = VehicleRentalService::create(get_current_user_id(), is_array($p) ? $p : []);
+        return is_wp_error($result) ? self::error($result) : new \WP_REST_Response(['ok' => true, 'amount' => (int) $result['amount']], 200);
+    }
+
+    /** 車両借り上げの修正（本人分のみ・提出前の月度だけ）。 */
+    public static function handle_update_vehicle(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $p = $request->get_json_params();
+        $result = VehicleRentalService::update(get_current_user_id(), (int) $request->get_param('id'), is_array($p) ? $p : []);
         return is_wp_error($result) ? self::error($result) : new \WP_REST_Response(['ok' => true, 'amount' => (int) $result['amount']], 200);
     }
 
