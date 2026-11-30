@@ -48,3 +48,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `travel_csv_builder_test.php` | 4k 交通費CSVの行の組み立て（`TravelCsvBuilder`。Excelの数式の無害化・BOM・集計） |
 | `db/travel_csv_export_test.php` | 4k 交通費CSVの出力対象（実DB）：確定済みだけ・社員番号順・期間内だけ |
 | `db/travel_print_test.php` | 4l 印刷用の交通費・車両借り上げ明細（実DB）：確定済みだけ・1人1ページ・事業の色・集計・エスケープ |
+| `db/schema_v14_test.php` | 4r DB_VERSION 14（実DB）：列の追加（snapshot_travel・commute_leg）が通り、旧テーブルへの追加でも既存の行が残る |

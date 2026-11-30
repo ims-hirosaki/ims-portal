@@ -1,7 +1,7 @@
 # IMS Hirosaki 実装 引き継ぎ書（Phase 4m 完了 / モジュール04 の主要部分）
 
 - 対象プラグイン：`ims-portal`
-- バージョン：**0.9.12-phase4m**（DB_VERSION = **13**）
+- バージョン：**0.9.17-phase4r**（DB_VERSION = **14**。4n〜4r は §10 に追記）
 - 作成日：2026-11-30
 - 前提：前回の引き継ぎ書は `引き継ぎ書_phase3p.md`。その後、`main` では 3q（有給日・退勤時の事業別時間の自動割り当て）が入り、
   このブランチ（`claude/eloquent-sagan-74eb0x`）で **モジュール04（交通費・車両借上げ）を 4a〜4m の13スライス**で実装した。
@@ -167,6 +167,7 @@
 
 ### 実機で未確認（4a〜4m すべて。デプロイ後にユーザーへ確認を依頼する）
 - **DB_VERSION 13**：wp-admin で `ims_db_version` が 13 になり、`wp_travel_expenses`・`wp_gasoline_price_history` が**実在する**か（`Installer` は DDL の失敗を見ない。引き継ぎ書 phase3p §4②）。
+- **DB_VERSION 14**（4r）：`ims_db_version` が 14 になり、`wp_monthly_summary.snapshot_travel` と `wp_travel_expenses.commute_leg` の**2列が実在する**か（既存テーブルへの列追加。dbDelta が反映する）。
 - 4b：ポータル設定に「交通費の計算ルール」が出る・保存できる・社員権限では開けない。
 - 4c：確認画面の件数、実行後の履歴、確定済みの月が変わらない。
 - 4d：出勤打刻をした日の `wp_travel_expenses` に行ができる。有給フラグを付けた日が0円で作られる。
@@ -215,3 +216,19 @@
 - **ブランチ**：`claude/eloquent-sagan-74eb0x`。**まだ PR にしていない。**マージ済みになったら、最新の `main` から作り直して次の作業をする。
 - **push すると即デプロイされる**（`main` へのマージ後）。DB_VERSION を上げた場合は、デプロイ後に `ims_db_version` の確認を依頼する。
 - **指示が「4n に進んでください」のように番号だけのとき**は、直前の提案を確認のうえ進める。決められない設計判断（§8）はユーザーに確認する。
+
+---
+
+## 10. 4n 以降の追記（2026-11-30）
+
+| スライス | 内容 | Ver |
+|---|---|---|
+| 4n | この引き継ぎ書の作成 | 0.9.13 |
+| 4o | ガソリン単価の一括再計算で、個別の交通費単価がある社員を対象外にする | 0.9.14 |
+| 4p | 0円処理の日（有給・振替休）の通勤費に、有給用の既定の事業を自動で入れる | 0.9.15 |
+| 4q | 根拠（出勤打刻・有給）が無くなった日の通勤レコードを削除（提出前の月度のみ） | 0.9.16 |
+| 4r | **DB_VERSION 13→14**：`wp_monthly_summary.snapshot_travel`（json・NULL可）、`wp_travel_expenses.commute_leg`（enum('outbound','inbound')・NULL可）を列追加。**列の追加だけで、まだ使っていない**（4s・4t で使う） | 0.9.17 |
+
+- `commute_leg` は要件定義書 §5.1 のDDLに無い追加列。`snapshot_travel` は §3.4 の「スナップショットに含めて固定」に対応する追加列。
+  要件定義書への反映はユーザー確認待ち。
+- 確定の取り消し記録（`wp_monthly_confirmation_cancellations`）には、`snapshot_travel` の写しは持たせない（交通費・借り上げは確定中ロックされており、実データから再計算できるため）。

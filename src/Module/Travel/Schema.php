@@ -25,12 +25,15 @@ final class Schema
         $charset = $wpdb->get_charset_collate();
 
         // 交通費・借上げ明細（§5.1）。確定済みの月は変更・削除しない（§7.2・§7.3）。
+        // commute_leg は要件定義書のDDLに無い追加列（DB_VERSION 14。ユーザー確認済みの「往路・復路の事業分割」用。§3.3②）。
+        // 往路・復路に分けた通勤の、往路（outbound）か復路（inbound）かを表す。分けない通常の通勤・車両借り上げは NULL。
         $ddls[] = "CREATE TABLE {$p}travel_expenses (
   id int(11) NOT NULL AUTO_INCREMENT,
   user_id bigint(20) unsigned NOT NULL,
   work_date date NOT NULL,
   expense_type enum('commute','vehicle_rental') NOT NULL,
   commute_type enum('round_trip','one_way') DEFAULT 'round_trip',
+  commute_leg enum('outbound','inbound') DEFAULT NULL,
   route_from varchar(200) DEFAULT NULL,
   route_to varchar(200) DEFAULT NULL,
   is_round_trip tinyint(1) NOT NULL DEFAULT 0,
