@@ -25,7 +25,9 @@ spl_autoload_register(function($c){ if(str_starts_with($c,'IMS\\')){ $p=IMS_SMOK
 use IMS\Module\Travel\CommuteService as C;
 use IMS\Module\Travel\GasolinePriceService;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
-foreach (['travel_expenses','gasoline_price_history','monthly_summary','daily_attendance','attendance_logs'] as $t) $wpdb->query("DELETE FROM wp_$t");
+foreach (['travel_expenses','gasoline_price_history','monthly_summary','daily_attendance','attendance_logs','businesses'] as $t) $wpdb->query("DELETE FROM wp_$t");
+$wpdb->insert('wp_businesses',['business_code'=>'honsha','business_name'=>'本社業務','color_code'=>'#1E3A5F','is_active'=>1,'sort_order'=>1,'is_default_for_paid_leave'=>1]);
+$PL=(int)$wpdb->get_var('SELECT MAX(business_id) FROM wp_businesses');
 
 $punch=function($uid,$date,$type='clock_in') use($wpdb){ $wpdb->insert('wp_attendance_logs',['user_id'=>$uid,'work_date'=>$date,'punch_type'=>$type,'punched_at'=>"$date 09:00:00"]); };
 $flag=function($uid,$date,$fl) use($wpdb){ $wpdb->insert('wp_daily_attendance',['user_id'=>$uid,'work_date'=>$date,'attendance_flag'=>$fl,'scheduled_minutes'=>480]); };
@@ -47,7 +49,7 @@ $punch(2,'2026-10-01'); t('距離未登録は作らない', [C::sync_day(2,'2026
 // 有給（打刻なし）→ 0円で作成
 $flag(1,'2026-10-03','paid_leave');
 t('有給は0円で作成', C::sync_day(1,'2026-10-03'), 'created');
-$r=$rows(1,'2026-10-03'); t('有給の内容', [$r[0]['amount'],$r[0]['is_zero_suppressed']], ['0','1']);
+$r=$rows(1,'2026-10-03'); t('有給の内容（有給用の既定の事業が入る）', [$r[0]['amount'],$r[0]['is_zero_suppressed'],$r[0]['business_id']], ['0','1',(string)$PL]);
 // 半日休 → 全額
 $punch(1,'2026-10-04'); $flag(1,'2026-10-04','half_day_am'); C::sync_day(1,'2026-10-04');
 t('半日休は全額', $rows(1,'2026-10-04')[0]['amount'], '648');
@@ -55,11 +57,19 @@ t('半日休は全額', $rows(1,'2026-10-04')[0]['amount'], '648');
 $flag(1,'2026-10-05','none'); $punch(1,'2026-10-05'); C::sync_day(1,'2026-10-05');
 $wpdb->query("UPDATE wp_daily_attendance SET attendance_flag='paid_leave' WHERE user_id=1 AND work_date='2026-10-05'");
 t('通常日が有給に → 更新', C::sync_day(1,'2026-10-05'), 'updated');
-t('0円になる', [$rows(1,'2026-10-05')[0]['amount'],$rows(1,'2026-10-05')[0]['is_zero_suppressed']], ['0','1']);
+t('0円になる＋事業が自動で入る', [$rows(1,'2026-10-05')[0]['amount'],$rows(1,'2026-10-05')[0]['is_zero_suppressed'],$rows(1,'2026-10-05')[0]['business_id']], ['0','1',(string)$PL]);
 // 有給が戻った（打刻あり）→ 計算し直し
 $wpdb->query("UPDATE wp_daily_attendance SET attendance_flag='none' WHERE user_id=1 AND work_date='2026-10-05'");
 t('有給が戻ると更新', C::sync_day(1,'2026-10-05'), 'updated');
-t('金額が戻る', [$rows(1,'2026-10-05')[0]['amount'],$rows(1,'2026-10-05')[0]['is_zero_suppressed']], ['648','0']);
+t('金額が戻る＋自動で入れた事業は未設定に戻る', [$rows(1,'2026-10-05')[0]['amount'],$rows(1,'2026-10-05')[0]['is_zero_suppressed'],$rows(1,'2026-10-05')[0]['business_id']], ['648','0',null]);
+// 4p より前に作られた0円で事業未設定の行は、同期で既定の事業が入る
+$wpdb->query("UPDATE wp_travel_expenses SET amount=0,is_zero_suppressed=1,business_id=NULL WHERE user_id=1 AND work_date='2026-10-03'");
+t('0円で事業未設定の行に既定の事業が入る', [C::sync_day(1,'2026-10-03'),$rows(1,'2026-10-03')[0]['business_id']], ['updated',(string)$PL]);
+// 既定の事業が停止中なら入れない
+$wpdb->query("UPDATE wp_travel_expenses SET business_id=NULL WHERE user_id=1 AND work_date='2026-10-03'");
+$wpdb->query("UPDATE wp_businesses SET is_active=0");
+t('既定の事業が停止中なら未設定のまま', [C::sync_day(1,'2026-10-03'),$rows(1,'2026-10-03')[0]['business_id']], ['unchanged',null]);
+$wpdb->query("UPDATE wp_businesses SET is_active=1");
 
 // スタッフの編集（片道・事業）は上書きしない
 $wpdb->query("UPDATE wp_travel_expenses SET commute_type='one_way', amount=324, business_id=1 WHERE user_id=1 AND work_date='2026-10-01'");

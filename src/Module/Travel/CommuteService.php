@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IMS\Module\Travel;
 
+use IMS\Module\Attendance\BusinessRepository;
 use IMS\Module\Attendance\DailyAttendanceRepository;
 use IMS\Module\Attendance\MonthlySummaryService;
 use IMS\Module\Attendance\SalaryCycleSettings;
@@ -82,7 +83,7 @@ final class CommuteService
         $existing = ExpenseRepository::find_commute($user_id, $work_date);
 
         if ($existing !== null) {
-            $update = CommutePlanner::reconcile($existing, $decision, $mode);
+            $update = CommutePlanner::reconcile($existing, $decision, $mode, self::zero_business_id());
             if ($update === null) {
                 return self::RESULT_UNCHANGED;
             }
@@ -90,10 +91,24 @@ final class CommuteService
         }
 
         $price = CommutePlanner::resolve_unit_price(UserRepository::get_travel_unit_price($user_id), GasolinePriceService::current_price());
-        $row   = CommutePlanner::new_record($user_id, $work_date, $decision, UserRepository::get_commute_one_way_km($user_id), $price, $mode);
+        $row   = CommutePlanner::new_record($user_id, $work_date, $decision, UserRepository::get_commute_one_way_km($user_id), $price, $mode, self::zero_business_id());
         if ($row === null) {
             return self::RESULT_UNCHANGED;
         }
         return ExpenseRepository::insert($row) ? self::RESULT_CREATED : self::RESULT_FAILED;
+    }
+
+    /**
+     * 0円処理の日（有給・振替休）に自動で入れる事業 ＝ 03 の「有給日のデフォルト事業」（事業マスタ）。
+     * 未設定・無効な事業なら null（未設定のまま。0円なので提出はブロックしない）。
+     */
+    private static function zero_business_id(): ?int
+    {
+        $default = BusinessRepository::default_for_paid_leave();
+        if ($default === null) {
+            return null;
+        }
+        $id = (int) $default['business_id'];
+        return isset(CommuteEditService::active_business_ids()[$id]) ? $id : null;
     }
 }

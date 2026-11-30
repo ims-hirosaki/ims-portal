@@ -37,7 +37,7 @@ t('距離未登録は生成しない', P::new_record(5, '2026-10-01', 'full', 0.
 t('生成しない判定', P::new_record(5, '2026-10-01', 'none', 12.4, '27.00', 'floor'), null);
 t('単価なしは0円で生成', P::new_record(5, '2026-10-01', 'full', 12.4, '0.00', 'floor')['amount'], 0);
 
-$ex = fn($amt, $z, $ct = 'round_trip') => ['amount' => $amt, 'is_zero_suppressed' => $z, 'distance_km' => '24.80', 'commute_type' => $ct, 'unit_price' => '27.00'];
+$ex = fn($amt, $z, $ct = 'round_trip', $bid = 1) => ['amount' => $amt, 'is_zero_suppressed' => $z, 'distance_km' => '24.80', 'commute_type' => $ct, 'unit_price' => '27.00', 'business_id' => $bid];
 t('既存・通常のまま全額 → 触らない', P::reconcile($ex(648, 0), 'full', 'floor'), null);
 t('既存・スタッフが片道に変更済み → 触らない', P::reconcile($ex(324, 0, 'one_way'), 'full', 'floor'), null);
 t('既存・欠勤判定になっても触らない', P::reconcile($ex(648, 0), 'none', 'floor'), null);
@@ -46,4 +46,15 @@ t('既存・すでに0円 → 触らない', P::reconcile($ex(0, 1), 'zero', 'fl
 t('既存・有給が取り消された → 計算し直す', P::reconcile($ex(0, 1), 'full', 'floor'), ['amount' => 648, 'is_zero_suppressed' => 0]);
 t('既存・0円で片道のまま戻す', P::reconcile($ex(0, 1, 'one_way'), 'full', 'floor'), ['amount' => 324, 'is_zero_suppressed' => 0]);
 t('既存・0円で打刻なしに戻った → そのまま', P::reconcile($ex(0, 1), 'none', 'floor'), null);
+// 0円処理の日は有給用の既定の事業を自動で入れる（4p）。既定の事業のID = 5 とする
+t('新規 0円処理：既定の事業が入る', P::new_record(5, '2026-10-01', 'zero', 12.4, '27.00', 'floor', 5)['business_id'], 5);
+t('新規 通常の日：事業は未設定のまま（既定の事業は入れない）', P::new_record(5, '2026-10-01', 'full', 12.4, '27.00', 'floor', 5)['business_id'], null);
+t('新規 0円処理：既定の事業が無ければ未設定', P::new_record(5, '2026-10-01', 'zero', 12.4, '27.00', 'floor', null)['business_id'], null);
+t('既存・有給になった（事業あり）→ 0円にするが事業は変えない', P::reconcile($ex(648, 0, 'round_trip', 2), 'zero', 'floor', 5), ['amount' => 0, 'is_zero_suppressed' => 1]);
+t('既存・有給になった（事業未設定）→ 0円＋既定の事業', P::reconcile($ex(648, 0, 'round_trip', null), 'zero', 'floor', 5), ['amount' => 0, 'is_zero_suppressed' => 1, 'business_id' => 5]);
+t('既存・0円のまま事業未設定（4p より前の行）→ 既定の事業だけ入れる', P::reconcile($ex(0, 1, 'round_trip', null), 'zero', 'floor', 5), ['business_id' => 5]);
+t('既存・0円で事業も設定済み → 触らない', P::reconcile($ex(0, 1, 'round_trip', 2), 'zero', 'floor', 5), null);
+t('既存・0円で既定の事業が無い → 触らない', P::reconcile($ex(0, 1, 'round_trip', null), 'zero', 'floor', null), null);
+t('既存・有給が取り消された、事業は自動で入れた既定の事業 → 未設定に戻す', P::reconcile($ex(0, 1, 'round_trip', 5), 'full', 'floor', 5), ['amount' => 648, 'is_zero_suppressed' => 0, 'business_id' => null]);
+t('既存・有給が取り消された、事業は手で選んだ別の事業 → そのまま', P::reconcile($ex(0, 1, 'round_trip', 2), 'full', 'floor', 5), ['amount' => 648, 'is_zero_suppressed' => 0]);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

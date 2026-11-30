@@ -47,10 +47,11 @@ final class CommutePlanner
     /**
      * 新しい通勤レコード（business_id は NULL＝要選択。サジェストは画面側）。
      * 通勤の片道距離が未登録（0以下）なら生成しない（null）。
+     * 0円処理の日（有給・振替休）は、事業の未設定を残さないよう $zero_business_id（有給用の既定の事業）を入れる。
      *
      * @return array<string, mixed>|null
      */
-    public static function new_record(int $user_id, string $work_date, string $decision, float $one_way_km, string $unit_price, string $mode): ?array
+    public static function new_record(int $user_id, string $work_date, string $decision, float $one_way_km, string $unit_price, string $mode, ?int $zero_business_id = null): ?array
     {
         if ($decision === self::NONE || $one_way_km <= 0) {
             return null;
@@ -64,7 +65,7 @@ final class CommutePlanner
             'expense_type'       => 'commute',
             'commute_type'       => 'round_trip',
             'is_round_trip'      => 0,
-            'business_id'        => null,
+            'business_id'        => $zero ? $zero_business_id : null,
             'distance_km'        => number_format($round_trip_km, 2, '.', ''),
             'unit_price'         => $unit_price,
             'amount'             => $zero ? 0 : ExpenseCalculator::commute_amount($round_trip_km, 'round_trip', (float) $unit_price, $mode),
@@ -77,21 +78,32 @@ final class CommutePlanner
      * 既にある通勤レコードを、いまの判定に合わせて直す更新内容（変更なしなら null）。
      * ・0円処理にすべき日 → 0円にする（スタッフが手で変えていても。§3.1 の有給連動と同じ扱い）
      * ・0円処理だった日が通常の日に戻った → 保存済みの距離・往復/片道・単価で金額を計算し直す
+     *   （自動で入れた有給用の事業のままだと実際の従事先と違うので、事業は未設定に戻す）
+     * ・事業が未設定の0円処理の日 → 有給用の既定の事業を入れる
      * ・それ以外は触らない（スタッフの編集を上書きしない）
      *
      * @param array<string, mixed> $existing
+     * @param int|null $zero_business_id 有給用の既定の事業（0円処理の日に自動で入れる事業）
      * @return array<string, mixed>|null
      */
-    public static function reconcile(array $existing, string $decision, string $mode): ?array
+    public static function reconcile(array $existing, string $decision, string $mode, ?int $zero_business_id = null): ?array
     {
         $zeroed = (int) $existing['is_zero_suppressed'] === 1;
 
         if ($decision === self::ZERO) {
-            return $zeroed && (int) $existing['amount'] === 0 ? null : ['amount' => 0, 'is_zero_suppressed' => 1];
+            $update = $zeroed && (int) $existing['amount'] === 0 ? [] : ['amount' => 0, 'is_zero_suppressed' => 1];
+            if ($existing['business_id'] === null && $zero_business_id !== null) {
+                $update['business_id'] = $zero_business_id;
+            }
+            return $update === [] ? null : $update;
         }
         if ($decision === self::FULL && $zeroed) {
             $amount = ExpenseCalculator::commute_amount((float) $existing['distance_km'], (string) $existing['commute_type'], (float) $existing['unit_price'], $mode);
-            return ['amount' => $amount, 'is_zero_suppressed' => 0];
+            $update = ['amount' => $amount, 'is_zero_suppressed' => 0];
+            if ($zero_business_id !== null && $existing['business_id'] !== null && (int) $existing['business_id'] === $zero_business_id) {
+                $update['business_id'] = null;
+            }
+            return $update;
         }
         return null;
     }
