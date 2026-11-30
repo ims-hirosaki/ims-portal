@@ -52,3 +52,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/travel_snapshot_test.php` | 4s 事業別集計のスナップショット（実DB）：最終承認で固定・確定後は固定値・取り消しで空に戻る（03の最終承認・取り消しまで通す） |
 | `db/commute_split_test.php` | 4t 往路・復路の事業分割（実DB）：分ける・やめる・事業の選択・同期（0円処理・削除）・提出チェック・ロック |
 | `admin_page_callbacks_test.php` | 4u 実機で見つけた不具合の回帰：メニューの画面は WordPress が空文字の引数つきで呼ぶ（型エラーにならない） |
+| `travel_print_access_test.php` | 4v 実機で見つけた不具合の回帰：approver が交通費の印刷（1人分）を開ける（wp-admin の限定開放） |

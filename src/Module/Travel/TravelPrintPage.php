@@ -34,6 +34,24 @@ final class TravelPrintPage
     public static function init(): void
     {
         add_action('admin_post_' . self::ACTION, [self::class, 'handle']);
+        add_filter('ims_wp_admin_limited_access', [self::class, 'limited_access'], 10, 2);
+    }
+
+    /**
+     * approver は wp-admin に入れない（00 §4.3）が、勤務表の確認から開く1人分の印刷だけは通す
+     * （03 の印刷用勤務表と同じ。ユーザー確認済みの例外の範囲内）。印刷できる社員・月度は handle() の権限チェックで絞る
+     * （担当する社員の確定済みの月度だけ。全員分は人事管理担当者以上のみ）。
+     *
+     * @param array{pages: array<int, string>, actions: array<int, string>} $allow
+     * @return array{pages: array<int, string>, actions: array<int, string>}
+     */
+    public static function limited_access(array $allow, \WP_User $user): array
+    {
+        if (!$user->has_cap(self::CAP)) {
+            return $allow;
+        }
+        $allow['actions'] = array_merge($allow['actions'] ?? [], [self::ACTION]);
+        return $allow;
     }
 
     /** 印刷用ページのURL。$user_id = 0 は確定済み全員分。 */
