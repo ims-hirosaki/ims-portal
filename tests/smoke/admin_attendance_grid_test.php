@@ -73,6 +73,7 @@ t('ステータス表示', str_contains($h,'ag-status-submitted') && str_contain
 t('印刷ボタン（1人分）', str_contains($h,'action=ims_attendance_print') && str_contains($h,'user_id=2'), true);
 t('編集モーダルは出さない', str_contains($h,'ag-modal'), false);
 t('タブ：勤怠が選択中', str_contains($h,'ag-tab is-current" href="/wp-admin/admin.php?page=ims-attendance-grid&amp;user_id=2&amp;ym=2026-09"'), true);
+t('タブ：交通費・車両借り上げのリンク（04）', str_contains($h,'user_id=2&amp;ym=2026-09&amp;tab=travel">交通費</a>') && str_contains($h,'user_id=2&amp;ym=2026-09&amp;tab=vehicle">車両借り上げ</a>'), true);
 $h=page(['user_id'=>'2','ym'=>'2026-09','tab'=>'statement']);
 t('集計表タブ：集計表を出しグリッドは出さない', str_contains($h,'class="ag-statement"') && !str_contains($h,'class="ag-table"'), true);
 t('集計表タブ：月送りでタブを保つ', str_contains($h,'ym=2026-10&amp;tab=statement'), true);

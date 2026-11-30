@@ -26,6 +26,15 @@ final class TravelTabView
     public static function init(): void
     {
         add_action('wp_enqueue_scripts', [self::class, 'enqueue'], 25);
+        add_action('admin_enqueue_scripts', [self::class, 'enqueue_admin'], 20);
+    }
+
+    /** 管理者の確認画面（勤怠管理 > 勤務表の確認）でも同じ見た目にする（4j）。 */
+    public static function enqueue_admin(string $hook): void
+    {
+        if (str_contains($hook, 'ims-attendance-grid')) {
+            wp_enqueue_style('ims-travel-tab', IMS_PORTAL_URL . 'assets/css/travel-tab.css', ['ims-attendance-statement'], IMS_PORTAL_VERSION);
+        }
     }
 
     public static function enqueue(): void
@@ -41,9 +50,12 @@ final class TravelTabView
         wp_enqueue_script('ims-travel-tab', IMS_PORTAL_URL . 'assets/js/travel-tab.js', ['ims-portal-js'], IMS_PORTAL_VERSION, true);
     }
 
-    public static function render(int $user_id, string $year_month, string $start, string $end): void
+    /**
+     * @param bool $read_only 管理者の確認画面（wp-admin。4j）。何も書き込まず（通勤費の作り足し・事業の自動設定もしない）、編集部品も出さない。
+     */
+    public static function render(int $user_id, string $year_month, string $start, string $end, bool $read_only = false): void
     {
-        $editable = MonthlySummaryService::is_editable($user_id, $year_month);
+        $editable = !$read_only && MonthlySummaryService::is_editable($user_id, $year_month);
         if ($editable) {
             CommuteService::sync_period($user_id, $start, $end);
             CommuteEditService::auto_assign_business($user_id, $year_month, $start, $end); // 事業が1つだけの日は自動で設定

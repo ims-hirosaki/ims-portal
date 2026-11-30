@@ -30,6 +30,8 @@ final class AdminAttendanceGridPage
 
     /** 集計表タブ（3l）。スタッフ画面の ?tab=statement と同じ値。 */
     private const TAB_STATEMENT = 'statement';
+    private const TAB_TRAVEL    = 'travel';  // 04（交通費。4j）
+    private const TAB_VEHICLE   = 'vehicle'; // 04（車両借り上げ。4j）
 
     public static function init(): void
     {
@@ -69,7 +71,7 @@ final class AdminAttendanceGridPage
             'user_id' => $user_id,
             'ym'      => $year_month,
         ];
-        if ($tab === self::TAB_STATEMENT) {
+        if (in_array($tab, [self::TAB_STATEMENT, self::TAB_TRAVEL, self::TAB_VEHICLE], true)) {
             $args['tab'] = $tab;
         }
         return add_query_arg($args, admin_url('admin.php'));
@@ -79,7 +81,7 @@ final class AdminAttendanceGridPage
     private static function resolve_tab(): string
     {
         $tab = isset($_GET['tab']) ? sanitize_key(wp_unslash((string) $_GET['tab'])) : '';
-        return $tab === self::TAB_STATEMENT ? self::TAB_STATEMENT : '';
+        return in_array($tab, [self::TAB_STATEMENT, self::TAB_TRAVEL, self::TAB_VEHICLE], true) ? $tab : '';
     }
 
     public static function render(): void
@@ -108,7 +110,7 @@ final class AdminAttendanceGridPage
             <p class="ims-note">
                 社員が入力した月次勤務表を、本人の画面と同じ色分けで確認できます。
                 色は事業ごとに分かれています（事業の色は「事業マスタ」で変更できます）。
-                この画面では内容を変更できません。承認・差し戻しは「月次提出状況」から行ってください。
+                この画面では内容を変更できません（交通費・車両借り上げも閲覧のみです）。承認・差し戻しは「月次提出状況」から行ってください。
             </p>
             <?php self::render_selector($employees, $target_id, $year_month); ?>
 
@@ -192,12 +194,28 @@ final class AdminAttendanceGridPage
         <?php $tab = self::resolve_tab(); ?>
         <nav class="ag-tabs ims-ag-admin-tabs" aria-label="表示の切り替え">
             <a class="ag-tab<?php echo $tab === '' ? ' is-current' : ''; ?>" href="<?php echo esc_url(self::url($target->ID, $year_month)); ?>">勤怠</a>
+            <a class="ag-tab<?php echo $tab === self::TAB_TRAVEL ? ' is-current' : ''; ?>" href="<?php echo esc_url(self::url($target->ID, $year_month, self::TAB_TRAVEL)); ?>">交通費</a>
+            <a class="ag-tab<?php echo $tab === self::TAB_VEHICLE ? ' is-current' : ''; ?>" href="<?php echo esc_url(self::url($target->ID, $year_month, self::TAB_VEHICLE)); ?>">車両借り上げ</a>
             <a class="ag-tab<?php echo $tab === self::TAB_STATEMENT ? ' is-current' : ''; ?>" href="<?php echo esc_url(self::url($target->ID, $year_month, self::TAB_STATEMENT)); ?>">集計表</a>
         </nav>
 
         <div class="ag-wrap">
             <?php if ($tab === self::TAB_STATEMENT) : ?>
                 <?php MonthlyStatementView::render($target->ID, $year_month); ?>
+            <?php elseif ($tab === self::TAB_TRAVEL) : ?>
+                <?php \IMS\Module\Travel\TravelTabView::render($target->ID, $year_month, $data['period']['start'], $data['period']['end'], true); ?>
+            <?php elseif ($tab === self::TAB_VEHICLE) : ?>
+                <?php
+                $target_id = $target->ID;
+                \IMS\Module\Travel\VehicleTabView::render(
+                    $target_id,
+                    $year_month,
+                    $data['period']['start'],
+                    $data['period']['end'],
+                    true,
+                    static fn(int $business_id): string => add_query_arg($business_id > 0 ? ['biz' => $business_id] : [], self::url($target_id, $year_month, self::TAB_VEHICLE))
+                );
+                ?>
             <?php else : ?>
                 <div class="ims-ag-admin-legend">
                     <?php AttendanceGridPage::render_legend($data['businesses'], $data['business_totals']); ?>

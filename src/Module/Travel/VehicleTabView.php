@@ -21,9 +21,14 @@ final class VehicleTabView
 {
     public const TAB = 'vehicle';
 
-    public static function render(int $user_id, string $year_month, string $start, string $end): void
+    /**
+     * @param bool          $read_only 管理者の確認画面（wp-admin。4j）。追加フォーム・削除ボタンを出さない。
+     * @param callable|null $url_for   事業のチップのURL（事業ID → URL。0 は「すべて」）。省略するとスタッフ画面のURL。
+     */
+    public static function render(int $user_id, string $year_month, string $start, string $end, bool $read_only = false, ?callable $url_for = null): void
     {
-        $editable = MonthlySummaryService::is_editable($user_id, $year_month);
+        $editable = !$read_only && MonthlySummaryService::is_editable($user_id, $year_month);
+        $url_for ??= static fn(int $business_id): string => self::url($year_month, $business_id);
 
         $businesses = [];
         foreach (BusinessRepository::all(true) as $b) {
@@ -44,9 +49,9 @@ final class VehicleTabView
                 <?php endif; ?>
 
                 <nav class="tv-chips" aria-label="事業で絞り込む">
-                    <a class="tv-chip<?php echo $filter === 0 ? ' is-current' : ''; ?>" href="<?php echo esc_url(self::url($year_month, 0)); ?>">すべての事業</a>
+                    <a class="tv-chip<?php echo $filter === 0 ? ' is-current' : ''; ?>" href="<?php echo esc_url($url_for(0)); ?>">すべての事業</a>
                     <?php foreach ($all['groups'] as $g) : ?>
-                        <a class="tv-chip<?php echo $filter === (int) $g['business']['id'] ? ' is-current' : ''; ?>" href="<?php echo esc_url(self::url($year_month, (int) $g['business']['id'])); ?>">
+                        <a class="tv-chip<?php echo $filter === (int) $g['business']['id'] ? ' is-current' : ''; ?>" href="<?php echo esc_url($url_for((int) $g['business']['id'])); ?>">
                             <span class="tv-dot" style="background:<?php echo esc_attr($g['business']['color']); ?>;"></span><?php echo esc_html($g['business']['name']); ?>
                         </a>
                     <?php endforeach; ?>
