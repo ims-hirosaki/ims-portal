@@ -83,7 +83,7 @@ final class AdminGasolinePricePage
         if ($result instanceof \WP_Error) {
             self::redirect(['ims_notice' => 'error', 'ims_msg' => $result->get_error_message()]);
         }
-        self::redirect(['ims_notice' => 'applied', 'n' => count($result['updates']), 'skip' => $result['skipped_confirmed']]);
+        self::redirect(['ims_notice' => 'applied', 'n' => count($result['updates']), 'skip' => $result['skipped_confirmed'], 'ind' => $result['skipped_individual']]);
     }
 
     /**
@@ -105,6 +105,9 @@ final class AdminGasolinePricePage
                     <?php if ((int) ($_GET['skip'] ?? 0) > 0) : ?>
                         確定済みの月の<?php echo (int) $_GET['skip']; ?>件は変更していません。
                     <?php endif; ?>
+                    <?php if ((int) ($_GET['ind'] ?? 0) > 0) : ?>
+                        個別の交通費単価がある社員の<?php echo (int) $_GET['ind']; ?>件は変更していません。
+                    <?php endif; ?>
                 </p></div>
             <?php elseif ($notice === 'error') : ?>
                 <div class="notice notice-error is-dismissible"><p><?php echo esc_html(sanitize_text_field(wp_unslash($_GET['ims_msg'] ?? '保存できませんでした。'))); ?></p></div>
@@ -112,7 +115,8 @@ final class AdminGasolinePricePage
 
             <p class="ims-note">
                 ガソリン単価（1kmあたりの円）を変えると、<strong>適用開始月以降</strong>の交通費・車両借り上げの金額を計算し直します。
-                <strong>確定済みの月は変わりません。</strong>実行前に、何件が変わるかを確認できます。<br>
+                <strong>確定済みの月は変わりません。</strong>また、社員管理で「交通費単価」を個別に登録している社員の分も変わりません
+                （その社員の単価は社員管理の画面で変えます）。実行前に、何件が変わるかを確認できます。<br>
                 現在の単価：<strong><?php echo $current !== null ? esc_html($current) . ' 円/km' : '未設定'; ?></strong>
             </p>
 
@@ -153,6 +157,9 @@ final class AdminGasolinePricePage
                 変わる月：<?php echo $p['months'] ? esc_html(implode('、', $p['months'])) : 'なし'; ?><br>
                 <?php if ($p['skipped_confirmed'] > 0) : ?>
                     確定済みのため変わらないもの：<?php echo (int) $p['skipped_confirmed']; ?>件<br>
+                <?php endif; ?>
+                <?php if ($p['skipped_individual'] > 0) : ?>
+                    個別の交通費単価があるため変わらないもの：<?php echo (int) $p['skipped_individual']; ?>件（<?php echo (int) $p['individual_users']; ?>人）<br>
                 <?php endif; ?>
                 実行すると元には戻せません（もう一度単価を変えることはできます）。
             </p>

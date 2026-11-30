@@ -56,5 +56,11 @@ t('切り上げ設定（25km×30）', $p2['updates'][0]['amount'], 750);
 $label20 = fn(string $d) => (int) substr($d, 8, 2) <= 20 ? substr($d, 0, 7) : gmdate('Y-m', strtotime(substr($d, 0, 7) . '-01 +1 month'));
 $p3 = G::plan([$r(1, 10, '2026-09-25'), $r(2, 10, '2026-09-15')], [], '2026-10', '30.00', 'floor', $label20);
 t('20日締め：9/25は10月度で対象、9/15は9月度で対象外', array_column($p3['updates'], 'id'), [1]);
+// 個別の交通費単価がある社員は対象外（4o）
+$pi = G::plan($rows, ['20|2026-10' => true], '2026-10', '30.00', 'floor', $label, [10 => true]);
+t('個別単価の社員（10）の明細は対象外', array_column($pi['updates'], 'id'), [7]);
+t('個別単価で飛ばした件数・人数', [$pi['skipped_individual'], $pi['individual_users']], [4, 1]);
+t('確定済みが先に判定される（20は確定済みの10月分を確定扱いで数える）', $pi['skipped_confirmed'], 1);
+t('個別単価の指定なしなら従来どおり', [count(G::plan($rows, [], '2026-10', '30.00', 'floor', $label)['updates']), G::plan($rows, [], '2026-10', '30.00', 'floor', $label)['skipped_individual']], [6, 0]);
 t('対象なし', G::plan([], [], '2026-10', '30.00', 'floor', $label)['updates'], []);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);
