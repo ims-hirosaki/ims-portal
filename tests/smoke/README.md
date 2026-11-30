@@ -45,3 +45,5 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/vehicle_rental_service_test.php` | 4h 車両借り上げ（実DB）：追加・削除・ロック・他人の分は触れない・タブの描画 |
 | `statement_expenses_test.php` / `db/statement_expenses_db_test.php` | 4i 集計表タブ用の事業別内訳（`StatementExpensesCalculator`・`StatementExpenses`） |
 | `db/admin_travel_tabs_test.php` | 4j 管理者の確認画面の交通費・車両借り上げ（実DB）：読み取り専用・何も書き込まない・編集部品が出ない |
+| `travel_csv_builder_test.php` | 4k 交通費CSVの行の組み立て（`TravelCsvBuilder`。Excelの数式の無害化・BOM・集計） |
+| `db/travel_csv_export_test.php` | 4k 交通費CSVの出力対象（実DB）：確定済みだけ・社員番号順・期間内だけ |
