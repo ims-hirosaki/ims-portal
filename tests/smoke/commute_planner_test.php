@@ -57,4 +57,10 @@ t('既存・0円で事業も設定済み → 触らない', P::reconcile($ex(0, 
 t('既存・0円で既定の事業が無い → 触らない', P::reconcile($ex(0, 1, 'round_trip', null), 'zero', 'floor', null), null);
 t('既存・有給が取り消された、事業は自動で入れた既定の事業 → 未設定に戻す', P::reconcile($ex(0, 1, 'round_trip', 5), 'full', 'floor', 5), ['amount' => 648, 'is_zero_suppressed' => 0, 'business_id' => null]);
 t('既存・有給が取り消された、事業は手で選んだ別の事業 → そのまま', P::reconcile($ex(0, 1, 'round_trip', 2), 'full', 'floor', 5), ['amount' => 648, 'is_zero_suppressed' => 0]);
+// 根拠が無くなった行は消す（4q）
+t('欠勤（打刻なし・フラグなし）→ 消す', P::should_delete(P::decide('none', false)), true);
+t('打刻なしの半日休 → 消す', P::should_delete(P::decide('half_day_am', false)), true);
+t('出勤打刻あり → 消さない', P::should_delete(P::decide('none', true)), false);
+t('有給（0円処理）→ 消さない', P::should_delete(P::decide('paid_leave', false)), false);
+t('振替休 → 消さない', P::should_delete(P::decide('legal_substitute', false)), false);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

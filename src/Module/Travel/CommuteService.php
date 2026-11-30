@@ -20,6 +20,7 @@ if (!defined('ABSPATH')) {
  *
  * その日の出勤打刻（02）と勤怠フラグ（03）から、通勤レコードを作る／0円処理にする。
  * 何度呼んでも結果は同じ（べき等）。スタッフが編集した内容は上書きしない。
+ * 出勤打刻も有給・振替休も無くなった日の通勤レコードは削除する（4q。提出前の月度のみ）。
  * 提出済み以降の月度（読み取り専用）には何もしない（§3.5。差し戻し後に再び編集できる状態で呼ばれたとき反映される）。
  * 事業（business_id）は NULL で作る。サジェストは画面側で行う。
  */
@@ -27,6 +28,7 @@ final class CommuteService
 {
     public const RESULT_CREATED   = 'created';
     public const RESULT_UPDATED   = 'updated';
+    public const RESULT_DELETED   = 'deleted';
     public const RESULT_UNCHANGED = 'unchanged';
     public const RESULT_LOCKED    = 'locked';
     public const RESULT_FAILED    = 'failed';
@@ -83,6 +85,9 @@ final class CommuteService
         $existing = ExpenseRepository::find_commute($user_id, $work_date);
 
         if ($existing !== null) {
+            if (CommutePlanner::should_delete($decision)) {
+                return ExpenseRepository::delete_commutes($user_id, $work_date) ? self::RESULT_DELETED : self::RESULT_FAILED;
+            }
             $update = CommutePlanner::reconcile($existing, $decision, $mode, self::zero_business_id());
             if ($update === null) {
                 return self::RESULT_UNCHANGED;

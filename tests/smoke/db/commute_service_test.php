@@ -104,5 +104,47 @@ t('有給は0円', [$in['2026-12-02']['amount'],$in['2026-12-02']['is_zero_suppr
 C::sync_period(1,'2026-12-01','2026-12-15');
 t('もう一度呼んでも増えない', count(\IMS\Module\Travel\ExpenseRepository::commutes_in_range(1,'2026-12-01','2026-12-31')), 3);
 t('他の社員のぶんは見えない', \IMS\Module\Travel\ExpenseRepository::commutes_in_range(2,'2026-12-01','2026-12-31'), []);
+// 根拠が無くなった日の通勤レコードの削除（4q）
+foreach (['travel_expenses','daily_attendance','attendance_logs','monthly_summary'] as $t) $wpdb->query("DELETE FROM wp_$t");
+$cnt=fn($uid,$type='commute')=>(int)$wpdb->get_var("SELECT COUNT(*) FROM wp_travel_expenses WHERE user_id=$uid AND expense_type='$type'");
+$punch(1,'2027-01-05'); C::sync_day(1,'2027-01-05');
+t('削除の前提：行がある', $cnt(1), 1);
+// 出勤打刻が取り消された（行は残っているが根拠が無い）
+$wpdb->query("UPDATE wp_attendance_logs SET voided_at='2027-01-05 12:00:00' WHERE user_id=1 AND work_date='2027-01-05'");
+t('出勤打刻が無くなった日の通勤レコードは削除される（事業を選んでいても）', [$wpdb->query("UPDATE wp_travel_expenses SET business_id=1 WHERE user_id=1") !== false, C::sync_day(1,'2027-01-05'), $cnt(1)], [true,'deleted',0]);
+t('削除後にもう一度呼んでも何も起きない', C::sync_day(1,'2027-01-05'), 'unchanged');
+// 別の出勤打刻が残っていれば消さない
+$punch(1,'2027-01-06'); $punch(1,'2027-01-06'); C::sync_day(1,'2027-01-06');
+$wpdb->query("UPDATE wp_attendance_logs SET voided_at='2027-01-06 12:00:00' WHERE user_id=1 AND work_date='2027-01-06' AND log_id=(SELECT m FROM (SELECT MIN(log_id) m FROM wp_attendance_logs WHERE user_id=1 AND work_date='2027-01-06') x)");
+t('出勤打刻が1件でも残っていれば消さない', [C::sync_day(1,'2027-01-06'),$cnt(1)], ['unchanged',1]);
+// 有給の取り消し（打刻なし）
+$flag(1,'2027-01-07','paid_leave'); C::sync_day(1,'2027-01-07');
+t('有給の0円レコードができる', $cnt(1), 2);
+$wpdb->query("UPDATE wp_daily_attendance SET attendance_flag='none' WHERE user_id=1 AND work_date='2027-01-07'");
+t('有給が取り消され打刻も無い日は削除される', [C::sync_day(1,'2027-01-07'),$cnt(1)], ['deleted',1]);
+// 車両借り上げ・他の社員の行は消さない
+$wpdb->insert('wp_travel_expenses',['user_id'=>1,'work_date'=>'2027-01-05','expense_type'=>'vehicle_rental','business_id'=>1,'distance_km'=>8.5,'unit_price'=>21,'amount'=>357,'is_round_trip'=>1,'route_from'=>'a','route_to'=>'b']);
+$wpdb->insert('wp_travel_expenses',['user_id'=>2,'work_date'=>'2027-01-05','expense_type'=>'commute','commute_type'=>'round_trip','business_id'=>1,'distance_km'=>24.8,'unit_price'=>27,'amount'=>648]);
+C::sync_day(1,'2027-01-05');
+t('同じ日の車両借り上げは消さない', $cnt(1,'vehicle_rental'), 1);
+t('他の社員の通勤レコードは消さない', $cnt(2), 1);
+// 提出済みの月度は消さない
+$wpdb->insert('wp_travel_expenses',['user_id'=>1,'work_date'=>'2027-02-03','expense_type'=>'commute','commute_type'=>'round_trip','business_id'=>1,'distance_km'=>24.8,'unit_price'=>27,'amount'=>648]);
+$wpdb->insert('wp_monthly_summary',['user_id'=>1,'target_year_month'=>'2027-02','status'=>'submitted']);
+t('提出済みの月度は根拠が無くても消さない', [C::sync_day(1,'2027-02-03'),$cnt(1)], ['locked',2]);
+$wpdb->query("UPDATE wp_monthly_summary SET status='confirmed' WHERE user_id=1 AND target_year_month='2027-02'");
+t('確定後も消さない', [C::sync_day(1,'2027-02-03'),$cnt(1)], ['locked',2]);
+$wpdb->query("UPDATE wp_monthly_summary SET status='rejected_by_admin' WHERE user_id=1 AND target_year_month='2027-02'");
+t('差し戻し後は片付けられる', [C::sync_day(1,'2027-02-03'),$cnt(1)], ['deleted',1]);
+// 期間まとめて同期：既に行がある日も見て片付ける
+$wpdb->insert('wp_travel_expenses',['user_id'=>1,'work_date'=>'2027-03-10','expense_type'=>'commute','commute_type'=>'round_trip','business_id'=>1,'distance_km'=>24.8,'unit_price'=>27,'amount'=>648]);
+t('期間の同期対象に、行がある日も入る', in_array('2027-03-10', \IMS\Module\Travel\ExpenseRepository::candidate_dates(1,'2027-03-01','2027-03-31'), true), true);
+C::sync_period(1,'2027-03-01','2027-03-31');
+t('期間の同期で根拠の無い行が片付く', count(\IMS\Module\Travel\ExpenseRepository::commutes_in_range(1,'2027-03-01','2027-03-31')), 0);
+// 打刻の取り消しのフック入口
+$punch(1,'2027-04-02'); C::on_day_changed(1,'2027-04-02');
+$wpdb->query("UPDATE wp_attendance_logs SET voided_at='2027-04-02 12:00:00' WHERE user_id=1 AND work_date='2027-04-02'");
+C::on_day_changed(1,'2027-04-02');
+t('打刻の取り消しのフックで通勤レコードが消える', \IMS\Module\Travel\ExpenseRepository::commutes_in_range(1,'2027-04-01','2027-04-30'), []);
 echo $f?"FAILED $f\n":"ALL PASS\n"; exit($f?1:0);
 }

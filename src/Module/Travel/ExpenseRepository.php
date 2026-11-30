@@ -51,7 +51,8 @@ final class ExpenseRepository
     }
 
     /**
-     * 期間内で通勤費の生成対象になりうる日（出勤打刻のある日＋0円処理になる勤怠フラグの日）。
+     * 期間内で通勤費の同期対象になりうる日（出勤打刻のある日＋0円処理になる勤怠フラグの日＋通勤レコードが既にある日）。
+     * 通勤レコードが既にある日を含めるのは、根拠が無くなった行を消すため。
      *
      * @return string[] 'Y-m-d' の昇順
      */
@@ -60,12 +61,18 @@ final class ExpenseRepository
         global $wpdb;
         $logs  = \IMS\Module\Timecard\Schema::logs_table();
         $daily = \IMS\Module\Attendance\Schema::daily_attendance_table();
+        $expenses = Schema::expenses_table();
         $dates = $wpdb->get_col(
             $wpdb->prepare(
                 "SELECT DISTINCT work_date FROM {$logs} WHERE user_id = %d AND punch_type = 'clock_in' AND voided_at IS NULL AND work_date BETWEEN %s AND %s
                  UNION
                  SELECT work_date FROM {$daily} WHERE user_id = %d AND attendance_flag IN ('paid_leave','legal_substitute','scheduled_substitute') AND work_date BETWEEN %s AND %s
+                 UNION
+                 SELECT work_date FROM {$expenses} WHERE user_id = %d AND expense_type = 'commute' AND work_date BETWEEN %s AND %s
                  ORDER BY work_date ASC",
+                $user_id,
+                $start,
+                $end,
                 $user_id,
                 $start,
                 $end,
@@ -139,6 +146,18 @@ final class ExpenseRepository
         return $wpdb->query(
             $wpdb->prepare('DELETE FROM ' . Schema::expenses_table() . " WHERE id = %d AND user_id = %d AND expense_type = 'vehicle_rental'", $id, $user_id)
         ) === 1;
+    }
+
+    /**
+     * 本人のその日の通勤レコードをすべて消す（車両借り上げは対象外）。提出済み以降の月度は呼び出し側で除く。
+     * 通勤費の根拠（出勤打刻・有給など）が無くなった日の行を片付けるために使う。
+     */
+    public static function delete_commutes(int $user_id, string $work_date): bool
+    {
+        global $wpdb;
+        return $wpdb->query(
+            $wpdb->prepare('DELETE FROM ' . Schema::expenses_table() . " WHERE user_id = %d AND work_date = %s AND expense_type = 'commute'", $user_id, $work_date)
+        ) !== false;
     }
 
     /** @param array<string, mixed> $row */

@@ -14,6 +14,7 @@ if (!defined('ABSPATH')) {
  * 4a：テーブル（wp_travel_expenses・wp_gasoline_price_history）、金額計算（ExpenseCalculator）、
  * 距離の丸め設定の保存（CalcSettings）。4b：その設定画面（AdminCalcRulesPage）。
  * 4c：ガソリン単価の変更履歴と一括再計算（GasolinePriceCalculator・GasolinePriceService・AdminGasolinePricePage）。
+ * 4q：根拠（出勤打刻・有給）が無くなった日の通勤レコードの削除（CommuteService。提出前の月度のみ）。
  * 4m：車両借り上げ行の修正（VehicleRentalService::update・REST・タブの「修正」）。
  * 4l：印刷用の交通費・車両借り上げ明細（TravelPrintPage。確定済みの月度だけ）。
  * 4k：確定済みデータの交通費・車両借り上げCSV（TravelCsvBuilder・TravelCsvExportService・TravelCsvExportPage）。
@@ -36,6 +37,7 @@ final class Bootstrap
         // 通勤交通費の自動生成（4d。§3.1）。打刻・勤怠フラグの変更は管理画面の外でも起きるので is_admin() の外で登録する。
         add_action('ims_timecard_punched', [CommuteService::class, 'on_punched'], 10, 3);          // 出勤打刻
         add_action('ims_timecard_punch_added', [CommuteService::class, 'on_day_changed'], 10, 2);  // 打刻の追加（出勤の追加を含む）
+        add_action('ims_timecard_punch_voided', [CommuteService::class, 'on_day_changed'], 10, 2); // 打刻の取り消し（出勤が無くなった日の通勤費を片付ける。4q）
         add_action('ims_attendance_flag_changed', [CommuteService::class, 'on_day_changed'], 10, 2); // 勤怠フラグの変更
 
         add_filter('ims_monthly_summary_submit_check', [SubmitCheck::class, 'filter'], 10, 3); // 月次提出時のチェック（4g）
