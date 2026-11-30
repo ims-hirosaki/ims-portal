@@ -35,6 +35,7 @@ $CUR=1; $CAN=true;
 function get_current_user_id(){ global $CUR; return $CUR; }
 function current_user_can($c){ global $CAN; return $CAN; }
 function get_user_meta($i,$k,$s){ return 'E00'.$i; }
+function apply_filters($n,$v,...$a){ return $v; } // 04（交通費）が登録されていない状態（集計表は「準備中」）
 function esc_html($s){ return htmlspecialchars((string)$s,ENT_QUOTES); } function esc_attr($s){ return esc_html($s); } function esc_url($s){ return esc_html($s); }
 function esc_html_e($s,$d=''){ echo esc_html($s); } function esc_attr_e($s,$d=''){ echo esc_attr($s); } function __($s,$d=''){ return $s; } function esc_html__($s,$d=''){ return $s; }
 function add_query_arg($a,$u=''){ return $u.'?'.http_build_query($a); } function admin_url($p=''){ return '/wp-admin/'.$p; }

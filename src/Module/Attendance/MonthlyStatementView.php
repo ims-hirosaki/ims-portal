@@ -16,7 +16,8 @@ if (!defined('ABSPATH')) {
  * 値の組み立ては MonthlyStatementCalculator（純粋関数）に任せ、ここは表示だけを行う。
  *
  * 要件定義書の項目のうち、次は前提となるデータ・モジュールが無いため表示しない（画面上に理由を明記）：
- * ・交通費・車両借り上げの事業別内訳、それらを含む総支給額 … 04モジュール未実装
+ * ・交通費・車両借り上げの事業別内訳と総支給額は、04モジュールがフィルタ `ims_monthly_statement_expenses` で
+ *   渡す値を表示する（03は04を知らない。フィルタに応答が無ければ「準備中」と出す。4i）
  * ・欠勤日数 … 稼働日カレンダー未実装（弥生CSVと同じく集計しない。ユーザー確認済み）
  * ・遅刻早退 … 所定の始業・終業時刻のデータが無い
  * ・在宅日数 … 在宅を表す勤怠フラグが無い
@@ -33,6 +34,11 @@ final class MonthlyStatementView
         $totals = MonthlyStatementCalculator::totals($summary, $data['days']);
         $hourly = MonthlyStatementCalculator::hourly_leave($data['days']);
         $salary = MonthlyStatementCalculator::salary($summary, MasterRepository::all('allowance', true));
+
+        // 04（交通費・車両借り上げ）の事業別集計。応答が無ければ null（準備中の表示）。
+        $expenses = apply_filters('ims_monthly_statement_expenses', null, $user_id, $year_month);
+        $expenses = is_array($expenses) ? $expenses : null;
+        $gross    = MonthlyStatementCalculator::gross_total($salary, $expenses);
         ?>
         <div class="ag-statement">
             <section class="ag-st-block">
@@ -82,11 +88,61 @@ final class MonthlyStatementView
                 <p class="ag-st-note">欠勤・遅刻早退・在宅は、会社の稼働日や始業時刻などの設定がまだ無いため集計していません。</p>
             </section>
 
-            <section class="ag-st-block">
-                <h3 class="ag-st-title">交通費・車両借り上げ</h3>
-                <p class="ag-st-note">交通費・車両借り上げの機能は準備中です。総支給額（基本給＋手当＋交通費＋車両借り上げ）も、準備ができしだい表示します。</p>
-            </section>
+            <?php if ($expenses === null) : ?>
+                <section class="ag-st-block">
+                    <h3 class="ag-st-title">交通費・車両借り上げ</h3>
+                    <p class="ag-st-note">交通費・車両借り上げの機能は準備中です。総支給額（基本給＋手当＋交通費＋車両借り上げ）も、準備ができしだい表示します。</p>
+                </section>
+            <?php else : ?>
+                <?php self::render_expense_block('交通費（通勤）', $expenses['commute'] ?? []); ?>
+                <?php self::render_expense_block('車両借り上げ', $expenses['vehicle'] ?? []); ?>
+
+                <section class="ag-st-block">
+                    <h3 class="ag-st-title">総支給額</h3>
+                    <?php if ($gross === null) : ?>
+                        <p class="ag-st-note">基本給・手当は最終承認の時点で確定するため、総支給額も最終承認されると表示されます。</p>
+                    <?php else : ?>
+                        <table class="ag-st-table">
+                            <tr><th>基本給＋手当</th><td class="ag-st-num"><?php echo esc_html(MonthlyStatementCalculator::yen((int) $salary['subtotal'])); ?></td></tr>
+                            <tr><th>交通費（通勤）</th><td class="ag-st-num"><?php echo esc_html(MonthlyStatementCalculator::yen((int) ($expenses['commute']['total'] ?? 0))); ?></td></tr>
+                            <tr><th>車両借り上げ</th><td class="ag-st-num"><?php echo esc_html(MonthlyStatementCalculator::yen((int) ($expenses['vehicle']['total'] ?? 0))); ?></td></tr>
+                            <tr class="ag-st-total"><th>総支給額</th><td class="ag-st-num"><?php echo esc_html(MonthlyStatementCalculator::yen($gross)); ?></td></tr>
+                        </table>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
         </div>
+        <?php
+    }
+
+    /**
+     * 交通費・車両借り上げの事業別内訳。
+     *
+     * @param array<string, mixed> $block rows（name・color・amount・count）・total・unset_count
+     */
+    private static function render_expense_block(string $title, array $block): void
+    {
+        $rows = $block['rows'] ?? [];
+        ?>
+        <section class="ag-st-block">
+            <h3 class="ag-st-title"><?php echo esc_html($title); ?></h3>
+            <?php if ($rows === []) : ?>
+                <p class="ag-st-note">この月の記録はありません。</p>
+            <?php else : ?>
+                <table class="ag-st-table">
+                    <?php foreach ($rows as $r) : ?>
+                        <tr>
+                            <th><?php if ($r['color'] !== null) : ?><span class="ag-swatch" style="background:<?php echo esc_attr($r['color']); ?>;"></span> <?php endif; ?><?php echo esc_html($r['name']); ?>（<?php echo (int) $r['count']; ?>件）</th>
+                            <td class="ag-st-num"><?php echo esc_html(MonthlyStatementCalculator::yen((int) $r['amount'])); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    <tr class="ag-st-total"><th>合計</th><td class="ag-st-num"><?php echo esc_html(MonthlyStatementCalculator::yen((int) ($block['total'] ?? 0))); ?></td></tr>
+                </table>
+                <?php if ((int) ($block['unset_count'] ?? 0) > 0) : ?>
+                    <p class="ag-st-note">事業が未設定の記録が<?php echo (int) $block['unset_count']; ?>件あります。提出までに事業を設定してください。</p>
+                <?php endif; ?>
+            <?php endif; ?>
+        </section>
         <?php
     }
 }
