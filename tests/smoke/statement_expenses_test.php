@@ -16,4 +16,15 @@ t('未設定の件数', $x['unset_count'], 1);
 t('色', [$x['rows'][0]['color'], $x['rows'][3]['color']], ['#1E3A5F', null]);
 t('空', S::by_business([], $biz), ['rows' => [], 'total' => 0, 'unset_count' => 0]);
 t('文字列の business_id・amount（DBの値）', S::by_business([['business_id' => '2', 'amount' => '324']], $biz)['rows'][0]['amount'], 324);
+// スナップショットの保存形式（4s）
+$ex = ['commute' => S::by_business([$r(1, 648), $r(null, 100)], $biz), 'vehicle' => S::by_business([$r(2, 357)], $biz)];
+$json = S::encode_snapshot($ex);
+t('保存形式：版・日本語がそのまま', [str_contains($json, '"version":1'), str_contains($json, '本社業務')], [true, true]);
+$back = S::decode_snapshot($json);
+t('往復で同じ集計に戻る', $back, $ex);
+t('壊れたJSON・空は null', [S::decode_snapshot('{壊れた'), S::decode_snapshot(''), S::decode_snapshot(null)], [null, null, null]);
+t('知らない版は null', S::decode_snapshot('{"version":2,"commute":{"rows":[],"total":0},"vehicle":{"rows":[],"total":0}}'), null);
+t('通勤・借り上げの片方が無いと null', S::decode_snapshot('{"version":1,"commute":{"rows":[],"total":0}}'), null);
+t('合計が整数でないと null', S::decode_snapshot('{"version":1,"commute":{"rows":[],"total":"x"},"vehicle":{"rows":[],"total":0}}'), null);
+t('行に必要な項目が無いと null', S::decode_snapshot('{"version":1,"commute":{"rows":[{"name":"a"}],"total":0},"vehicle":{"rows":[],"total":0}}'), null);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

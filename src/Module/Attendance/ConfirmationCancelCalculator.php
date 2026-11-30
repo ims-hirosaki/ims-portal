@@ -57,6 +57,7 @@ final class ConfirmationCancelCalculator
             'final_approved_at'    => null,
             'snapshot_base_salary' => null,
             'snapshot_allowances'  => null,
+            'snapshot_travel'      => null, // 04（交通費・車両借り上げ）の事業別集計のスナップショットも空に戻す（4s）
         ];
         if ($returned_status === MonthlySummaryCalculator::REJECTED_BY_ADMIN) {
             $data['last_rejected_by']  = $actor_id;

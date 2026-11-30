@@ -14,6 +14,7 @@ if (!defined('ABSPATH')) {
  * 4a：テーブル（wp_travel_expenses・wp_gasoline_price_history）、金額計算（ExpenseCalculator）、
  * 距離の丸め設定の保存（CalcSettings）。4b：その設定画面（AdminCalcRulesPage）。
  * 4c：ガソリン単価の変更履歴と一括再計算（GasolinePriceCalculator・GasolinePriceService・AdminGasolinePricePage）。
+ * 4s：最終承認で事業別集計を固定し、確定後の集計表はそれを使う（StatementExpenses）。
  * 4q：根拠（出勤打刻・有給）が無くなった日の通勤レコードの削除（CommuteService。提出前の月度のみ）。
  * 4m：車両借り上げ行の修正（VehicleRentalService::update・REST・タブの「修正」）。
  * 4l：印刷用の交通費・車両借り上げ明細（TravelPrintPage。確定済みの月度だけ）。
@@ -41,6 +42,7 @@ final class Bootstrap
         add_action('ims_attendance_flag_changed', [CommuteService::class, 'on_day_changed'], 10, 2); // 勤怠フラグの変更
 
         add_filter('ims_monthly_summary_submit_check', [SubmitCheck::class, 'filter'], 10, 3); // 月次提出時のチェック（4g）
+        add_filter('ims_monthly_summary_final_snapshot', [StatementExpenses::class, 'snapshot_filter'], 10, 3); // 最終承認で事業別集計を固定（4s）
         add_filter('ims_monthly_statement_expenses', [StatementExpenses::class, 'filter'], 10, 3); // 集計表タブへ事業別内訳を渡す（4i）
         RestController::init(); // 書き込みAPI（4f）。rest_api_init は管理画面でも走るので is_admin() の外
         TravelTabView::init(); // スタッフ画面の「交通費」タブ（4e）。ポータル画面なので is_admin() の外

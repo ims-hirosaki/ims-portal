@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace IMS\Module\Travel;
 
 use IMS\Module\Attendance\BusinessRepository;
+use IMS\Module\Attendance\MonthlySummaryCalculator;
+use IMS\Module\Attendance\MonthlySummaryRepository;
 use IMS\Module\Attendance\SalaryCycleSettings;
 
 if (!defined('ABSPATH')) {
@@ -20,10 +22,41 @@ if (!defined('ABSPATH')) {
 final class StatementExpenses
 {
     /**
+     * 確定済み（confirmed）で、最終承認のときのスナップショット（4s）があればそれを返す（確定後は固定された値を見せる）。
+     * 確定前、またはスナップショットが無い・壊れているときは、実データから計算する。
+     *
      * @param mixed $value 他モジュールの結果（使わない）
      * @return array{commute: array<string, mixed>, vehicle: array<string, mixed>}
      */
     public static function filter($value, int $user_id, string $year_month): array
+    {
+        $summary = MonthlySummaryRepository::find($user_id, $year_month);
+        if ($summary !== null && (string) $summary['status'] === MonthlySummaryCalculator::CONFIRMED) {
+            $snapshot = StatementExpensesCalculator::decode_snapshot(isset($summary['snapshot_travel']) ? (string) $summary['snapshot_travel'] : null);
+            if ($snapshot !== null) {
+                return $snapshot;
+            }
+        }
+        return self::live($user_id, $year_month);
+    }
+
+    /**
+     * 最終承認のときに、事業別集計のスナップショットを作る（フィルタ `ims_monthly_summary_final_snapshot`。4s）。
+     *
+     * @param mixed $value 他モジュールの結果（使わない）
+     * @return string wp_monthly_summary.snapshot_travel に保存するJSON
+     */
+    public static function snapshot_filter($value, int $user_id, string $year_month): string
+    {
+        return StatementExpensesCalculator::encode_snapshot(self::live($user_id, $year_month));
+    }
+
+    /**
+     * 実データ（通勤・車両借り上げの明細）から事業別に集計する。
+     *
+     * @return array{commute: array<string, mixed>, vehicle: array<string, mixed>}
+     */
+    public static function live(int $user_id, string $year_month): array
     {
         $period = SalaryCycleSettings::period_for_year_month($year_month);
 

@@ -50,4 +50,48 @@ final class StatementExpensesCalculator
 
         return ['rows' => $rows, 'total' => $total, 'unset_count' => $acc[0]['count'] ?? 0];
     }
+
+    /**
+     * スナップショット（wp_monthly_summary.snapshot_travel）に保存するJSON。
+     * 形：{"version":1,"commute":{rows,total,unset_count},"vehicle":{rows,total,unset_count}}
+     *
+     * @param array{commute: array<string, mixed>, vehicle: array<string, mixed>} $expenses by_business() を通勤・借り上げ別に並べたもの
+     */
+    public static function encode_snapshot(array $expenses): string
+    {
+        return (string) json_encode(
+            ['version' => 1, 'commute' => $expenses['commute'], 'vehicle' => $expenses['vehicle']],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+    }
+
+    /**
+     * スナップショットのJSONを集計表用の形に戻す。壊れている・形が違うときは null（呼び出し側は実データから計算する）。
+     *
+     * @return array{commute: array<string, mixed>, vehicle: array<string, mixed>}|null
+     */
+    public static function decode_snapshot(?string $json): ?array
+    {
+        if ($json === null || $json === '') {
+            return null;
+        }
+        $data = json_decode($json, true);
+        if (!is_array($data) || ($data['version'] ?? null) !== 1) {
+            return null;
+        }
+        $out = [];
+        foreach (['commute', 'vehicle'] as $kind) {
+            $b = $data[$kind] ?? null;
+            if (!is_array($b) || !isset($b['rows'], $b['total']) || !is_array($b['rows']) || !is_int($b['total'])) {
+                return null;
+            }
+            foreach ($b['rows'] as $r) {
+                if (!is_array($r) || !isset($r['name'], $r['amount'], $r['count']) || !array_key_exists('color', $r)) {
+                    return null;
+                }
+            }
+            $out[$kind] = ['rows' => array_values($b['rows']), 'total' => $b['total'], 'unset_count' => (int) ($b['unset_count'] ?? 0)];
+        }
+        return $out;
+    }
 }
