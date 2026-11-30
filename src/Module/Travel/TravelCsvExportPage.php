@@ -76,6 +76,7 @@ final class TravelCsvExportPage
         確定済みの社員（<?php echo (int) $count; ?>名分）の通勤の交通費と車両借り上げを、Excelで開けるCSVで保存します。<br>
         <a class="button" href="<?php echo esc_url($url(TravelCsvExportService::TYPE_DETAIL)); ?>">日ごとの明細（CSV）</a>
         <a class="button" href="<?php echo esc_url($url(TravelCsvExportService::TYPE_SUMMARY)); ?>">事業別の集計（CSV）</a>
+        <a class="button" href="<?php echo esc_url(TravelPrintPage::url($year_month)); ?>" target="_blank" rel="noopener">明細を印刷・PDF保存（確定済みの全員分）</a>
         <?php
     }
 }

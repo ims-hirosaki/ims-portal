@@ -185,6 +185,7 @@ final class AdminAttendanceGridPage
             <a class="button button-small" href="<?php echo esc_url(AttendancePrintPage::url($year_month, $target->ID)); ?>" target="_blank" rel="noopener">
                 印刷・PDF保存
             </a>
+            <?php do_action('ims_attendance_grid_admin_head_actions', $target->ID, $year_month); // 04（交通費の印刷）など ?>
         </div>
         <?php if ($status['rejection_comment']) : ?>
             <p class="ims-ag-admin-comment">差し戻し理由：<?php echo esc_html($status['rejection_comment']); ?></p>

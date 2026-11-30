@@ -1,0 +1,24 @@
+/**
+ * 印刷用の交通費・車両借り上げ明細（4l。TravelPrintPage）専用スタイル。
+ * 操作バー・見出しの共通部分は attendance-print.css（3k）を使い、ここでは A4縦の明細の寸法だけを定める。
+ * すべて `.tp-print` 配下にスコープする。共有CSSは変更しない。
+ */
+.tp-print .tp-sheet { max-width: 190mm; margin: 0 auto; padding: 12mm 0; }
+.tp-print .tp-title { margin: 0 0 6px; font-size: 18px; }
+.tp-print .tp-h2 { margin: 14px 0 6px; font-size: 14px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+.tp-print .tp-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 12px; page-break-inside: auto; }
+.tp-print .tp-table tr { page-break-inside: avoid; }
+.tp-print .tp-table th, .tp-print .tp-table td { padding: 3px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.tp-print .tp-table thead th { font-weight: 500; color: var(--ink-soft); }
+.tp-print .tp-table caption { text-align: left; font-weight: 700; padding: 6px 0 3px; }
+.tp-print .tp-table tfoot th, .tp-print .tp-table tfoot td { font-weight: 700; border-top: 1.5px solid var(--ink, #222); }
+.tp-print .tp-table .tp-num { text-align: right; font-variant-numeric: tabular-nums; }
+.tp-print .tp-muted { color: var(--ink-soft); }
+.tp-print .tp-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+.tp-print .tp-group { page-break-inside: avoid; }
+
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  .tp-print .tp-sheet { page-break-after: always; padding: 0; max-width: none; }
+  .tp-print .tp-sheet:last-of-type { page-break-after: auto; }
+}

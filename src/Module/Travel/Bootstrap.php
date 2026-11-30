@@ -14,6 +14,7 @@ if (!defined('ABSPATH')) {
  * 4a：テーブル（wp_travel_expenses・wp_gasoline_price_history）、金額計算（ExpenseCalculator）、
  * 距離の丸め設定の保存（CalcSettings）。4b：その設定画面（AdminCalcRulesPage）。
  * 4c：ガソリン単価の変更履歴と一括再計算（GasolinePriceCalculator・GasolinePriceService・AdminGasolinePricePage）。
+ * 4l：印刷用の交通費・車両借り上げ明細（TravelPrintPage。確定済みの月度だけ）。
  * 4k：確定済みデータの交通費・車両借り上げCSV（TravelCsvBuilder・TravelCsvExportService・TravelCsvExportPage）。
  * 4j：管理者の確認画面（勤怠管理 > 勤務表の確認）に交通費・車両借り上げのタブ（閲覧のみ。TravelTabView・VehicleTabView を読み取り専用で再利用）。
  * 4i：集計表タブへ事業別内訳を渡す（StatementExpensesCalculator・StatementExpenses）。
@@ -41,8 +42,11 @@ final class Bootstrap
         RestController::init(); // 書き込みAPI（4f）。rest_api_init は管理画面でも走るので is_admin() の外
         TravelTabView::init(); // スタッフ画面の「交通費」タブ（4e）。ポータル画面なので is_admin() の外
 
+        add_action('ims_attendance_grid_admin_head_actions', [TravelPrintPage::class, 'render_button'], 10, 2); // 勤務表の確認の見出しに印刷ボタン（4l）
+
         if (is_admin()) {
             AdminCalcRulesPage::init(); // ポータル設定 > 交通費の計算ルール（4b）
+            TravelPrintPage::init();        // 印刷用の交通費・車両借り上げ明細（4l）
             TravelCsvExportPage::init();    // 月次提出状況のダウンロード欄に交通費CSV（4k）
             AdminGasolinePricePage::init(); // ポータル設定 > ガソリン単価の変更（4c）
         }
