@@ -11,47 +11,46 @@ if (!defined('ABSPATH')) {
 /** wp_travel_expenses の読み書き。SQLは必ず prepare を通し、user_id で絞る。物理削除はしない。 */
 final class ExpenseRepository
 {
-    /** @return array<string, mixed>|null 同一社員・同一日の通勤レコード（1件のみ許容。§7.1） */
-    public static function find_commute(int $user_id, string $work_date): ?array
+    /**
+     * 同一社員・同一日の通勤レコード（通常は1件。往路・復路に分けた日は往路→復路の2件。§3.3②・§7.1）。
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function commutes_for_date(int $user_id, string $work_date): array
     {
         global $wpdb;
-        $row = $wpdb->get_row(
+        return $wpdb->get_results(
             $wpdb->prepare(
-                'SELECT * FROM ' . Schema::expenses_table() . " WHERE user_id = %d AND work_date = %s AND expense_type = 'commute' ORDER BY id ASC LIMIT 1",
+                'SELECT * FROM ' . Schema::expenses_table() . " WHERE user_id = %d AND work_date = %s AND expense_type = 'commute' ORDER BY (commute_leg = 'inbound') ASC, id ASC",
                 $user_id,
                 $work_date
             ),
             ARRAY_A
-        );
-        return $row ?: null;
+        ) ?: [];
     }
 
     /**
-     * 期間内の通勤レコード（勤務日 → レコード）。
+     * 期間内の通勤レコード（勤務日順。同じ日は往路→復路の順）。往路・復路に分けた日は2件入る。
      *
-     * @return array<string, array<string, mixed>>
+     * @return array<int, array<string, mixed>>
      */
     public static function commutes_in_range(int $user_id, string $start, string $end): array
     {
         global $wpdb;
-        $rows = $wpdb->get_results(
+        return $wpdb->get_results(
             $wpdb->prepare(
-                'SELECT * FROM ' . Schema::expenses_table() . " WHERE user_id = %d AND expense_type = 'commute' AND work_date BETWEEN %s AND %s ORDER BY work_date ASC, id ASC",
+                'SELECT * FROM ' . Schema::expenses_table() . " WHERE user_id = %d AND expense_type = 'commute' AND work_date BETWEEN %s AND %s ORDER BY work_date ASC, (commute_leg = 'inbound') ASC, id ASC",
                 $user_id,
                 $start,
                 $end
             ),
             ARRAY_A
         ) ?: [];
-        $by = [];
-        foreach ($rows as $r) {
-            $by[(string) $r['work_date']] ??= $r; // 1日1件（先頭のみ）
-        }
-        return $by;
     }
 
     /**
-     * 期間内で通勤費の生成対象になりうる日（出勤打刻のある日＋0円処理になる勤怠フラグの日）。
+     * 期間内で通勤費の同期対象になりうる日（出勤打刻のある日＋0円処理になる勤怠フラグの日＋通勤レコードが既にある日）。
+     * 通勤レコードが既にある日を含めるのは、根拠が無くなった行を消すため。
      *
      * @return string[] 'Y-m-d' の昇順
      */
@@ -60,12 +59,18 @@ final class ExpenseRepository
         global $wpdb;
         $logs  = \IMS\Module\Timecard\Schema::logs_table();
         $daily = \IMS\Module\Attendance\Schema::daily_attendance_table();
+        $expenses = Schema::expenses_table();
         $dates = $wpdb->get_col(
             $wpdb->prepare(
                 "SELECT DISTINCT work_date FROM {$logs} WHERE user_id = %d AND punch_type = 'clock_in' AND voided_at IS NULL AND work_date BETWEEN %s AND %s
                  UNION
                  SELECT work_date FROM {$daily} WHERE user_id = %d AND attendance_flag IN ('paid_leave','legal_substitute','scheduled_substitute') AND work_date BETWEEN %s AND %s
+                 UNION
+                 SELECT work_date FROM {$expenses} WHERE user_id = %d AND expense_type = 'commute' AND work_date BETWEEN %s AND %s
                  ORDER BY work_date ASC",
+                $user_id,
+                $start,
+                $end,
                 $user_id,
                 $start,
                 $end,
@@ -138,6 +143,27 @@ final class ExpenseRepository
         global $wpdb;
         return $wpdb->query(
             $wpdb->prepare('DELETE FROM ' . Schema::expenses_table() . " WHERE id = %d AND user_id = %d AND expense_type = 'vehicle_rental'", $id, $user_id)
+        ) === 1;
+    }
+
+    /**
+     * 本人のその日の通勤レコードをすべて消す（車両借り上げは対象外）。提出済み以降の月度は呼び出し側で除く。
+     * 通勤費の根拠（出勤打刻・有給など）が無くなった日の行を片付けるために使う。
+     */
+    public static function delete_commutes(int $user_id, string $work_date): bool
+    {
+        global $wpdb;
+        return $wpdb->query(
+            $wpdb->prepare('DELETE FROM ' . Schema::expenses_table() . " WHERE user_id = %d AND work_date = %s AND expense_type = 'commute'", $user_id, $work_date)
+        ) !== false;
+    }
+
+    /** 本人の通勤レコード1件を削除する（往路・復路の分割をやめるとき。車両借り上げは対象外）。 */
+    public static function delete_commute_by_id(int $id, int $user_id): bool
+    {
+        global $wpdb;
+        return $wpdb->query(
+            $wpdb->prepare('DELETE FROM ' . Schema::expenses_table() . " WHERE id = %d AND user_id = %d AND expense_type = 'commute'", $id, $user_id)
         ) === 1;
     }
 

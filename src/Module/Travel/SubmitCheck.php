@@ -19,15 +19,22 @@ if (!defined('ABSPATH')) {
  */
 final class SubmitCheck
 {
-    /** 未設定の日の判定（DB/WPに触れない純粋関数）。0円処理の日は金額が無いのでブロックしない。 */
-    public static function unset_dates(array $commutes_by_date): array
+    /**
+     * 未設定の日の判定（DB/WPに触れない純粋関数）。0円処理の日は金額が無いのでブロックしない。
+     * 往路・復路に分けた日は、どちらかの事業が未設定なら対象（同じ日は1日として数える）。
+     *
+     * @param array<int, array<string, mixed>> $commutes 通勤レコード（work_date・business_id・is_zero_suppressed）
+     * @return string[] 'Y-m-d' の昇順
+     */
+    public static function unset_dates(array $commutes): array
     {
         $dates = [];
-        foreach ($commutes_by_date as $date => $rec) {
+        foreach ($commutes as $rec) {
             if ($rec['business_id'] === null && (int) $rec['is_zero_suppressed'] !== 1) {
-                $dates[] = (string) $date;
+                $dates[(string) $rec['work_date']] = true;
             }
         }
+        $dates = array_keys($dates);
         sort($dates);
         return $dates;
     }

@@ -35,6 +35,7 @@ $CUR=1; $CAN=true;
 function get_current_user_id(){ global $CUR; return $CUR; }
 function current_user_can($c){ global $CAN; return $CAN; }
 function get_user_meta($i,$k,$s){ return 'E00'.$i; }
+function do_action(...$a){} function apply_filters($n,$v,...$a){ return $v; } // 04（交通費）が登録されていない状態（集計表は「準備中」）
 function esc_html($s){ return htmlspecialchars((string)$s,ENT_QUOTES); } function esc_attr($s){ return esc_html($s); } function esc_url($s){ return esc_html($s); }
 function esc_html_e($s,$d=''){ echo esc_html($s); } function esc_attr_e($s,$d=''){ echo esc_attr($s); } function __($s,$d=''){ return $s; } function esc_html__($s,$d=''){ return $s; }
 function add_query_arg($a,$u=''){ return $u.'?'.http_build_query($a); } function admin_url($p=''){ return '/wp-admin/'.$p; }
@@ -72,6 +73,7 @@ t('ステータス表示', str_contains($h,'ag-status-submitted') && str_contain
 t('印刷ボタン（1人分）', str_contains($h,'action=ims_attendance_print') && str_contains($h,'user_id=2'), true);
 t('編集モーダルは出さない', str_contains($h,'ag-modal'), false);
 t('タブ：勤怠が選択中', str_contains($h,'ag-tab is-current" href="/wp-admin/admin.php?page=ims-attendance-grid&amp;user_id=2&amp;ym=2026-09"'), true);
+t('タブ：交通費・車両借り上げのリンク（04）', str_contains($h,'user_id=2&amp;ym=2026-09&amp;tab=travel">交通費</a>') && str_contains($h,'user_id=2&amp;ym=2026-09&amp;tab=vehicle">車両借り上げ</a>'), true);
 $h=page(['user_id'=>'2','ym'=>'2026-09','tab'=>'statement']);
 t('集計表タブ：集計表を出しグリッドは出さない', str_contains($h,'class="ag-statement"') && !str_contains($h,'class="ag-table"'), true);
 t('集計表タブ：月送りでタブを保つ', str_contains($h,'ym=2026-10&amp;tab=statement'), true);

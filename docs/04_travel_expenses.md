@@ -198,7 +198,9 @@
 - **オフ（デフォルト）：** 往復を1レコードとして扱い、1事業を紐づける（通常運用）。
 - **オン：** 通勤を往路・復路の2レコードに分割し、それぞれに事業を紐づける。
   - 往路距離 = 復路距離 = `commute_one_way_km`（片道距離を半分ずつ）。
-  - 各レコードは `commute_type = 'one_way'` として保存し、別々の `business_id` を持つ。
+  - 各レコードは `commute_type = 'one_way'` として保存し、別々の `business_id` を持つ。往路・復路の区別は `commute_leg`（`outbound` / `inbound`）で持つ（5.1節）。
+  - 分けられるのは、往復で、0円処理（有給・振替休）でない通勤だけ。分けた直後は元の事業を両方に引き継ぎ、スタッフが片方だけ変えられる。分けている間は `commute_type`（往復／片道）を変えられない。「分けるのをやめる」と1件の往復に戻り、事業は往路の事業にそろえる。
+  - 各レコードの金額は、往復距離の半分を距離小数処理設定で丸めて計算する（往路・復路で同じ距離）。
 - 往路・復路で**距離が異なる**場合（別拠点に寄るなど）は、このトグルではなく車両借り上げで登録する。
 ---
  
@@ -212,7 +214,7 @@
   ② 04_wp_travel_expenses の amount（当該事業に紐づく交通費・借上げ費）
 ```
  
-事業別集計は画面表示時に動的に計算し、`confirmed` 後は `wp_monthly_summary` のスナップショットに含めて固定する。
+事業別集計は画面表示時に動的に計算し、`confirmed` 後は `wp_monthly_summary` のスナップショットに含めて固定する。スナップショットは `wp_monthly_summary.snapshot_travel`（JSON。通勤・車両借り上げの事業別集計）に最終承認の瞬間に記録し、確定の取り消しで空に戻す。
  
 ---
  
@@ -293,6 +295,7 @@ CREATE TABLE wp_travel_expenses (
     expense_type      ENUM('commute','vehicle_rental') NOT NULL,
     -- 通勤レコード専用
     commute_type      ENUM('round_trip','one_way') DEFAULT 'round_trip',
+    commute_leg       ENUM('outbound','inbound') DEFAULT NULL, -- 往路・復路に分割した通勤のみ（3.3節②）。通常は NULL
     -- 車両借上げレコード専用
     route_from        VARCHAR(200)    DEFAULT NULL,   -- 出発地
     route_to          VARCHAR(200)    DEFAULT NULL,   -- 目的地
@@ -385,7 +388,7 @@ CREATE TABLE wp_gasoline_price_history (
 ### 7.1. データの整合性保証
  
 - `vehicle_rental` レコードの `business_id` は必須とし、`NULL` での保存を禁止する。事業が未選択のまま保存しようとした場合はバリデーションエラーを返す。
-- `commute` レコードは同一ユーザー・同一 `work_date` に 1 件のみ許容する（アプリケーション層で制御）。
+- `commute` レコードは同一ユーザー・同一 `work_date` に 1 件のみ許容する（アプリケーション層で制御）。ただし、3.3節②で「往路・復路で事業を分ける」を選んだ日は、往路（`outbound`）・復路（`inbound`）の 2 件までとする（`commute_leg` で区別。分けていないレコードは `commute_leg = NULL`）。
 - ガソリン単価の再計算処理は、`confirmed` 月度のデータを一切変更しないことをアプリケーション層のトランザクションで保証する。
 ### 7.2. 確定後のロック
  

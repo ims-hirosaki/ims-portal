@@ -25,7 +25,9 @@ spl_autoload_register(function($c){ if(str_starts_with($c,'IMS\\')){ $p=IMS_SMOK
 use IMS\Module\Travel\CommuteService as C;
 use IMS\Module\Travel\GasolinePriceService;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
-foreach (['travel_expenses','gasoline_price_history','monthly_summary','daily_attendance','attendance_logs'] as $t) $wpdb->query("DELETE FROM wp_$t");
+foreach (['travel_expenses','gasoline_price_history','monthly_summary','daily_attendance','attendance_logs','businesses'] as $t) $wpdb->query("DELETE FROM wp_$t");
+$wpdb->insert('wp_businesses',['business_code'=>'honsha','business_name'=>'本社業務','color_code'=>'#1E3A5F','is_active'=>1,'sort_order'=>1,'is_default_for_paid_leave'=>1]);
+$PL=(int)$wpdb->get_var('SELECT MAX(business_id) FROM wp_businesses');
 
 $punch=function($uid,$date,$type='clock_in') use($wpdb){ $wpdb->insert('wp_attendance_logs',['user_id'=>$uid,'work_date'=>$date,'punch_type'=>$type,'punched_at'=>"$date 09:00:00"]); };
 $flag=function($uid,$date,$fl) use($wpdb){ $wpdb->insert('wp_daily_attendance',['user_id'=>$uid,'work_date'=>$date,'attendance_flag'=>$fl,'scheduled_minutes'=>480]); };
@@ -47,7 +49,7 @@ $punch(2,'2026-10-01'); t('距離未登録は作らない', [C::sync_day(2,'2026
 // 有給（打刻なし）→ 0円で作成
 $flag(1,'2026-10-03','paid_leave');
 t('有給は0円で作成', C::sync_day(1,'2026-10-03'), 'created');
-$r=$rows(1,'2026-10-03'); t('有給の内容', [$r[0]['amount'],$r[0]['is_zero_suppressed']], ['0','1']);
+$r=$rows(1,'2026-10-03'); t('有給の内容（有給用の既定の事業が入る）', [$r[0]['amount'],$r[0]['is_zero_suppressed'],$r[0]['business_id']], ['0','1',(string)$PL]);
 // 半日休 → 全額
 $punch(1,'2026-10-04'); $flag(1,'2026-10-04','half_day_am'); C::sync_day(1,'2026-10-04');
 t('半日休は全額', $rows(1,'2026-10-04')[0]['amount'], '648');
@@ -55,11 +57,19 @@ t('半日休は全額', $rows(1,'2026-10-04')[0]['amount'], '648');
 $flag(1,'2026-10-05','none'); $punch(1,'2026-10-05'); C::sync_day(1,'2026-10-05');
 $wpdb->query("UPDATE wp_daily_attendance SET attendance_flag='paid_leave' WHERE user_id=1 AND work_date='2026-10-05'");
 t('通常日が有給に → 更新', C::sync_day(1,'2026-10-05'), 'updated');
-t('0円になる', [$rows(1,'2026-10-05')[0]['amount'],$rows(1,'2026-10-05')[0]['is_zero_suppressed']], ['0','1']);
+t('0円になる＋事業が自動で入る', [$rows(1,'2026-10-05')[0]['amount'],$rows(1,'2026-10-05')[0]['is_zero_suppressed'],$rows(1,'2026-10-05')[0]['business_id']], ['0','1',(string)$PL]);
 // 有給が戻った（打刻あり）→ 計算し直し
 $wpdb->query("UPDATE wp_daily_attendance SET attendance_flag='none' WHERE user_id=1 AND work_date='2026-10-05'");
 t('有給が戻ると更新', C::sync_day(1,'2026-10-05'), 'updated');
-t('金額が戻る', [$rows(1,'2026-10-05')[0]['amount'],$rows(1,'2026-10-05')[0]['is_zero_suppressed']], ['648','0']);
+t('金額が戻る＋自動で入れた事業は未設定に戻る', [$rows(1,'2026-10-05')[0]['amount'],$rows(1,'2026-10-05')[0]['is_zero_suppressed'],$rows(1,'2026-10-05')[0]['business_id']], ['648','0',null]);
+// 4p より前に作られた0円で事業未設定の行は、同期で既定の事業が入る
+$wpdb->query("UPDATE wp_travel_expenses SET amount=0,is_zero_suppressed=1,business_id=NULL WHERE user_id=1 AND work_date='2026-10-03'");
+t('0円で事業未設定の行に既定の事業が入る', [C::sync_day(1,'2026-10-03'),$rows(1,'2026-10-03')[0]['business_id']], ['updated',(string)$PL]);
+// 既定の事業が停止中なら入れない
+$wpdb->query("UPDATE wp_travel_expenses SET business_id=NULL WHERE user_id=1 AND work_date='2026-10-03'");
+$wpdb->query("UPDATE wp_businesses SET is_active=0");
+t('既定の事業が停止中なら未設定のまま', [C::sync_day(1,'2026-10-03'),$rows(1,'2026-10-03')[0]['business_id']], ['unchanged',null]);
+$wpdb->query("UPDATE wp_businesses SET is_active=1");
 
 // スタッフの編集（片道・事業）は上書きしない
 $wpdb->query("UPDATE wp_travel_expenses SET commute_type='one_way', amount=324, business_id=1 WHERE user_id=1 AND work_date='2026-10-01'");
@@ -89,10 +99,53 @@ $wpdb->insert('wp_attendance_logs',['user_id'=>1,'work_date'=>'2026-12-05','punc
 t('候補日（打刻のある日＋0円フラグの日。範囲外・取り消し済み・半日休のみは除く）', \IMS\Module\Travel\ExpenseRepository::candidate_dates(1,'2026-12-01','2026-12-15'), ['2026-12-01','2026-12-02','2026-12-03']);
 C::sync_period(1,'2026-12-01','2026-12-15');
 $in=\IMS\Module\Travel\ExpenseRepository::commutes_in_range(1,'2026-12-01','2026-12-31');
+$in=array_column($in,null,'work_date'); // 日付をキーにする
 t('期間内の3日ぶんだけ作られる', array_keys($in), ['2026-12-01','2026-12-02','2026-12-03']);
 t('有給は0円', [$in['2026-12-02']['amount'],$in['2026-12-02']['is_zero_suppressed']], ['0','1']);
 C::sync_period(1,'2026-12-01','2026-12-15');
 t('もう一度呼んでも増えない', count(\IMS\Module\Travel\ExpenseRepository::commutes_in_range(1,'2026-12-01','2026-12-31')), 3);
 t('他の社員のぶんは見えない', \IMS\Module\Travel\ExpenseRepository::commutes_in_range(2,'2026-12-01','2026-12-31'), []);
+// 根拠が無くなった日の通勤レコードの削除（4q）
+foreach (['travel_expenses','daily_attendance','attendance_logs','monthly_summary'] as $t) $wpdb->query("DELETE FROM wp_$t");
+$cnt=fn($uid,$type='commute')=>(int)$wpdb->get_var("SELECT COUNT(*) FROM wp_travel_expenses WHERE user_id=$uid AND expense_type='$type'");
+$punch(1,'2027-01-05'); C::sync_day(1,'2027-01-05');
+t('削除の前提：行がある', $cnt(1), 1);
+// 出勤打刻が取り消された（行は残っているが根拠が無い）
+$wpdb->query("UPDATE wp_attendance_logs SET voided_at='2027-01-05 12:00:00' WHERE user_id=1 AND work_date='2027-01-05'");
+t('出勤打刻が無くなった日の通勤レコードは削除される（事業を選んでいても）', [$wpdb->query("UPDATE wp_travel_expenses SET business_id=1 WHERE user_id=1") !== false, C::sync_day(1,'2027-01-05'), $cnt(1)], [true,'deleted',0]);
+t('削除後にもう一度呼んでも何も起きない', C::sync_day(1,'2027-01-05'), 'unchanged');
+// 別の出勤打刻が残っていれば消さない
+$punch(1,'2027-01-06'); $punch(1,'2027-01-06'); C::sync_day(1,'2027-01-06');
+$wpdb->query("UPDATE wp_attendance_logs SET voided_at='2027-01-06 12:00:00' WHERE user_id=1 AND work_date='2027-01-06' AND log_id=(SELECT m FROM (SELECT MIN(log_id) m FROM wp_attendance_logs WHERE user_id=1 AND work_date='2027-01-06') x)");
+t('出勤打刻が1件でも残っていれば消さない', [C::sync_day(1,'2027-01-06'),$cnt(1)], ['unchanged',1]);
+// 有給の取り消し（打刻なし）
+$flag(1,'2027-01-07','paid_leave'); C::sync_day(1,'2027-01-07');
+t('有給の0円レコードができる', $cnt(1), 2);
+$wpdb->query("UPDATE wp_daily_attendance SET attendance_flag='none' WHERE user_id=1 AND work_date='2027-01-07'");
+t('有給が取り消され打刻も無い日は削除される', [C::sync_day(1,'2027-01-07'),$cnt(1)], ['deleted',1]);
+// 車両借り上げ・他の社員の行は消さない
+$wpdb->insert('wp_travel_expenses',['user_id'=>1,'work_date'=>'2027-01-05','expense_type'=>'vehicle_rental','business_id'=>1,'distance_km'=>8.5,'unit_price'=>21,'amount'=>357,'is_round_trip'=>1,'route_from'=>'a','route_to'=>'b']);
+$wpdb->insert('wp_travel_expenses',['user_id'=>2,'work_date'=>'2027-01-05','expense_type'=>'commute','commute_type'=>'round_trip','business_id'=>1,'distance_km'=>24.8,'unit_price'=>27,'amount'=>648]);
+C::sync_day(1,'2027-01-05');
+t('同じ日の車両借り上げは消さない', $cnt(1,'vehicle_rental'), 1);
+t('他の社員の通勤レコードは消さない', $cnt(2), 1);
+// 提出済みの月度は消さない
+$wpdb->insert('wp_travel_expenses',['user_id'=>1,'work_date'=>'2027-02-03','expense_type'=>'commute','commute_type'=>'round_trip','business_id'=>1,'distance_km'=>24.8,'unit_price'=>27,'amount'=>648]);
+$wpdb->insert('wp_monthly_summary',['user_id'=>1,'target_year_month'=>'2027-02','status'=>'submitted']);
+t('提出済みの月度は根拠が無くても消さない', [C::sync_day(1,'2027-02-03'),$cnt(1)], ['locked',2]);
+$wpdb->query("UPDATE wp_monthly_summary SET status='confirmed' WHERE user_id=1 AND target_year_month='2027-02'");
+t('確定後も消さない', [C::sync_day(1,'2027-02-03'),$cnt(1)], ['locked',2]);
+$wpdb->query("UPDATE wp_monthly_summary SET status='rejected_by_admin' WHERE user_id=1 AND target_year_month='2027-02'");
+t('差し戻し後は片付けられる', [C::sync_day(1,'2027-02-03'),$cnt(1)], ['deleted',1]);
+// 期間まとめて同期：既に行がある日も見て片付ける
+$wpdb->insert('wp_travel_expenses',['user_id'=>1,'work_date'=>'2027-03-10','expense_type'=>'commute','commute_type'=>'round_trip','business_id'=>1,'distance_km'=>24.8,'unit_price'=>27,'amount'=>648]);
+t('期間の同期対象に、行がある日も入る', in_array('2027-03-10', \IMS\Module\Travel\ExpenseRepository::candidate_dates(1,'2027-03-01','2027-03-31'), true), true);
+C::sync_period(1,'2027-03-01','2027-03-31');
+t('期間の同期で根拠の無い行が片付く', count(\IMS\Module\Travel\ExpenseRepository::commutes_in_range(1,'2027-03-01','2027-03-31')), 0);
+// 打刻の取り消しのフック入口
+$punch(1,'2027-04-02'); C::on_day_changed(1,'2027-04-02');
+$wpdb->query("UPDATE wp_attendance_logs SET voided_at='2027-04-02 12:00:00' WHERE user_id=1 AND work_date='2027-04-02'");
+C::on_day_changed(1,'2027-04-02');
+t('打刻の取り消しのフックで通勤レコードが消える', \IMS\Module\Travel\ExpenseRepository::commutes_in_range(1,'2027-04-01','2027-04-30'), []);
 echo $f?"FAILED $f\n":"ALL PASS\n"; exit($f?1:0);
 }

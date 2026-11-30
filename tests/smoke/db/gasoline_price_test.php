@@ -4,7 +4,10 @@ namespace {
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 define('IMS_SMOKE_ROOT', dirname(__DIR__, 3));
 }
-namespace IMS\Support { final class Capabilities { public static $ok=true; public static function can_manage_masters(): bool { return self::$ok; } } }
+namespace IMS\Support {
+  final class Capabilities { public static $ok=true; public static function can_manage_masters(): bool { return self::$ok; } }
+  final class UserRepository { public static $price=[]; public static function get_travel_unit_price(int $u): float { return self::$price[$u] ?? 0.0; } }
+}
 namespace {
 // 4c ガソリン単価の一括再計算（実DB）：確定月は不変・履歴の追記・失敗時は全体ロールバック
 define('ABSPATH','/'); define('ARRAY_A','ARRAY_A');
@@ -54,6 +57,19 @@ $h=S::history();
 t('履歴1件', count($h), 1);
 t('履歴の中身', [$h[0]['unit_price'],$h[0]['apply_from'],$h[0]['affected_count'],$h[0]['changed_by'],$h[0]['prev_unit_price']], ['30.00','2026-10','3','7',null]);
 t('現在の単価', S::current_price(), '30.00');
+
+// 個別の交通費単価がある社員（社員3）は一括再計算の対象外（4o）
+$g1=$exp(3,'2026-12-10'); $g2=$exp(4,'2026-12-10');
+\IMS\Support\UserRepository::$price=[3=>30.0];
+$p=S::preview('26','2026-12');
+t('確認：個別単価の社員は対象外として数える', [count($p['updates']),$p['skipped_individual'],$p['individual_users']], [1,1,1]);
+$r=S::apply(7,'26','2026-12');
+t('個別単価の社員の明細は変わらない', [$row($g1)['unit_price'],$row($g1)['amount']], ['27.00','669']);
+t('個別単価のない社員の明細は変わる（24km×26）', [$row($g2)['unit_price'],$row($g2)['amount']], ['26.00','624']);
+t('履歴の件数は実際に更新した件数', S::history()[0]['affected_count'], '1');
+\IMS\Support\UserRepository::$price=[];
+$wpdb->query("DELETE FROM wp_travel_expenses WHERE id IN ($g1,$g2)");
+$wpdb->query("DELETE FROM wp_gasoline_price_history WHERE apply_from='2026-12'");
 
 // 2回目：変更前単価が履歴に出る
 S::apply(8,'28.5','2026-11');

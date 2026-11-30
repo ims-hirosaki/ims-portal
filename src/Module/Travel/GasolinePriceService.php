@@ -7,6 +7,7 @@ namespace IMS\Module\Travel;
 use IMS\Module\Attendance\PayPeriodCalculator;
 use IMS\Module\Attendance\SalaryCycleSettings;
 use IMS\Support\Capabilities;
+use IMS\Support\UserRepository;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -146,6 +147,14 @@ final class GasolinePriceService
             $confirmed[$c['user_id'] . '|' . $c['target_year_month']] = true;
         }
 
+        // 社員個別の交通費単価（01）を持つ社員は、組織共通単価の変更の対象にしない
+        $individual = [];
+        foreach (array_unique(array_map(static fn(array $r): int => (int) $r['user_id'], $rows)) as $uid) {
+            if (UserRepository::get_travel_unit_price($uid) > 0) {
+                $individual[$uid] = true;
+            }
+        }
+
         $closing = SalaryCycleSettings::closing_day();
         return GasolinePriceCalculator::plan(
             $rows,
@@ -153,7 +162,8 @@ final class GasolinePriceService
             $apply_from,
             $price,
             CalcSettings::rounding_mode(),
-            static fn(string $date): string => PayPeriodCalculator::year_month_for_date($closing, $date)
+            static fn(string $date): string => PayPeriodCalculator::year_month_for_date($closing, $date),
+            $individual
         );
     }
 }

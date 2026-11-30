@@ -59,6 +59,20 @@ t('最多の事業に候補の印', str_contains($h,'氷河期事業（候補）
 t('候補は自動では設定されない', $wpdb->get_var("SELECT business_id FROM wp_travel_expenses WHERE user_id=1 AND work_date='2026-10-02'"), null);
 t('未設定の日は「未設定（要選択）」から始まる', str_contains($h,'⚠ 未設定（要選択）'), true);
 
+// 往路・復路の分割（4t）：分けられる行にはボタン、分けた行には往路・復路の表示と「分けるのをやめる」
+t('分ける前：往復の行に「往路・復路で事業を分ける」ボタン', substr_count($h,'class="tv-split"') >= 1, true);
+$rid=(int)$wpdb->get_var("SELECT id FROM wp_travel_expenses WHERE user_id=1 AND work_date='2026-10-01'");
+\IMS\Module\Travel\CommuteEditService::split(1,$rid);
+ob_start(); V::render(1,'2026-10','2026-10-01','2026-10-05'); $h=ob_get_clean();
+t('分けた日は往路・復路の2行（日付は両方10/1）', [substr_count($h,'通勤（往路）'),substr_count($h,'通勤（復路）'),substr_count($h,'10/1（木）')], [1,1,2]);
+t('往路の行に「分けるのをやめる」・復路の行には出ない', substr_count($h,'class="tv-merge"'), 1);
+t('分けた行には往復/片道のプルダウンが出ない', substr_count($h,'data-field="commute_type"'), 1 /* 10/2 の通常の行だけ */);
+t('分けた各行に事業のプルダウン', substr_count($h,'data-field="business_id"') >= 3, true);
+t('事業別集計は分けても合計が変わらない（648円→324円×2）', str_contains($h,'324円'), true);
+ob_start(); V::render(1,'2026-10','2026-10-01','2026-10-05',true); $h=ob_get_clean();
+t('管理者の閲覧（読み取り専用）には分割ボタンが出ない', [str_contains($h,'tv-split'),str_contains($h,'tv-merge'),str_contains($h,'通勤（往路）')], [false,false,true]);
+\IMS\Module\Travel\CommuteEditService::merge(1,$rid);
+
 // 提出済みの月は作り足さない
 $wpdb->insert('wp_monthly_summary',['user_id'=>1,'target_year_month'=>'2026-10','status'=>'submitted']);
 $wpdb->insert('wp_attendance_logs',['user_id'=>1,'work_date'=>'2026-10-04','punch_type'=>'clock_in','punched_at'=>'2026-10-04 09:00:00']);

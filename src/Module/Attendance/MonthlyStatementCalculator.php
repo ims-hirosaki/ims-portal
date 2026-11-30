@@ -123,6 +123,21 @@ final class MonthlyStatementCalculator
         ];
     }
 
+    /**
+     * 総支給額（§4.1「基本給＋手当＋交通費＋車両借り上げ」）。基本給・手当が記録されていない間（最終承認前）は
+     * 金額が確定しないので null を返す。交通費・車両借り上げが渡されない（04が無い）ときは 0 円として足す。
+     *
+     * @param array{recorded:bool, subtotal:?int} $salary salary() の結果
+     * @param array<string, mixed>|null $expenses ims_monthly_statement_expenses の結果（commute・vehicle それぞれの total）
+     */
+    public static function gross_total(array $salary, ?array $expenses): ?int
+    {
+        if (!$salary['recorded']) {
+            return null;
+        }
+        return (int) $salary['subtotal'] + (int) ($expenses['commute']['total'] ?? 0) + (int) ($expenses['vehicle']['total'] ?? 0);
+    }
+
     /** 金額表記（「215,000円」）。 */
     public static function yen(int $amount): string
     {

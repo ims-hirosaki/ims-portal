@@ -102,6 +102,9 @@ final class Schema
   KEY idx_business_date (business_id,work_date)
 ) {$charset};";
 
+        // snapshot_travel：04（交通費・車両借り上げ）の事業別集計のスナップショット（DB_VERSION 14。04 §3.4「confirmed 後は
+        // wp_monthly_summary のスナップショットに含めて固定する」。ユーザー確認済み）。最終承認で記録し、確定の取り消しで空に戻す
+        // （snapshot_base_salary / snapshot_allowances と同じ扱い）。4r は列の追加だけで、記録は 4s で行う。
         // 月次締め・提出・承認（§3.4・§3.5・§5.5）。
         // total_* は提出時（3f）に確定する集計値。snapshot_* は最終承認（confirmed）確定時
         // にのみ書き込む（3g。MonthlySummaryService::final_approve()）。
@@ -122,6 +125,7 @@ final class Schema
   total_paid_leave_days decimal(4,1) DEFAULT NULL,
   snapshot_base_salary int(11) DEFAULT NULL,
   snapshot_allowances json DEFAULT NULL,
+  snapshot_travel json DEFAULT NULL,
   submitted_at datetime DEFAULT NULL,
   first_approved_by bigint(20) unsigned DEFAULT NULL,
   first_approved_at datetime DEFAULT NULL,

@@ -229,7 +229,10 @@ final class MonthlySummaryService
                 )
             );
 
-            return MonthlySummaryRepository::final_approve($id, $actor_id, $base_salary, $allowances_json);
+            // 04（交通費・車両借り上げ）の事業別集計も、確定の瞬間に固定する（04 §3.4）。返り値は JSON 文字列（無ければ null）。
+            $travel_json = apply_filters('ims_monthly_summary_final_snapshot', null, $target_user_id, $year_month);
+
+            return MonthlySummaryRepository::final_approve($id, $actor_id, $base_salary, $allowances_json, is_string($travel_json) ? $travel_json : null);
         });
     }
 

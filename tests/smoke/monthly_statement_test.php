@@ -14,7 +14,8 @@ namespace {
 define('ABSPATH','/');
 class WP_User { public $ID; public $display_name; function __construct($id,$n){$this->ID=$id;$this->display_name=$n;} }
 function get_userdata($i){ return new WP_User($i,'佐藤 一郎'); } function get_user_meta($i,$k,$s){ return 'E001'; }
-function esc_html($s){ return htmlspecialchars((string)$s,ENT_QUOTES); }
+function esc_html($s){ return htmlspecialchars((string)$s,ENT_QUOTES); } function esc_attr($s){ return esc_html($s); }
+$EXPENSES=null; function apply_filters($n,$v,...$a){ global $EXPENSES; return $n==='ims_monthly_statement_expenses' ? $EXPENSES : $v; }
 foreach (['AttendanceFlagCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
 use IMS\Module\Attendance as A; use IMS\Module\Attendance\MonthlyStatementCalculator as C;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
@@ -56,5 +57,28 @@ t('描画：交通費は準備中', str_contains($h,'準備中'), true);
 A\MonthlySummaryRepository::$row=null;
 ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
 t('描画：未提出は参考値・給与は出さない', str_contains($h,'未提出のため参考値') && str_contains($h,'最終承認されると') && !str_contains($h,'円'), true);
+// 総支給額（4i）
+$sal=C::salary($conf,$masters); // 小計 230,700
+$exp=['commute'=>['total'=>12960],'vehicle'=>['total'=>5250]];
+t('総支給額：基本給＋手当＋交通費＋借り上げ', C::gross_total($sal,$exp), 230700+12960+5250);
+t('総支給額：04が無ければ給与のみ', C::gross_total($sal,null), 230700);
+t('総支給額：給与が未記録（最終承認前）は出さない', C::gross_total(C::salary(null,$masters),$exp), null);
+// 描画（04あり）
+$EXPENSES=['commute'=>['rows'=>[['name'=>'本社業務','color'=>'#1E3A5F','amount'=>9720,'count'=>15],['name'=>'氷河期事業','color'=>'#2E7D32','amount'=>3240,'count'=>5],['name'=>'事業未設定','color'=>null,'amount'=>0,'count'=>0]],'total'=>12960,'unset_count'=>2],
+           'vehicle'=>['rows'=>[['name'=>'<b>x</b>','color'=>'#2E7D32','amount'=>5250,'count'=>3]],'total'=>5250,'unset_count'=>0]];
+A\MonthlySummaryRepository::$row=$conf2;
+ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
+t('描画（04あり）：事業別内訳', [str_contains($h,'本社業務（15件）'),str_contains($h,'9,720円'),str_contains($h,'氷河期事業（5件）')], [true,true,true]);
+t('描画（04あり）：合計', [str_contains($h,'12,960円'),str_contains($h,'5,250円')], [true,true]);
+t('描画（04あり）：総支給額', str_contains($h,'248,910円'), true);
+t('描画（04あり）：未設定の注意', str_contains($h,'事業が未設定の記録が2件'), true);
+t('描画（04あり）：準備中の文言は出ない', str_contains($h,'準備中'), false);
+t('描画（04あり）：エスケープ', [str_contains($h,'<b>x</b>'),str_contains($h,'&lt;b&gt;x&lt;/b&gt;')], [false,true]);
+A\MonthlySummaryRepository::$row=null;
+ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
+t('描画（04あり・最終承認前）：総支給額は出さない', [str_contains($h,'総支給額も最終承認されると表示されます'),str_contains($h,'248,910円')], [true,false]);
+$EXPENSES=['commute'=>['rows'=>[],'total'=>0,'unset_count'=>0],'vehicle'=>['rows'=>[],'total'=>0,'unset_count'=>0]];
+ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
+t('描画（記録なし）', substr_count($h,'この月の記録はありません'), 2);
 echo $f? "FAILED $f\n" : "ALL PASS\n"; exit($f?1:0);
 }

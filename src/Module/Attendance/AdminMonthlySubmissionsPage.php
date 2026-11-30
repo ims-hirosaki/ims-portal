@@ -250,6 +250,7 @@ final class AdminMonthlySubmissionsPage
             <?php else : ?>
                 <span class="ims-sub">この月に確定済みの社員はまだいません。</span>
             <?php endif; ?>
+            <?php do_action('ims_monthly_submissions_downloads', $year_month); // 04（交通費・車両借り上げ）などのダウンロード ?>
             <?php if ($result['missing_code'] !== []) : ?>
                 <br><span class="ims-sub">
                     <?php echo esc_html('社員番号が登録されていないため、次の方はファイルに含まれません：' . implode('、', $result['missing_code'])); ?>

@@ -30,10 +30,11 @@ use IMS\Module\Attendance\MonthlySummaryService as M;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
 
 // 純粋部分
-t('未設定の日（昇順）', C::unset_dates(['2026-10-03'=>['business_id'=>null,'is_zero_suppressed'=>0],'2026-10-01'=>['business_id'=>null,'is_zero_suppressed'=>0]]), ['2026-10-01','2026-10-03']);
-t('設定済みは対象外', C::unset_dates(['2026-10-01'=>['business_id'=>'2','is_zero_suppressed'=>0]]), []);
-t('0円処理の日は対象外', C::unset_dates(['2026-10-01'=>['business_id'=>null,'is_zero_suppressed'=>1]]), []);
+t('未設定の日（昇順）', C::unset_dates([['work_date'=>'2026-10-03','business_id'=>null,'is_zero_suppressed'=>0],['work_date'=>'2026-10-01','business_id'=>null,'is_zero_suppressed'=>0]]), ['2026-10-01','2026-10-03']);
+t('設定済みは対象外', C::unset_dates([['work_date'=>'2026-10-01','business_id'=>'2','is_zero_suppressed'=>0]]), []);
+t('0円処理の日は対象外', C::unset_dates([['work_date'=>'2026-10-01','business_id'=>null,'is_zero_suppressed'=>1]]), []);
 t('レコードなし', C::unset_dates([]), []);
+t('往路・復路に分けた日は、どちらかが未設定なら1日として数える', C::unset_dates([['work_date'=>'2026-10-01','business_id'=>'1','is_zero_suppressed'=>0],['work_date'=>'2026-10-01','business_id'=>null,'is_zero_suppressed'=>0],['work_date'=>'2026-10-02','business_id'=>null,'is_zero_suppressed'=>0],['work_date'=>'2026-10-02','business_id'=>null,'is_zero_suppressed'=>0]]), ['2026-10-01','2026-10-02']);
 
 foreach (['travel_expenses','monthly_summary','project_hours','businesses','daily_attendance','attendance_logs'] as $t) $wpdb->query("DELETE FROM wp_$t");
 $wpdb->insert('wp_businesses',['business_code'=>'a','business_name'=>'a','color_code'=>'#112233','is_active'=>1,'sort_order'=>1]);

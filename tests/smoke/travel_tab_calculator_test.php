@@ -9,14 +9,14 @@ use IMS\Module\Travel\TravelTabCalculator as T;
 $f = 0; function t($n, $a, $e) { global $f; if ($a === $e) { echo "OK  $n\n"; } else { $f++; echo "NG  $n: " . var_export($a, true) . ' != ' . var_export($e, true) . "\n"; } }
 
 $biz = [1 => ['id' => 1, 'name' => '本社業務', 'color' => '#1E3A5F'], 2 => ['id' => 2, 'name' => '氷河期事業', 'color' => '#2E7D32']];
-$rec = fn($ct, $km, $amt, $bid, $z = 0) => ['commute_type' => $ct, 'distance_km' => $km, 'amount' => $amt, 'business_id' => $bid, 'is_zero_suppressed' => $z];
+$rec = fn($date, $ct, $km, $amt, $bid, $z = 0, $leg = null) => ['work_date' => $date, 'commute_type' => $ct, 'commute_leg' => $leg, 'distance_km' => $km, 'amount' => $amt, 'business_id' => $bid, 'is_zero_suppressed' => $z];
 $commutes = [
-  '2026-10-01' => $rec('round_trip', '24.80', 648, 1),
-  '2026-10-02' => $rec('one_way', '24.80', 324, 2),
-  '2026-10-05' => $rec('round_trip', '24.80', 0, null, 1),   // 有給
-  '2026-10-06' => $rec('round_trip', '24.80', 648, null),    // 事業未設定
-  '2026-10-07' => $rec('round_trip', '24.80', 0, 1, 1),      // 理由不明の0円
-  '2026-10-08' => $rec('round_trip', '24.80', 648, 99),      // マスタに無い事業
+  $rec('2026-10-01', 'round_trip', '24.80', 648, 1),
+  $rec('2026-10-02', 'one_way', '24.80', 324, 2),
+  $rec('2026-10-05', 'round_trip', '24.80', 0, null, 1),   // 有給
+  $rec('2026-10-06', 'round_trip', '24.80', 648, null),    // 事業未設定
+  $rec('2026-10-07', 'round_trip', '24.80', 0, 1, 1),      // 理由不明の0円
+  $rec('2026-10-08', 'round_trip', '24.80', 648, 99),      // マスタに無い事業
 ];
 $flags = ['2026-10-05' => 'paid_leave'];
 $rows = T::rows('2026-10-01', '2026-10-09', $commutes, $biz, $flags, 'floor');
@@ -42,5 +42,21 @@ t('本社業務：10/1 と 10/7 の2日・648円', [$s['by_business'][1]['days']
 t('氷河期：1日・324円', [$s['by_business'][2]['days'], $s['by_business'][2]['amount']], [1, 324]);
 t('未設定：2日・648円・色なし', [$s['by_business'][0]['days'], $s['by_business'][0]['amount'], $s['by_business'][0]['color']], [2, 648, null]);
 t('空の月', T::summary(T::rows('2026-10-01', '2026-10-03', [], $biz, [], 'floor'), $biz), ['by_business' => [], 'total_amount' => 0, 'total_days' => 0, 'unset_days' => 0]);
+// 往路・復路に分けた日（4t）
+$split = [$rec('2026-10-01', 'one_way', '24.80', 324, 1, 0, 'outbound'), $rec('2026-10-01', 'one_way', '24.80', 324, 2, 0, 'inbound'), $rec('2026-10-02', 'round_trip', '24.80', 648, 1)];
+$sr = T::rows('2026-10-01', '2026-10-03', $split, $biz, [], 'floor');
+t('分けた日は2行（往路→復路）、他の日と合わせて4行', [count($sr), $sr[0]['leg'], $sr[1]['leg'], $sr[0]['date'], $sr[1]['date']], [4, 'outbound', 'inbound', '2026-10-01', '2026-10-01']);
+t('内容ラベル', [$sr[0]['content'], $sr[1]['content'], $sr[2]['content']], ['通勤（往路）', '通勤（復路）', '通勤（往復）']);
+t('分けた各件の距離（往復距離の半分を丸め）', [$sr[0]['distance'], $sr[1]['distance']], [12, 12]);
+t('分けられるのは通常の往復だけ', [$sr[0]['can_split'], $sr[1]['can_split'], $sr[2]['can_split']], [false, false, true]);
+t('0円処理・片道は分けられない', [T::rows('2026-10-05', '2026-10-05', [$rec('2026-10-05', 'round_trip', '24.80', 0, 1, 1)], $biz, [], 'floor')[0]['can_split'], T::rows('2026-10-02', '2026-10-02', [$rec('2026-10-02', 'one_way', '24.80', 324, 1)], $biz, [], 'floor')[0]['can_split']], [false, false]);
+t('レコードのない日は1行・分割不可', [$sr[3]['record'], $sr[3]['can_split']], [null, false]);
+$ss = T::summary($sr, $biz);
+t('分けた日の事業別集計（本社 324+648・氷河期 324）', [$ss['by_business'][1]['amount'], $ss['by_business'][2]['amount'], $ss['total_amount']], [972, 324, 1296]);
+t('日数は重複しない日で数える（本社は10/1と10/2の2日、氷河期は10/1の1日、合計2日）', [$ss['by_business'][1]['days'], $ss['by_business'][2]['days'], $ss['total_days']], [2, 1, 2]);
+$both = T::summary(T::rows('2026-10-01', '2026-10-01', [$rec('2026-10-01', 'one_way', '24.80', 324, 1, 0, 'outbound'), $rec('2026-10-01', 'one_way', '24.80', 324, 1, 0, 'inbound')], $biz, [], 'floor'), $biz);
+t('往路・復路が同じ事業なら、その事業の日数は1日', [$both['by_business'][1]['days'], $both['by_business'][1]['amount']], [1, 648]);
+$un = T::summary(T::rows('2026-10-01', '2026-10-01', [$rec('2026-10-01', 'one_way', '24.80', 324, null, 0, 'outbound'), $rec('2026-10-01', 'one_way', '24.80', 324, null, 0, 'inbound')], $biz, [], 'floor'), $biz);
+t('往路・復路とも未設定でも、未設定の日数は1日', $un['unset_days'], 1);
 t('曜日ラベル', [T::weekday_label(0), T::weekday_label(6)], ['日', '土']);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

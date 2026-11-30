@@ -1,5 +1,5 @@
 /**
- * 「交通費」タブ（04 §4.1。4f）の書き込み操作：事業の選択・往復/片道の変更。
+ * 「交通費」「車両借り上げ」タブ（04 §4.1。4f・4h・4m）の書き込み操作：事業の選択・往復/片道の変更、借り上げの追加・修正・削除。
  *
  * 保存は Fetch API で REST（Module\Travel\RestController）へ送り、成功したらページを再読み込みして
  * サーバー側の描画結果（金額・色・集計）をそのまま反映する（03 の勤務表グリッドと同じ方式）。
@@ -18,6 +18,24 @@
     if (!table || !document.querySelector('.tv-select')) {
       return;
     }
+
+    // 往路・復路の分割（4t）：分ける／分けるのをやめる
+    table.addEventListener('click', function (e) {
+      var split = e.target.closest('.tv-split');
+      var merge = e.target.closest('.tv-merge');
+      var button = split || merge;
+      if (!button) {
+        return;
+      }
+      var message = split
+        ? 'この日の通勤を往路と復路に分けます。分けると、往路・復路それぞれに事業を選べます（金額は往復の半分ずつ）。よろしいですか？'
+        : '往路・復路に分けるのをやめて、1件の往復に戻します。事業は往路の事業にそろえます。よろしいですか？';
+      if (!window.confirm(message)) {
+        return;
+      }
+      button.disabled = true;
+      request('POST', 'travel/commute/' + button.dataset.id + (split ? '/split' : '/merge'), {}, function () { button.disabled = false; });
+    });
 
     table.addEventListener('change', function (e) {
       var select = e.target.closest('.tv-select');
@@ -47,12 +65,25 @@
           business_id: parseInt(data.get('business_id'), 10) || 0,
         };
         var button = form.querySelector('.tv-submit');
+        var id = data.get('id');
         button.disabled = true;
-        request('POST', 'travel/vehicle', body, function () { button.disabled = false; });
+        // 修正中なら既存の行を更新、そうでなければ追加
+        request('POST', id ? 'travel/vehicle/' + id : 'travel/vehicle', body, function () { button.disabled = false; });
       });
     }
 
+    var cancel = form ? form.querySelector('.tv-cancel') : null;
+    if (cancel) {
+      cancel.addEventListener('click', function () { setEditing(form, null); });
+    }
+
     document.addEventListener('click', function (e) {
+      var edit = e.target.closest('.tv-edit');
+      if (edit && form) {
+        setEditing(form, edit.dataset);
+        form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       var button = e.target.closest('.tv-delete');
       if (!button) {
         return;
@@ -63,6 +94,21 @@
       button.disabled = true;
       request('DELETE', 'travel/vehicle/' + button.dataset.id, null, function () { button.disabled = false; });
     });
+  }
+
+  // 追加フォームを「修正」モードにする（row が null なら追加モードに戻す）。
+  function setEditing(form, row) {
+    var editing = row !== null;
+    form.elements.id.value = editing ? row.id : '';
+    form.elements.date.value = editing ? row.date : '';
+    form.elements.route_from.value = editing ? row.from : '';
+    form.elements.route_to.value = editing ? row.to : '';
+    form.elements.distance_km.value = editing ? row.km : '';
+    form.elements.is_round_trip.checked = editing && row.round === '1';
+    form.elements.business_id.value = editing ? row.business : '';
+    form.querySelector('#tv-form-title').textContent = editing ? '区間を修正' : '区間を追加';
+    form.querySelector('.tv-submit').textContent = editing ? '修正を保存する' : '追加する';
+    form.querySelector('.tv-cancel').hidden = !editing;
   }
 
   // 成功したらページを再読み込み。失敗したらメッセージを出して onFail を呼ぶ。

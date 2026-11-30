@@ -26,6 +26,15 @@ final class TravelTabView
     public static function init(): void
     {
         add_action('wp_enqueue_scripts', [self::class, 'enqueue'], 25);
+        add_action('admin_enqueue_scripts', [self::class, 'enqueue_admin'], 20);
+    }
+
+    /** 管理者の確認画面（勤怠管理 > 勤務表の確認）でも同じ見た目にする（4j）。 */
+    public static function enqueue_admin(string $hook): void
+    {
+        if (str_contains($hook, 'ims-attendance-grid')) {
+            wp_enqueue_style('ims-travel-tab', IMS_PORTAL_URL . 'assets/css/travel-tab.css', ['ims-attendance-statement'], IMS_PORTAL_VERSION);
+        }
     }
 
     public static function enqueue(): void
@@ -41,9 +50,12 @@ final class TravelTabView
         wp_enqueue_script('ims-travel-tab', IMS_PORTAL_URL . 'assets/js/travel-tab.js', ['ims-portal-js'], IMS_PORTAL_VERSION, true);
     }
 
-    public static function render(int $user_id, string $year_month, string $start, string $end): void
+    /**
+     * @param bool $read_only 管理者の確認画面（wp-admin。4j）。何も書き込まず（通勤費の作り足し・事業の自動設定もしない）、編集部品も出さない。
+     */
+    public static function render(int $user_id, string $year_month, string $start, string $end, bool $read_only = false): void
     {
-        $editable = MonthlySummaryService::is_editable($user_id, $year_month);
+        $editable = !$read_only && MonthlySummaryService::is_editable($user_id, $year_month);
         if ($editable) {
             CommuteService::sync_period($user_id, $start, $end);
             CommuteEditService::auto_assign_business($user_id, $year_month, $start, $end); // 事業が1つだけの日は自動で設定
@@ -61,7 +73,8 @@ final class TravelTabView
         $commutes = ExpenseRepository::commutes_in_range($user_id, $start, $end);
         $by_day   = ExpenseRepository::project_minutes_by_date($user_id, $start, $end);
         $suggested = [];
-        foreach ($commutes as $date => $rec) {
+        foreach ($commutes as $rec) {
+            $date = (string) $rec['work_date'];
             if ($rec['business_id'] === null) {
                 $sg = BusinessSuggester::suggest($by_day[$date] ?? []);
                 if ($sg['basis'] === BusinessSuggester::TOP) {
@@ -140,13 +153,18 @@ final class TravelTabView
                 <td class="tv-empty" colspan="4">―</td>
             <?php else : ?>
                 <td>
-                    <?php if ($editable && !$row['is_zero']) : ?>
+                    <?php if ($editable && !$row['is_zero'] && $row['leg'] === null) : ?>
                         <select class="tv-select" data-field="commute_type" data-id="<?php echo (int) $row['record']['id']; ?>" data-current="<?php echo esc_attr((string) $row['record']['commute_type']); ?>" aria-label="往復・片道">
                             <option value="round_trip"<?php echo $row['record']['commute_type'] === 'one_way' ? '' : ' selected'; ?>>通勤（往復）</option>
                             <option value="one_way"<?php echo $row['record']['commute_type'] === 'one_way' ? ' selected' : ''; ?>>通勤（片道）</option>
                         </select>
                     <?php else : ?>
                         <?php echo esc_html($row['content']); ?>
+                    <?php endif; ?>
+                    <?php if ($editable && $row['can_split']) : ?>
+                        <button type="button" class="tv-split" data-id="<?php echo (int) $row['record']['id']; ?>">往路・復路で事業を分ける</button>
+                    <?php elseif ($editable && $row['leg'] === 'outbound') : ?>
+                        <button type="button" class="tv-merge" data-id="<?php echo (int) $row['record']['id']; ?>">分けるのをやめる</button>
                     <?php endif; ?>
                     <?php if ($row['is_zero']) : ?><span class="tv-zero-label"><?php echo esc_html($row['zero_label']); ?></span><?php endif; ?>
                 </td>

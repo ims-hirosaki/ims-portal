@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IMS\Module\Travel;
 
+use IMS\Module\Attendance\BusinessRepository;
 use IMS\Module\Attendance\DailyAttendanceRepository;
 use IMS\Module\Attendance\MonthlySummaryService;
 use IMS\Module\Attendance\SalaryCycleSettings;
@@ -19,6 +20,7 @@ if (!defined('ABSPATH')) {
  *
  * その日の出勤打刻（02）と勤怠フラグ（03）から、通勤レコードを作る／0円処理にする。
  * 何度呼んでも結果は同じ（べき等）。スタッフが編集した内容は上書きしない。
+ * 出勤打刻も有給・振替休も無くなった日の通勤レコードは削除する（4q。提出前の月度のみ）。
  * 提出済み以降の月度（読み取り専用）には何もしない（§3.5。差し戻し後に再び編集できる状態で呼ばれたとき反映される）。
  * 事業（business_id）は NULL で作る。サジェストは画面側で行う。
  */
@@ -26,6 +28,7 @@ final class CommuteService
 {
     public const RESULT_CREATED   = 'created';
     public const RESULT_UPDATED   = 'updated';
+    public const RESULT_DELETED   = 'deleted';
     public const RESULT_UNCHANGED = 'unchanged';
     public const RESULT_LOCKED    = 'locked';
     public const RESULT_FAILED    = 'failed';
@@ -79,21 +82,46 @@ final class CommuteService
 
         $decision = CommutePlanner::decide($flag, $has_clock_in);
         $mode     = CalcSettings::rounding_mode();
-        $existing = ExpenseRepository::find_commute($user_id, $work_date);
+        $existing = ExpenseRepository::commutes_for_date($user_id, $work_date);
 
-        if ($existing !== null) {
-            $update = CommutePlanner::reconcile($existing, $decision, $mode);
-            if ($update === null) {
-                return self::RESULT_UNCHANGED;
+        if ($existing !== []) {
+            if (CommutePlanner::should_delete($decision)) {
+                return ExpenseRepository::delete_commutes($user_id, $work_date) ? self::RESULT_DELETED : self::RESULT_FAILED;
             }
-            return ExpenseRepository::update((int) $existing['id'], $user_id, $update) ? self::RESULT_UPDATED : self::RESULT_FAILED;
+            // 往路・復路に分けた日は2件。それぞれを判定に合わせて直す。
+            $result = self::RESULT_UNCHANGED;
+            foreach ($existing as $rec) {
+                $update = CommutePlanner::reconcile($rec, $decision, $mode, self::zero_business_id());
+                if ($update === null) {
+                    continue;
+                }
+                if (!ExpenseRepository::update((int) $rec['id'], $user_id, $update)) {
+                    return self::RESULT_FAILED;
+                }
+                $result = self::RESULT_UPDATED;
+            }
+            return $result;
         }
 
         $price = CommutePlanner::resolve_unit_price(UserRepository::get_travel_unit_price($user_id), GasolinePriceService::current_price());
-        $row   = CommutePlanner::new_record($user_id, $work_date, $decision, UserRepository::get_commute_one_way_km($user_id), $price, $mode);
+        $row   = CommutePlanner::new_record($user_id, $work_date, $decision, UserRepository::get_commute_one_way_km($user_id), $price, $mode, self::zero_business_id());
         if ($row === null) {
             return self::RESULT_UNCHANGED;
         }
         return ExpenseRepository::insert($row) ? self::RESULT_CREATED : self::RESULT_FAILED;
+    }
+
+    /**
+     * 0円処理の日（有給・振替休）に自動で入れる事業 ＝ 03 の「有給日のデフォルト事業」（事業マスタ）。
+     * 未設定・無効な事業なら null（未設定のまま。0円なので提出はブロックしない）。
+     */
+    private static function zero_business_id(): ?int
+    {
+        $default = BusinessRepository::default_for_paid_leave();
+        if ($default === null) {
+            return null;
+        }
+        $id = (int) $default['business_id'];
+        return isset(CommuteEditService::active_business_ids()[$id]) ? $id : null;
     }
 }

@@ -41,4 +41,5 @@ t('削除された事業の表示名', $g['groups'][2]['business']['name'], '（
 $o = T::groups($recs, $biz, 'floor', 2);
 t('事業で絞り込み', [count($o['groups']), $o['total_amount'], $o['total_count']], [1, 525, 2]);
 t('空', T::groups([], $biz, 'floor'), ['groups' => [], 'total_amount' => 0, 'total_count' => 0]);
+t('編集用：入力した片道距離と事業ID', [$g['groups'][1]['rows'][1]['distance_km'], $g['groups'][1]['rows'][1]['business_id'], $g['groups'][1]['rows'][1]['is_round']], ['8.50', 2, true]);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

@@ -65,6 +65,32 @@ $_GET['biz']=(string)$b2; $h=$render();
 t('絞り込み：氷河期のみ', [str_contains($h,'氷河期事業 の小計'),str_contains($h,'本社業務 の小計')], [true,false]);
 unset($_GET['biz']);
 
+// 修正（4m）
+$row=fn($i)=>$wpdb->get_row("SELECT work_date,route_from,route_to,distance_km,is_round_trip,business_id,amount,unit_price FROM wp_travel_expenses WHERE id=$i");
+t('修正できる（片道に・距離と事業を変える）', $code(S::update(1,$id,$in(['route_to'=>'新しい訪問先','distance_km'=>'12','is_round_trip'=>0,'business_id'=>$b1,'date'=>'2026-10-07']))), 'ok');
+$r=$row($id);
+t('修正内容（12km×21円＝252円・日付・事業）', [$r['route_to'],$r['distance_km'],$r['is_round_trip'],$r['business_id'],$r['work_date'],$r['amount']], ['新しい訪問先','12.00','0',(string)$b1,'2026-10-07','252']);
+t('単価は保存済みのまま変わらない', $r['unit_price'], '21.00');
+\IMS\Module\Travel\CalcSettings::update_rounding_mode('ceil');
+S::update(1,$id,$in(['distance_km'=>'12.2','is_round_trip'=>0,'business_id'=>$b1]));
+t('丸め設定は修正時の計算にも使う（13km×21）', $row($id)['amount'], '273');
+\IMS\Module\Travel\CalcSettings::update_rounding_mode('floor');
+t('修正でも事業は必須', [$code(S::update(1,$id,$in(['business_id'=>0]))),$row($id)['business_id']], ['validation',(string)$b1]);
+t('修正でも停止中の事業へは変えられない', $code(S::update(1,$id,$in(['business_id'=>$bx]))), 'validation');
+t('修正：他人の借り上げは直せない', [$code(S::update(1,$other,$in())),$row($other)['route_to']], ['not_found','取引先']);
+t('修正：通勤レコードは直せない', $code(S::update(1,$cid,$in())), 'not_found');
+// 今の事業が停止中でも、その事業のままなら他の項目は直せる
+$wpdb->query("UPDATE wp_travel_expenses SET business_id=$bx WHERE id=$id");
+t('停止中の事業のままなら他の項目を直せる', [$code(S::update(1,$id,$in(['business_id'=>$bx,'route_from'=>'本社']))),$row($id)['route_from']], ['ok','本社']);
+$wpdb->query("UPDATE wp_travel_expenses SET business_id=$b1 WHERE id=$id");
+// 月をまたぐ移動：移動先の月度が提出済みなら不可
+$wpdb->insert('wp_monthly_summary',['user_id'=>1,'target_year_month'=>'2026-11','status'=>'submitted']);
+t('提出済みの月度へは動かせない', [$code(S::update(1,$id,$in(['business_id'=>$b1,'date'=>'2026-11-05']))),$row($id)['work_date']], ['month_locked','2026-10-03']);
+$wpdb->query("DELETE FROM wp_monthly_summary");
+// タブに修正ボタン（初期値つき）
+$h=$render();
+t('修正ボタンと初期値', [str_contains($h,'class="tv-edit"'),str_contains($h,'data-km="8.50"'),str_contains($h,'data-business="'.$b1.'"')], [true,true,true]);
+
 // 削除
 t('削除できる', [$code(S::delete(1,$id)),$cnt(1)], ['ok',1]);
 
@@ -72,9 +98,10 @@ t('削除できる', [$code(S::delete(1,$id)),$cnt(1)], ['ok',1]);
 $wpdb->insert('wp_monthly_summary',['user_id'=>1,'target_year_month'=>'2026-10','status'=>'submitted']);
 $left=(int)$wpdb->get_var("SELECT id FROM wp_travel_expenses WHERE user_id=1 AND expense_type='vehicle_rental'");
 t('提出済みは追加できない', [$code(S::create(1,$in())),$cnt(1)], ['month_locked',1]);
+t('提出済みは修正できない', [$code(S::update(1,$left,$in())),$row($left)['route_to']], ['month_locked',$row($left)['route_to']]);
 t('提出済みは削除できない', [$code(S::delete(1,$left)),$cnt(1)], ['month_locked',1]);
 $h=$render();
-t('提出済みはフォーム・削除ボタンが出ない', [str_contains($h,'tv-vehicle-form'),str_contains($h,'class="tv-delete"'),str_contains($h,'210円')], [false,false,true]);
+t('提出済みはフォーム・修正・削除ボタンが出ない', [str_contains($h,'tv-vehicle-form'),str_contains($h,'class="tv-delete"'),str_contains($h,'class="tv-edit"')], [false,false,false]);
 $wpdb->query("UPDATE wp_monthly_summary SET status='confirmed' WHERE user_id=1");
 t('確定後も削除できない', $code(S::delete(1,$left)), 'month_locked');
 $wpdb->query("UPDATE wp_monthly_summary SET status='rejected_by_admin' WHERE user_id=1");

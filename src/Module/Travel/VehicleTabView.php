@@ -21,9 +21,14 @@ final class VehicleTabView
 {
     public const TAB = 'vehicle';
 
-    public static function render(int $user_id, string $year_month, string $start, string $end): void
+    /**
+     * @param bool          $read_only 管理者の確認画面（wp-admin。4j）。追加フォーム・削除ボタンを出さない。
+     * @param callable|null $url_for   事業のチップのURL（事業ID → URL。0 は「すべて」）。省略するとスタッフ画面のURL。
+     */
+    public static function render(int $user_id, string $year_month, string $start, string $end, bool $read_only = false, ?callable $url_for = null): void
     {
-        $editable = MonthlySummaryService::is_editable($user_id, $year_month);
+        $editable = !$read_only && MonthlySummaryService::is_editable($user_id, $year_month);
+        $url_for ??= static fn(int $business_id): string => self::url($year_month, $business_id);
 
         $businesses = [];
         foreach (BusinessRepository::all(true) as $b) {
@@ -44,9 +49,9 @@ final class VehicleTabView
                 <?php endif; ?>
 
                 <nav class="tv-chips" aria-label="事業で絞り込む">
-                    <a class="tv-chip<?php echo $filter === 0 ? ' is-current' : ''; ?>" href="<?php echo esc_url(self::url($year_month, 0)); ?>">すべての事業</a>
+                    <a class="tv-chip<?php echo $filter === 0 ? ' is-current' : ''; ?>" href="<?php echo esc_url($url_for(0)); ?>">すべての事業</a>
                     <?php foreach ($all['groups'] as $g) : ?>
-                        <a class="tv-chip<?php echo $filter === (int) $g['business']['id'] ? ' is-current' : ''; ?>" href="<?php echo esc_url(self::url($year_month, (int) $g['business']['id'])); ?>">
+                        <a class="tv-chip<?php echo $filter === (int) $g['business']['id'] ? ' is-current' : ''; ?>" href="<?php echo esc_url($url_for((int) $g['business']['id'])); ?>">
                             <span class="tv-dot" style="background:<?php echo esc_attr($g['business']['color']); ?>;"></span><?php echo esc_html($g['business']['name']); ?>
                         </a>
                     <?php endforeach; ?>
@@ -71,7 +76,12 @@ final class VehicleTabView
                                         <td class="tv-num"><?php echo (int) $r['distance']; ?></td>
                                         <td><?php echo $r['is_round'] ? '往復' : '片道'; ?></td>
                                         <td class="tv-num"><?php echo esc_html(number_format($r['amount']) . '円'); ?></td>
-                                        <?php if ($editable) : ?><td><button type="button" class="tv-delete" data-id="<?php echo (int) $r['id']; ?>">削除</button></td><?php endif; ?>
+                                        <?php if ($editable) : ?>
+                                            <td class="tv-ops">
+                                                <button type="button" class="tv-edit" data-id="<?php echo (int) $r['id']; ?>" data-date="<?php echo esc_attr($r['date']); ?>" data-from="<?php echo esc_attr($r['from']); ?>" data-to="<?php echo esc_attr($r['to']); ?>" data-km="<?php echo esc_attr($r['distance_km']); ?>" data-round="<?php echo $r['is_round'] ? '1' : '0'; ?>" data-business="<?php echo (int) $r['business_id']; ?>">修正</button>
+                                                <button type="button" class="tv-delete" data-id="<?php echo (int) $r['id']; ?>">削除</button>
+                                            </td>
+                                        <?php endif; ?>
                                     </tr>
                                 <?php endforeach; ?>
                                 </tbody>
@@ -116,7 +126,8 @@ final class VehicleTabView
     {
         ?>
         <form class="tv-form" id="tv-vehicle-form" autocomplete="off">
-            <h3 class="tv-group-title">区間を追加</h3>
+            <h3 class="tv-group-title" id="tv-form-title">区間を追加</h3>
+            <input type="hidden" name="id" value="">
             <div class="tv-form-grid">
                 <label>日付<input type="date" name="date" min="<?php echo esc_attr($start); ?>" max="<?php echo esc_attr($end); ?>" required></label>
                 <label>出発地<input type="text" name="route_from" maxlength="200" placeholder="例：自宅" required></label>
@@ -133,6 +144,7 @@ final class VehicleTabView
                 </label>
             </div>
             <button type="submit" class="tv-submit">追加する</button>
+            <button type="button" class="tv-cancel" hidden>修正をやめる</button>
         </form>
         <?php
     }

@@ -43,3 +43,13 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/submit_check_test.php` | 4g 月次提出時の交通費チェック（実DB。03の提出処理まで通す）：未設定でブロック・自動設定・0円処理は対象外・提出後はロック |
 | `vehicle_rental_test.php` | 4h 車両借り上げの入力チェック・金額・タブの表示データ（`VehicleRentalCalculator`・`VehicleTabCalculator`） |
 | `db/vehicle_rental_service_test.php` | 4h 車両借り上げ（実DB）：追加・削除・ロック・他人の分は触れない・タブの描画 |
+| `statement_expenses_test.php` / `db/statement_expenses_db_test.php` | 4i 集計表タブ用の事業別内訳（`StatementExpensesCalculator`・`StatementExpenses`） |
+| `db/admin_travel_tabs_test.php` | 4j 管理者の確認画面の交通費・車両借り上げ（実DB）：読み取り専用・何も書き込まない・編集部品が出ない |
+| `travel_csv_builder_test.php` | 4k 交通費CSVの行の組み立て（`TravelCsvBuilder`。Excelの数式の無害化・BOM・集計） |
+| `db/travel_csv_export_test.php` | 4k 交通費CSVの出力対象（実DB）：確定済みだけ・社員番号順・期間内だけ |
+| `db/travel_print_test.php` | 4l 印刷用の交通費・車両借り上げ明細（実DB）：確定済みだけ・1人1ページ・事業の色・集計・エスケープ |
+| `db/schema_v14_test.php` | 4r DB_VERSION 14（実DB）：列の追加（snapshot_travel・commute_leg）が通り、旧テーブルへの追加でも既存の行が残る |
+| `db/travel_snapshot_test.php` | 4s 事業別集計のスナップショット（実DB）：最終承認で固定・確定後は固定値・取り消しで空に戻る（03の最終承認・取り消しまで通す） |
+| `db/commute_split_test.php` | 4t 往路・復路の事業分割（実DB）：分ける・やめる・事業の選択・同期（0円処理・削除）・提出チェック・ロック |
+| `admin_page_callbacks_test.php` | 4u 実機で見つけた不具合の回帰：メニューの画面は WordPress が空文字の引数つきで呼ぶ（型エラーにならない） |
+| `travel_print_access_test.php` | 4v 実機で見つけた不具合の回帰：approver が交通費の印刷（1人分）を開ける（wp-admin の限定開放） |
