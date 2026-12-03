@@ -66,29 +66,55 @@ final class MonthlyStatementCalculator
         return ['days' => $count, 'minutes' => $minutes];
     }
 
+    /** 最終承認済み（confirmed）の月か。 */
+    public static function is_confirmed(?array $summary): bool
+    {
+        return $summary !== null && (string) $summary['status'] === MonthlySummaryCalculator::CONFIRMED;
+    }
+
     /**
-     * 給与・手当（§4.1「スナップショット値を表示」）。最終承認で記録された値（snapshot_*）だけを使う。
-     * 最終承認前（または3gより前に確定した月で未記録）は recorded = false を返し、金額は出さない。
+     * 給与・手当（§4.1「スナップショット値を表示」）。
+     * ・最終承認済みの月：最終承認で記録された値（snapshot_*）だけを使う。3gより前に確定した月で未記録なら recorded = false。
+     * ・最終承認前の月：$estimate（今の給与設定から求めた、対象月末日時点の値。SalarySnapshotRepository::values_for_month()）
+     *   があれば、それを見込みとして返す（is_estimate = true。4af・ユーザー確認済み）。基本給も手当も無ければ recorded = false。
      *
      * 手当の並びは手当マスタの表示順。無効化された手当も記録されていれば表示する（§2.2）。
      * 手当マスタから消えた手当IDは「（削除された手当）」として末尾に出し、合計からは落とさない。
      *
      * @param array<string, mixed>|null $summary
      * @param array<int, array<string, mixed>> $allowance_masters MasterRepository::all('allowance')（表示順）
-     * @return array{recorded:bool, base_salary:?int, allowances: array<int, array{name:string, amount:int}>, subtotal:?int}
+     * @param array{base_salary:?int, allowances_json:string}|null $estimate 最終承認前の見込みに使う値
+     * @return array{recorded:bool, is_estimate:bool, base_salary:?int, allowances: array<int, array{name:string, amount:int}>, subtotal:?int}
      */
-    public static function salary(?array $summary, array $allowance_masters): array
+    public static function salary(?array $summary, array $allowance_masters, ?array $estimate = null): array
     {
-        $empty = ['recorded' => false, 'base_salary' => null, 'allowances' => [], 'subtotal' => null];
-        if ($summary === null || (string) $summary['status'] !== MonthlySummaryCalculator::CONFIRMED) {
+        $empty = ['recorded' => false, 'is_estimate' => false, 'base_salary' => null, 'allowances' => [], 'subtotal' => null];
+        if (self::is_confirmed($summary)) {
+            $json = $summary['snapshot_allowances'] ?? null;
+            if (($summary['snapshot_base_salary'] ?? null) === null && ($json === null || $json === '')) {
+                return $empty; // 3gより前に確定した月など、記録が無い
+            }
+            $base = $summary['snapshot_base_salary'] !== null ? (int) $summary['snapshot_base_salary'] : null;
+            return self::build_salary($base, $json, $allowance_masters, false);
+        }
+
+        if ($estimate === null) {
             return $empty;
         }
-
-        $json = $summary['snapshot_allowances'] ?? null;
-        if (($summary['snapshot_base_salary'] ?? null) === null && ($json === null || $json === '')) {
-            return $empty; // 3gより前に確定した月など、記録が無い
+        $json = (string) ($estimate['allowances_json'] ?? '');
+        $base = $estimate['base_salary'] ?? null;
+        if ($base === null && ($json === '' || $json === '{}' || $json === '[]')) {
+            return $empty; // 基本給も手当も登録されていない
         }
+        return self::build_salary($base !== null ? (int) $base : null, $json, $allowance_masters, true);
+    }
 
+    /**
+     * @param array<int, array<string, mixed>> $allowance_masters
+     * @return array{recorded:bool, is_estimate:bool, base_salary:?int, allowances: array<int, array{name:string, amount:int}>, subtotal:int}
+     */
+    private static function build_salary(?int $base, mixed $json, array $allowance_masters, bool $is_estimate): array
+    {
         $amounts = [];
         if (is_string($json) && $json !== '') {
             $decoded = json_decode($json, true);
@@ -113,10 +139,9 @@ final class MonthlyStatementCalculator
             $allowances[] = ['name' => '（削除された手当）', 'amount' => $amount];
         }
 
-        $base = $summary['snapshot_base_salary'] !== null ? (int) $summary['snapshot_base_salary'] : null;
-
         return [
             'recorded'    => true,
+            'is_estimate' => $is_estimate,
             'base_salary' => $base,
             'allowances'  => $allowances,
             'subtotal'    => ($base ?? 0) + array_sum(array_column($allowances, 'amount')),
@@ -124,8 +149,8 @@ final class MonthlyStatementCalculator
     }
 
     /**
-     * 総支給額（§4.1「基本給＋手当＋交通費＋車両借り上げ」）。基本給・手当が記録されていない間（最終承認前）は
-     * 金額が確定しないので null を返す。交通費・車両借り上げが渡されない（04が無い）ときは 0 円として足す。
+     * 総支給額（§4.1「基本給＋手当＋交通費＋車両借り上げ」）。基本給・手当が無い（未記録・未登録）ときは null を返す。
+     * 最終承認前は salary() の見込みから求めた見込み額になる（4af）。交通費・車両借り上げが渡されない（04が無い）ときは 0 円として足す。
      *
      * @param array{recorded:bool, subtotal:?int} $salary salary() の結果
      * @param array<string, mixed>|null $expenses ims_monthly_statement_expenses の結果（commute・vehicle それぞれの total）

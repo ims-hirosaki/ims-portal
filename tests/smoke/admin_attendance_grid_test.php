@@ -18,6 +18,7 @@ namespace IMS\Module\User {
   final class MasterRepository { public static function all(string $t, bool $i=true): array { return []; } }
 }
 namespace IMS\Module\Attendance {
+  final class SalarySnapshotRepository { public static function values_for_month(int $u,string $ym): array { return ['base_salary'=>null,'allowances_json'=>'{}']; } }
   final class MonthlySummaryRepository { public static $canc=[]; public static function find(int $u,string $ym): ?array { return $u===2 ? ['status'=>'submitted','rejection_comment'=>null] : null; } public static function cancellations(int $u,string $ym): array { return self::$canc; } }
   final class AttendanceGridService { public static function month_data(int $u,string $ym): array {
     $day=['date'=>'2026-09-07','day'=>7,'dow'=>1,'clock_in_minutes'=>540,'clock_out_minutes'=>600,'breaks'=>[],
