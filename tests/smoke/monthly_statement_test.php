@@ -73,6 +73,14 @@ t('描画（04あり）：合計', [str_contains($h,'12,960円'),str_contains($h
 t('描画（04あり）：総支給額', str_contains($h,'248,910円'), true);
 t('描画（04あり）：未設定の注意', str_contains($h,'事業が未設定の記録が2件'), true);
 t('描画（04あり）：準備中の文言は出ない', str_contains($h,'準備中'), false);
+t('描画（04あり）：提出済み以降は交通費・借り上げにも参考値の印なし', substr_count($h,'未提出のため参考値'), 0);
+A\MonthlySummaryRepository::$row=null;
+ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
+t('描画（04あり）：未提出は勤務のまとめ・交通費・借り上げの3か所に参考値の印（4ae）', substr_count($h,'未提出のため参考値'), 3);
+A\MonthlySummaryRepository::$row=['status'=>'rejected_by_admin']+$stored;
+ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
+t('描画（04あり）：差し戻し中も参考値の印', substr_count($h,'未提出のため参考値'), 3);
+A\MonthlySummaryRepository::$row=$conf2;
 t('描画（04あり）：エスケープ', [str_contains($h,'<b>x</b>'),str_contains($h,'&lt;b&gt;x&lt;/b&gt;')], [false,true]);
 A\MonthlySummaryRepository::$row=null;
 ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();

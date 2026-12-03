@@ -94,8 +94,8 @@ final class MonthlyStatementView
                     <p class="ag-st-note">交通費・車両借り上げの機能は準備中です。総支給額（基本給＋手当＋交通費＋車両借り上げ）も、準備ができしだい表示します。</p>
                 </section>
             <?php else : ?>
-                <?php self::render_expense_block('交通費（通勤）', $expenses['commute'] ?? []); ?>
-                <?php self::render_expense_block('車両借り上げ', $expenses['vehicle'] ?? []); ?>
+                <?php self::render_expense_block('交通費（通勤）', $expenses['commute'] ?? [], $totals['is_final']); ?>
+                <?php self::render_expense_block('車両借り上げ', $expenses['vehicle'] ?? [], $totals['is_final']); ?>
 
                 <section class="ag-st-block">
                     <h3 class="ag-st-title">総支給額</h3>
@@ -118,14 +118,17 @@ final class MonthlyStatementView
     /**
      * 交通費・車両借り上げの事業別内訳。
      *
+     * 未提出・差し戻し中は、勤務のまとめと同じく「未提出のため参考値」と明記する（提出前は金額が変わりうるため。4ae）。
+     *
      * @param array<string, mixed> $block rows（name・color・amount・count）・total・unset_count
+     * @param bool $is_final MonthlyStatementCalculator::totals() の is_final（提出済み以降なら true）
      */
-    private static function render_expense_block(string $title, array $block): void
+    private static function render_expense_block(string $title, array $block, bool $is_final): void
     {
         $rows = $block['rows'] ?? [];
         ?>
         <section class="ag-st-block">
-            <h3 class="ag-st-title"><?php echo esc_html($title); ?></h3>
+            <h3 class="ag-st-title"><?php echo esc_html($title); ?><?php echo $is_final ? '' : '<span class="ag-st-badge">未提出のため参考値</span>'; ?></h3>
             <?php if ($rows === []) : ?>
                 <p class="ag-st-note">この月の記録はありません。</p>
             <?php else : ?>
