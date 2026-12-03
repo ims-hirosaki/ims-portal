@@ -10,7 +10,7 @@ namespace IMS\Support {
 }
 namespace IMS\Module\Attendance {
   // 給与スナップショットの元データ（01のテーブル）はこのテストの対象外
-  final class SalarySnapshotRepository { public static function salary_rows(int $u, string $d): array { return []; } public static function allowance_rows(int $u, string $d): array { return []; } }
+  final class SalarySnapshotRepository { public static function salary_rows(int $u, string $d): array { return []; } public static function allowance_rows(int $u, string $d): array { return []; } public static function values_for_month(int $u, string $ym): array { return ['base_salary'=>null,'allowances_json'=>'{}']; } }
 }
 namespace {
 // 4s 事業別集計のスナップショット（実DB）：最終承認で固定・確定後は固定値・取り消しで空に戻る

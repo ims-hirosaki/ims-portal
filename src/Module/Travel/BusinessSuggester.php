@@ -9,7 +9,7 @@ namespace IMS\Module\Travel;
  *
  * その日の事業別時間（wp_project_hours）から決める：
  * ・1事業だけ → single（自動で設定してよい）
- * ・複数で最多の事業が1つ → top（候補として示すだけ。スタッフが選ぶ）
+ * ・複数で最多の事業が1つ → top（自動で設定する。スタッフは違えば選び直す。4ac・ユーザー確認済み）
  * ・複数で最多が並ぶ／登録なし → tie / none（要選択）
  */
 final class BusinessSuggester

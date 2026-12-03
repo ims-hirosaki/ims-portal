@@ -9,6 +9,7 @@ namespace IMS\Module\User { final class MasterRepository { public static $rows=[
 namespace IMS\Module\Attendance {
   final class MonthlySummaryRepository { public static $row=null; public static function find(int $u,string $ym): ?array { return self::$row; } }
   final class AttendanceGridService { public static $days=[]; public static function month_data(int $u,string $ym): array { return ['days'=>self::$days]; } }
+  final class SalarySnapshotRepository { public static $values=['base_salary'=>null,'allowances_json'=>'{}']; public static $calls=0; public static function values_for_month(int $u,string $ym): array { self::$calls++; return self::$values; } }
 }
 namespace {
 define('ABSPATH','/');
@@ -56,7 +57,7 @@ t('描画：時間休', str_contains($h,'2日（3時間00分）'), true);
 t('描画：交通費は準備中', str_contains($h,'準備中'), true);
 A\MonthlySummaryRepository::$row=null;
 ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
-t('描画：未提出は参考値・給与は出さない', str_contains($h,'未提出のため参考値') && str_contains($h,'最終承認されると') && !str_contains($h,'円'), true);
+t('描画：未提出・給与が未登録なら給与は出さない', str_contains($h,'未提出のため参考値') && str_contains($h,'基本給・手当がまだ登録されていない') && !str_contains($h,'円'), true);
 // 総支給額（4i）
 $sal=C::salary($conf,$masters); // 小計 230,700
 $exp=['commute'=>['total'=>12960],'vehicle'=>['total'=>5250]];
@@ -73,12 +74,43 @@ t('描画（04あり）：合計', [str_contains($h,'12,960円'),str_contains($h
 t('描画（04あり）：総支給額', str_contains($h,'248,910円'), true);
 t('描画（04あり）：未設定の注意', str_contains($h,'事業が未設定の記録が2件'), true);
 t('描画（04あり）：準備中の文言は出ない', str_contains($h,'準備中'), false);
+t('描画（04あり）：提出済み以降は交通費・借り上げにも参考値の印なし', substr_count($h,'未提出のため参考値'), 0);
+A\MonthlySummaryRepository::$row=null;
+ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
+t('描画（04あり）：未提出は勤務のまとめ・交通費・借り上げの3か所に参考値の印（4ae）', substr_count($h,'未提出のため参考値'), 3);
+A\MonthlySummaryRepository::$row=['status'=>'rejected_by_admin']+$stored;
+ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
+t('描画（04あり）：差し戻し中も参考値の印', substr_count($h,'未提出のため参考値'), 3);
+A\MonthlySummaryRepository::$row=$conf2;
 t('描画（04あり）：エスケープ', [str_contains($h,'<b>x</b>'),str_contains($h,'&lt;b&gt;x&lt;/b&gt;')], [false,true]);
 A\MonthlySummaryRepository::$row=null;
 ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
-t('描画（04あり・最終承認前）：総支給額は出さない', [str_contains($h,'総支給額も最終承認されると表示されます'),str_contains($h,'248,910円')], [true,false]);
+t('描画（04あり・最終承認前・給与未登録）：総支給額は出さない', [str_contains($h,'総支給額は表示できません'),str_contains($h,'248,910円')], [true,false]);
 $EXPENSES=['commute'=>['rows'=>[],'total'=>0,'unset_count'=>0],'vehicle'=>['rows'=>[],'total'=>0,'unset_count'=>0]];
 ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
 t('描画（記録なし）', substr_count($h,'この月の記録はありません'), 2);
+// 4af 最終承認前は、今の給与設定から見込みを出す
+$EXPENSES=['commute'=>['rows'=>[],'total'=>12960,'unset_count'=>0],'vehicle'=>['rows'=>[],'total'=>5250,'unset_count'=>0]];
+$est=['base_salary'=>215000,'allowances_json'=>'{"2":3000,"1":12700}'];
+$e=C::salary(null,$masters,$est);
+t('見込み：未提出でも金額を出す', [$e['recorded'],$e['is_estimate'],$e['base_salary'],$e['subtotal']], [true,true,215000,230700]);
+t('見込み：手当は手当マスタの順（ID 1→2）', array_column($e['allowances'],'name'), ['役付き手当','家族手当（無効化）']);
+t('見込み：チェック承認済み（最終承認前）も見込み', C::salary(['status'=>'checked']+$conf,$masters,$est)['is_estimate'], true);
+t('見込み：確定済みの月は記録した値（見込みを渡しても使わない）', [C::salary($conf,$masters,['base_salary'=>999,'allowances_json'=>'{}'])['base_salary'],C::salary($conf,$masters,$est)['is_estimate']], [(int)$conf['snapshot_base_salary'],false]);
+t('見込み：3gより前の確定月（記録なし）は見込みも出さない', C::salary(['status'=>'confirmed','snapshot_base_salary'=>null,'snapshot_allowances'=>null],$masters,$est)['recorded'], false);
+t('見込み：基本給も手当も未登録なら出さない', C::salary(null,$masters,['base_salary'=>null,'allowances_json'=>'{}'])['recorded'], false);
+t('見込み：手当だけ登録', C::salary(null,$masters,['base_salary'=>null,'allowances_json'=>'{"1":10000}'])['subtotal'], 10000);
+t('見込み：総支給額も見込みで出る', C::gross_total($e,$EXPENSES), 230700+12960+5250);
+t('確定済みは is_estimate=false', C::salary($conf,$masters)['is_estimate'], false);
+// 描画：未提出（見込み）
+A\SalarySnapshotRepository::$values=$est; A\MonthlySummaryRepository::$row=null;
+ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
+t('描画（見込み）：給与・手当と総支給額に見込みの印', substr_count($h,'最終承認前のため見込み'), 2);
+t('描画（見込み）：基本給と総支給額', [str_contains($h,'215,000円'),str_contains($h,'248,910円')], [true,true]);
+t('描画（見込み）：見込みの説明', [str_contains($h,'今の給与・手当の設定'),str_contains($h,'見込みの金額です')], [true,true]);
+// 描画：確定済みは給与設定を読まない・見込みの印も出ない
+A\SalarySnapshotRepository::$calls=0; A\MonthlySummaryRepository::$row=$conf2;
+ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
+t('描画（確定済み）：見込みの印なし・給与設定を読まない', [str_contains($h,'見込み'),A\SalarySnapshotRepository::$calls], [false,0]);
 echo $f? "FAILED $f\n" : "ALL PASS\n"; exit($f?1:0);
 }

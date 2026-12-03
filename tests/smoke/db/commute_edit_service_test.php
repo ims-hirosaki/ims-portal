@@ -43,18 +43,22 @@ $wpdb->query("UPDATE wp_monthly_summary SET status='confirmed' WHERE user_id=1")
 t('確定後もロック', $code(S::update(1,$a,$b2,null)), 'month_locked');
 $wpdb->query("DELETE FROM wp_monthly_summary");
 
-// 事業の自動設定：1事業だけの日だけ。設定済み・複数事業の日は触らない
+// 事業の自動設定：1事業の日・最多の事業が1つに決まる日（4ac）。最多が並ぶ日・設定済みは触らない
 $wpdb->query('DELETE FROM wp_travel_expenses');
-$d1=$exp(1,'2026-10-10'); $d2=$exp(1,'2026-10-11'); $d3=$exp(1,'2026-10-12'); $d4=$exp(1,'2026-10-13'); $d5=$exp(1,'2026-10-14');
+$d1=$exp(1,'2026-10-10'); $d2=$exp(1,'2026-10-11'); $d3=$exp(1,'2026-10-12'); $d4=$exp(1,'2026-10-13'); $d5=$exp(1,'2026-10-14'); $d6=$exp(1,'2026-10-15'); $d7=$exp(1,'2026-10-16');
 $wpdb->query("UPDATE wp_travel_expenses SET business_id=$b2 WHERE id=$d4");
 $ph=function($d,$b,$m) use($wpdb){ $wpdb->insert('wp_project_hours',['user_id'=>1,'work_date'=>$d,'business_id'=>$b,'start_time'=>'09:00:00','end_time'=>'10:00:00','minutes'=>$m]); };
 $ph('2026-10-10',$b1,480);                       // 1事業 → 自動設定
-$ph('2026-10-11',$b1,120); $ph('2026-10-11',$b2,360); // 複数 → 自動設定しない（候補のみ）
+$ph('2026-10-11',$b1,120); $ph('2026-10-11',$b2,360); // 複数・最多が1つ → 最多の事業を自動設定（4ac）
+$ph('2026-10-15',$b1,240); $ph('2026-10-15',$b2,240); // 複数・最多が並ぶ → 設定しない
+$ph('2026-10-16',$b1,120); $ph('2026-10-16',$bx,360); // 最多の事業が無効 → 設定しない
 $ph('2026-10-13',$b1,480);                       // 設定済み → 触らない
 $ph('2026-10-14',$bx,480);                       // 無効な事業 → 自動設定しない
 S::auto_assign_business(1,'2026-10','2026-10-01','2026-10-31');
 t('1事業の日は自動設定', $row($d1)['business_id'], (string)$b1);
-t('複数事業の日は設定しない', $row($d2)['business_id'], null);
+t('複数事業の日は時間が最多の事業を自動設定', $row($d2)['business_id'], (string)$b2);
+t('最多が並ぶ日は設定しない', $row($d6)['business_id'], null);
+t('最多の事業が無効なら設定しない', $row($d7)['business_id'], null);
 t('事業別時間なしの日は設定しない', $row($d3)['business_id'], null);
 t('設定済みは変えない', $row($d4)['business_id'], (string)$b2);
 t('無効な事業は設定しない', $row($d5)['business_id'], null);

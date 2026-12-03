@@ -18,6 +18,24 @@ if (!defined('ABSPATH')) {
 final class SalarySnapshotRepository
 {
     /**
+     * 月度 $year_month の給与条件（対象月末日時点で有効な基本給・手当）。
+     * 最終承認のスナップショット（MonthlySummaryService::final_approve）と、
+     * 最終承認前の集計表の見込み（MonthlyStatementView。4af）の両方がこれを使う（同じ判定を二重に持たない）。
+     *
+     * @return array{base_salary:?int, allowances_json:string}
+     */
+    public static function values_for_month(int $user_id, string $year_month): array
+    {
+        $as_of = SalarySnapshotCalculator::month_end_date($year_month);
+        return [
+            'base_salary'     => SalarySnapshotCalculator::base_salary(self::salary_rows($user_id, $as_of), $as_of),
+            'allowances_json' => SalarySnapshotCalculator::allowances_json(
+                SalarySnapshotCalculator::allowances(self::allowance_rows($user_id, $as_of), $as_of)
+            ),
+        ];
+    }
+
+    /**
      * @return array<int, array{id:string, base_salary:string, effective_date:string}>
      */
     public static function salary_rows(int $user_id, string $as_of_date): array

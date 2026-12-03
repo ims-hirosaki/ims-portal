@@ -106,5 +106,20 @@ $wpdb->query("UPDATE wp_monthly_summary SET status='confirmed' WHERE user_id=1")
 t('確定後も削除できない', $code(S::delete(1,$left)), 'month_locked');
 $wpdb->query("UPDATE wp_monthly_summary SET status='rejected_by_admin' WHERE user_id=1");
 t('差し戻し後は削除できる', $code(S::delete(1,$left)), 'ok');
+
+// 4aa 単価はその日の月度に効いている組織共通単価（11月度から25円を予約。今日は10月度）
+$wpdb->insert('wp_gasoline_price_history',['unit_price'=>'25.00','apply_from'=>'2026-11','affected_count'=>0,'changed_by'=>1,'changed_at'=>'2026-10-01 00:00:00']);
+S::create(1,$in(['date'=>'2026-10-20']));
+S::create(1,$in(['date'=>'2026-11-02']));
+$p=fn($d)=>$wpdb->get_row("SELECT id,unit_price,amount FROM wp_travel_expenses WHERE user_id=1 AND expense_type='vehicle_rental' AND work_date='$d'");
+t('10月度の借り上げは今の単価（17km×21）', [$p('2026-10-20')['unit_price'],$p('2026-10-20')['amount']], ['21.00','357']);
+t('11月度の借り上げは予約の単価（17km×25）', [$p('2026-11-02')['unit_price'],$p('2026-11-02')['amount']], ['25.00','425']);
+$mv=(int)$p('2026-10-20')['id'];
+S::update(1,$mv,$in(['date'=>'2026-10-25']));
+t('同じ月度の中で日付を変えても単価はそのまま', $row($mv)['unit_price'], '21.00');
+S::update(1,$mv,$in(['date'=>'2026-11-05']));
+t('別の月度へ動かすと動かした先の単価（17km×25）', [$row($mv)['unit_price'],$row($mv)['amount']], ['25.00','425']);
+S::update(2,$other,$in(['date'=>'2026-11-05']));
+t('個別単価の社員は月度を動かしても個別単価', $row($other)['unit_price'], '30.00');
 echo $f?"FAILED $f\n":"ALL PASS\n"; exit($f?1:0);
 }

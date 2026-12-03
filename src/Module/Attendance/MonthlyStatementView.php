@@ -33,7 +33,11 @@ final class MonthlyStatementView
 
         $totals = MonthlyStatementCalculator::totals($summary, $data['days']);
         $hourly = MonthlyStatementCalculator::hourly_leave($data['days']);
-        $salary = MonthlyStatementCalculator::salary($summary, MasterRepository::all('allowance', true));
+        $confirmed = MonthlyStatementCalculator::is_confirmed($summary);
+        // 最終承認前は、今の給与設定（対象月末日時点）から見込みを出す（4af）。確定済みの月は記録した値だけを使う。
+        $estimate = $confirmed ? null : SalarySnapshotRepository::values_for_month($user_id, $year_month);
+        $salary   = MonthlyStatementCalculator::salary($summary, MasterRepository::all('allowance', true), $estimate);
+        $est_badge = '<span class="ag-st-badge">最終承認前のため見込み</span>';
 
         // 04（交通費・車両借り上げ）の事業別集計。応答が無ければ null（準備中の表示）。
         $expenses = apply_filters('ims_monthly_statement_expenses', null, $user_id, $year_month);
@@ -50,9 +54,11 @@ final class MonthlyStatementView
             </section>
 
             <section class="ag-st-block">
-                <h3 class="ag-st-title">給与・手当</h3>
-                <?php if (!$salary['recorded']) : ?>
+                <h3 class="ag-st-title">給与・手当<?php echo $salary['is_estimate'] ? $est_badge : ''; ?></h3>
+                <?php if (!$salary['recorded'] && $confirmed) : ?>
                     <p class="ag-st-note">最終承認されると、その時点の基本給・手当が記録され、ここに表示されます。</p>
+                <?php elseif (!$salary['recorded']) : ?>
+                    <p class="ag-st-note">基本給・手当がまだ登録されていないため、表示できません（社員管理の給与・手当設定で登録します）。</p>
                 <?php else : ?>
                     <table class="ag-st-table">
                         <tr><th>基本給</th><td class="ag-st-num"><?php echo esc_html($salary['base_salary'] !== null ? MonthlyStatementCalculator::yen($salary['base_salary']) : '—'); ?></td></tr>
@@ -61,7 +67,11 @@ final class MonthlyStatementView
                         <?php endforeach; ?>
                         <tr class="ag-st-total"><th>基本給＋手当</th><td class="ag-st-num"><?php echo esc_html(MonthlyStatementCalculator::yen((int) $salary['subtotal'])); ?></td></tr>
                     </table>
-                    <p class="ag-st-note">金額は最終承認の時点で記録したものです。変更は社員管理の給与・手当設定で行います。</p>
+                    <?php if ($salary['is_estimate']) : ?>
+                        <p class="ag-st-note">今の給与・手当の設定（この月の月末時点で有効なもの）から計算した見込みです。最終承認の時点の設定で確定します。</p>
+                    <?php else : ?>
+                        <p class="ag-st-note">金額は最終承認の時点で記録したものです。変更は社員管理の給与・手当設定で行います。</p>
+                    <?php endif; ?>
                 <?php endif; ?>
             </section>
 
@@ -94,13 +104,15 @@ final class MonthlyStatementView
                     <p class="ag-st-note">交通費・車両借り上げの機能は準備中です。総支給額（基本給＋手当＋交通費＋車両借り上げ）も、準備ができしだい表示します。</p>
                 </section>
             <?php else : ?>
-                <?php self::render_expense_block('交通費（通勤）', $expenses['commute'] ?? []); ?>
-                <?php self::render_expense_block('車両借り上げ', $expenses['vehicle'] ?? []); ?>
+                <?php self::render_expense_block('交通費（通勤）', $expenses['commute'] ?? [], $totals['is_final']); ?>
+                <?php self::render_expense_block('車両借り上げ', $expenses['vehicle'] ?? [], $totals['is_final']); ?>
 
                 <section class="ag-st-block">
-                    <h3 class="ag-st-title">総支給額</h3>
-                    <?php if ($gross === null) : ?>
+                    <h3 class="ag-st-title">総支給額<?php echo $gross !== null && $salary['is_estimate'] ? $est_badge : ''; ?></h3>
+                    <?php if ($gross === null && $confirmed) : ?>
                         <p class="ag-st-note">基本給・手当は最終承認の時点で確定するため、総支給額も最終承認されると表示されます。</p>
+                    <?php elseif ($gross === null) : ?>
+                        <p class="ag-st-note">基本給・手当がまだ登録されていないため、総支給額は表示できません。</p>
                     <?php else : ?>
                         <table class="ag-st-table">
                             <tr><th>基本給＋手当</th><td class="ag-st-num"><?php echo esc_html(MonthlyStatementCalculator::yen((int) $salary['subtotal'])); ?></td></tr>
@@ -108,6 +120,9 @@ final class MonthlyStatementView
                             <tr><th>車両借り上げ</th><td class="ag-st-num"><?php echo esc_html(MonthlyStatementCalculator::yen((int) ($expenses['vehicle']['total'] ?? 0))); ?></td></tr>
                             <tr class="ag-st-total"><th>総支給額</th><td class="ag-st-num"><?php echo esc_html(MonthlyStatementCalculator::yen($gross)); ?></td></tr>
                         </table>
+                        <?php if ($salary['is_estimate']) : ?>
+                            <p class="ag-st-note">見込みの金額です。基本給・手当は最終承認の時点の設定で、交通費・車両借り上げは提出後の内容で確定します。</p>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </section>
             <?php endif; ?>
@@ -118,14 +133,17 @@ final class MonthlyStatementView
     /**
      * 交通費・車両借り上げの事業別内訳。
      *
+     * 未提出・差し戻し中は、勤務のまとめと同じく「未提出のため参考値」と明記する（提出前は金額が変わりうるため。4ae）。
+     *
      * @param array<string, mixed> $block rows（name・color・amount・count）・total・unset_count
+     * @param bool $is_final MonthlyStatementCalculator::totals() の is_final（提出済み以降なら true）
      */
-    private static function render_expense_block(string $title, array $block): void
+    private static function render_expense_block(string $title, array $block, bool $is_final): void
     {
         $rows = $block['rows'] ?? [];
         ?>
         <section class="ag-st-block">
-            <h3 class="ag-st-title"><?php echo esc_html($title); ?></h3>
+            <h3 class="ag-st-title"><?php echo esc_html($title); ?><?php echo $is_final ? '' : '<span class="ag-st-badge">未提出のため参考値</span>'; ?></h3>
             <?php if ($rows === []) : ?>
                 <p class="ag-st-note">この月の記録はありません。</p>
             <?php else : ?>

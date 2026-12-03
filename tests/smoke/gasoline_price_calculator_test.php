@@ -67,4 +67,30 @@ t('個別単価で飛ばした件数・人数', [$pi['skipped_individual'], $pi[
 t('確定済みが先に判定される（20は確定済みの10月分を確定扱いで数える）', $pi['skipped_confirmed'], 1);
 t('個別単価の指定なしなら従来どおり', [count(G::plan($rows, [], '2026-10', '30.00', 'floor', $label)['updates']), G::plan($rows, [], '2026-10', '30.00', 'floor', $label)['skipped_individual']], [6, 0]);
 t('対象なし', G::plan([], [], '2026-10', '30.00', 'floor', $label)['updates'], []);
+
+// 4aa 単価は明細の月度で決める
+$hist = [
+  ['id' => 1, 'unit_price' => '27.00', 'apply_from' => '2026-10'],
+  ['id' => 2, 'unit_price' => '30.00', 'apply_from' => '2027-01'], // 予約（来月以降）
+  ['id' => 3, 'unit_price' => '28.50', 'apply_from' => '2026-12'], // 後から登録した、予約より前の月の変更
+];
+t('履歴なしは null', G::price_for_month([], '2026-12'), null);
+t('適用開始前の月度は null', G::price_for_month($hist, '2026-09'), null);
+t('10・11月度は27円', [G::price_for_month($hist, '2026-10'), G::price_for_month($hist, '2026-11')], ['27.00', '27.00']);
+t('12月度は28.5円（後から登録しても、予約の1月より前の月）', G::price_for_month($hist, '2026-12'), '28.50');
+t('1月度以降は予約の30円（後から登録した12月の変更に上書きされない）', [G::price_for_month($hist, '2027-01'), G::price_for_month($hist, '2027-06')], ['30.00', '30.00']);
+$same = [['id' => 4, 'unit_price' => '27.00', 'apply_from' => '2026-10'], ['id' => 9, 'unit_price' => '26.00', 'apply_from' => '2026-10']];
+t('同じ適用開始月なら後から登録したもの', G::price_for_month($same, '2026-11'), '26.00');
+t('次の適用開始月：12月の変更は1月の手前まで', G::next_apply_from($hist, '2026-12'), '2027-01');
+t('次の適用開始月：10月の変更は12月の手前まで', G::next_apply_from($hist, '2026-10'), '2026-12');
+t('次の適用開始月：より後が無ければ null', G::next_apply_from($hist, '2027-01'), null);
+t('次の適用開始月：同じ月は上限にしない（上書き）', G::next_apply_from($same, '2026-10'), null);
+t('予約中：今日が11月度なら12月・1月', G::reservations($hist, '2026-11'), [['apply_from' => '2026-12', 'unit_price' => '28.50'], ['apply_from' => '2027-01', 'unit_price' => '30.00']]);
+t('予約中：同じ月は後から登録したものだけ', G::reservations($same, '2026-09'), [['apply_from' => '2026-10', 'unit_price' => '26.00']]);
+t('予約中：無し', G::reservations($hist, '2027-01'), []);
+// 再計算の上限（until）
+$pu = G::plan($rows, [], '2026-10', '30.00', 'floor', $label, [], '2026-11');
+t('上限の月度（11月）以降は対象外', array_column($pu['updates'], 'id'), [2, 3, 4, 5, 6]);
+t('上限を結果に返す', [$pu['until'], $pu['months']], ['2026-11', ['2026-10']]);
+t('上限なしなら until は null', G::plan($rows, [], '2026-10', '30.00', 'floor', $label)['until'], null);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

@@ -18,6 +18,7 @@ namespace IMS\Module\User {
   final class MasterRepository { public static function all(string $t, bool $i=true): array { return []; } }
 }
 namespace IMS\Module\Attendance {
+  final class SalarySnapshotRepository { public static function values_for_month(int $u,string $ym): array { return ['base_salary'=>null,'allowances_json'=>'{}']; } }
   final class MonthlySummaryRepository { public static $canc=[]; public static function find(int $u,string $ym): ?array { return $u===2 ? ['status'=>'submitted','rejection_comment'=>null] : null; } public static function cancellations(int $u,string $ym): array { return self::$canc; } }
   final class AttendanceGridService { public static function month_data(int $u,string $ym): array {
     $day=['date'=>'2026-09-07','day'=>7,'dow'=>1,'clock_in_minutes'=>540,'clock_out_minutes'=>600,'breaks'=>[],
@@ -41,11 +42,11 @@ function esc_html_e($s,$d=''){ echo esc_html($s); } function esc_attr_e($s,$d=''
 function add_query_arg($a,$u=''){ return $u.'?'.http_build_query($a); } function admin_url($p=''){ return '/wp-admin/'.$p; }
 function selected($a,$b){ if((string)$a===(string)$b) echo ' selected'; } function disabled($c){ if($c) echo ' disabled'; }
 function sanitize_text_field($s){ return trim((string)$s); } function wp_unslash($s){ return $s; }
-function wp_nonce_url($u,$n){ return $u.'&_wpnonce=x'; }
+function wp_nonce_url($u,$n){ return $u.'&_wpnonce=x'; } function wp_nonce_field($a){ echo '<input type="hidden" name="_wpnonce" value="x">'; } function esc_js($s){ return addslashes((string)$s); } function checked($a,$b){ if($a===$b) echo ' checked'; }
 function sanitize_key($s){ return strtolower(preg_replace('/[^a-z0-9_\-]/i','',(string)$s)); }
 function get_userdata($i){ return new WP_User($i,'佐藤'); }
 function wp_die($m){ throw new Exception('die:'.$m); }
-foreach (['AttendanceFlagCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','MonthlySummaryService','ConfirmationCancelCalculator','AttendanceGridPage','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView','AttendancePrintPage','AdminAttendanceGridPage'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
+foreach (['AttendanceFlagCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','MonthlySummaryService','ConfirmationCancelCalculator','AttendanceGridPage','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView','AttendancePrintPage','AdminAttendanceGridPage','AdminMonthlySubmissionsPage'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
 use IMS\Module\Attendance as A; use IMS\Support\Capabilities as C; use IMS\Support\UserRepository as U; use IMS\Module\User\EmployeeRepository as E;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
 function page($get){ $_GET=$get; ob_start(); A\AdminAttendanceGridPage::render(); return ob_get_clean(); }
@@ -84,6 +85,13 @@ t('取り消し履歴を表示', str_contains($h,'確定を1回取り消して�
 A\MonthlySummaryRepository::$canc=[];
 $h=page(['ym'=>'2026-09']);
 t('未選択時は案内のみ', str_contains($h,'表示する社員を選んでください') && !str_contains($h,'ag-table'), true);
+// 4aj 見出しに承認・差し戻し（月次提出状況と同じフォーム。処理後は勤務表の確認へ戻る）
+$h=page(['user_id'=>'2','ym'=>'2026-09','tab'=>'statement']);
+t('担当の承認者：チェック承認・差し戻しのボタン', [str_contains($h,'class="ims-ag-admin-actions"'),str_contains($h,'value="ims_monthly_check_approve"'),str_contains($h,'value="ims_monthly_check_reject"')], [true,true,true]);
+t('戻り先は勤務表の確認（今のタブ）', [str_contains($h,'name="return_to" value="grid"'),str_contains($h,'name="return_tab" value="statement"')], [true,true]);
+t('対象の社員・年月', str_contains($h,'name="user_id" value="2"') && str_contains($h,'name="year_month" value="2026-09"'), true);
+$h=page(['user_id'=>'1','ym'=>'2026-09']);
+t('自分の勤務表には承認ボタンを出さない', str_contains($h,'ims-ag-admin-actions'), false);
 $CAN=false; try { page([]); t('権限なし',false,true);} catch(Exception $e){ t('権限なしは403', $e->getMessage(), 'die:この操作を行う権限がありません。'); }
 echo $f? "FAILED $f\n" : "ALL PASS\n"; exit($f?1:0);
 }

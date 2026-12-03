@@ -216,18 +216,10 @@ final class MonthlySummaryService
     public static function final_approve(int $actor_id, int $target_user_id, string $year_month)
     {
         return self::run_final_transition($actor_id, $target_user_id, $year_month, static function (int $id) use ($actor_id, $target_user_id, $year_month): bool {
-            $as_of = SalarySnapshotCalculator::month_end_date($year_month);
-
-            $base_salary = SalarySnapshotCalculator::base_salary(
-                SalarySnapshotRepository::salary_rows($target_user_id, $as_of),
-                $as_of
-            );
-            $allowances_json = SalarySnapshotCalculator::allowances_json(
-                SalarySnapshotCalculator::allowances(
-                    SalarySnapshotRepository::allowance_rows($target_user_id, $as_of),
-                    $as_of
-                )
-            );
+            // 対象月末日時点の基本給・手当（集計表の見込み表示と同じ取得処理。4af）
+            $values          = SalarySnapshotRepository::values_for_month($target_user_id, $year_month);
+            $base_salary     = $values['base_salary'];
+            $allowances_json = $values['allowances_json'];
 
             // 04（交通費・車両借り上げ）の事業別集計も、確定の瞬間に固定する（04 §3.4）。返り値は JSON 文字列（無ければ null）。
             $travel_json = apply_filters('ims_monthly_summary_final_snapshot', null, $target_user_id, $year_month);
