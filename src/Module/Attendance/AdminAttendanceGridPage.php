@@ -110,8 +110,10 @@ final class AdminAttendanceGridPage
             <p class="ims-note">
                 社員が入力した月次勤務表を、本人の画面と同じ色分けで確認できます。
                 色は事業ごとに分かれています（事業の色は「事業マスタ」で変更できます）。
-                この画面では内容を変更できません（交通費・車両借り上げも閲覧のみです）。承認・差し戻しは「月次提出状況」から行ってください。
+                この画面では内容を変更できません（交通費・車両借り上げも閲覧のみです）。
+                承認・差し戻しは、社員を選んだあと見出しの下のボタンから行えます（「月次提出状況」からも行えます）。
             </p>
+            <?php AdminMonthlySubmissionsPage::render_notice(); ?>
             <?php self::render_selector($employees, $target_id, $year_month); ?>
 
             <?php if ($target_id !== 0 && $target === null) : ?>
@@ -187,6 +189,7 @@ final class AdminAttendanceGridPage
             </a>
             <?php do_action('ims_attendance_grid_admin_head_actions', $target->ID, $year_month); // 04（交通費の印刷）など ?>
         </div>
+        <?php AdminMonthlySubmissionsPage::render_actions_for_grid($target->ID, $year_month, $status, self::resolve_tab()); // 承認・差し戻し（4aj） ?>
         <?php if ($status['rejection_comment']) : ?>
             <p class="ims-ag-admin-comment">差し戻し理由：<?php echo esc_html($status['rejection_comment']); ?></p>
         <?php endif; ?>

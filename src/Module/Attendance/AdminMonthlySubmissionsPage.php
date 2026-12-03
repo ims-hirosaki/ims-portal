@@ -151,14 +151,25 @@ final class AdminMonthlySubmissionsPage
         return [get_current_user_id(), $target_id, $year_month];
     }
 
-    /** @param true|\WP_Error $result */
+    /**
+     * 処理後の戻り先。勤務表の確認の見出しから操作したとき（return_to=grid。4aj）は、その社員の勤務表の確認へ戻す。
+     *
+     * @param true|\WP_Error $result
+     */
     private static function finish($result, string $year_month, string $success_msg): void
     {
-        if (is_wp_error($result)) {
-            self::redirect($year_month, 'error', $result->get_error_message());
-            return;
+        $status = is_wp_error($result) ? 'error' : 'success';
+        $msg    = is_wp_error($result) ? $result->get_error_message() : $success_msg;
+
+        $target_id = (int) ($_POST['user_id'] ?? 0);
+        if (sanitize_key(wp_unslash($_POST['return_to'] ?? '')) === 'grid' && $target_id > 0 && MonthlySummaryCalculator::is_valid_year_month($year_month)) {
+            wp_safe_redirect(add_query_arg([
+                'ims_notice' => $status,
+                'ims_msg'    => rawurlencode($msg),
+            ], AdminAttendanceGridPage::url($target_id, $year_month, sanitize_key(wp_unslash($_POST['return_tab'] ?? '')))));
+            exit;
         }
-        self::redirect($year_month, 'success', $success_msg);
+        self::redirect($year_month, $status, $msg);
     }
 
     // ── 画面描画 ───────────────────────────────────────────
@@ -260,8 +271,27 @@ final class AdminMonthlySubmissionsPage
         <?php
     }
 
-    /** @param array{status:string, label:string, is_editable:bool, rejection_comment:?string} $status */
-    private static function render_actions(int $actor_id, int $target_id, string $year_month, array $status): void
+    /**
+     * 勤務表の確認の見出しに出す承認・差し戻しのボタン（4aj）。一覧と同じ判定・同じ処理を使い、処理後は勤務表の確認へ戻る。
+     * 操作できるものが無いとき（自分の勤務表・担当外・権限外・ステータスが対象外）は何も出さない。
+     *
+     * @param array{status:string, label:string, is_editable:bool, rejection_comment:?string} $status
+     */
+    public static function render_actions_for_grid(int $target_id, string $year_month, array $status, string $tab): void
+    {
+        ob_start();
+        self::render_actions(get_current_user_id(), $target_id, $year_month, $status, $tab);
+        $html = (string) ob_get_clean();
+        if (str_contains($html, '<form')) {
+            echo '<div class="ims-ag-admin-actions">' . $html . '</div>'; // 中身は render_actions 側でエスケープ済み
+        }
+    }
+
+    /**
+     * @param array{status:string, label:string, is_editable:bool, rejection_comment:?string} $status
+     * @param string|null $return_tab 勤務表の確認から操作するときの戻り先タブ（null なら一覧へ戻る）
+     */
+    private static function render_actions(int $actor_id, int $target_id, string $year_month, array $status, ?string $return_tab = null): void
     {
         if ($actor_id === $target_id) {
             echo '<span class="ims-sub">—</span>';
@@ -271,21 +301,21 @@ final class AdminMonthlySubmissionsPage
         if ($status['status'] === MonthlySummaryCalculator::SUBMITTED
             && MonthlySummaryService::can_check_approve($actor_id, $target_id)
         ) {
-            self::render_action_forms($target_id, $year_month, 'ims_monthly_check_approve', 'ims_monthly_check_reject', 'チェック承認');
+            self::render_action_forms($target_id, $year_month, 'ims_monthly_check_approve', 'ims_monthly_check_reject', 'チェック承認', $return_tab);
             return;
         }
 
         if ($status['status'] === MonthlySummaryCalculator::CHECKED
             && MonthlySummaryService::can_final_approve()
         ) {
-            self::render_action_forms($target_id, $year_month, 'ims_monthly_final_approve', 'ims_monthly_final_reject', '最終承認');
+            self::render_action_forms($target_id, $year_month, 'ims_monthly_final_approve', 'ims_monthly_final_reject', '最終承認', $return_tab);
             return;
         }
 
         if ($status['status'] === MonthlySummaryCalculator::CONFIRMED
             && MonthlySummaryService::can_cancel_confirmation($actor_id, $target_id)
         ) {
-            self::render_cancel_form($target_id, $year_month);
+            self::render_cancel_form($target_id, $year_month, $return_tab);
             return;
         }
 
@@ -296,7 +326,7 @@ final class AdminMonthlySubmissionsPage
      * 確定の取り消しフォーム（3n-4）。誤操作を防ぐため、普段は折りたたんでおく。
      * 設定「確定の取り消しを許可する」がオフのときは出さない（MonthlySummaryService::can_cancel_confirmation()）。
      */
-    private static function render_cancel_form(int $target_id, string $year_month): void
+    private static function render_cancel_form(int $target_id, string $year_month, ?string $return_tab = null): void
     {
         ?>
         <details class="ims-cancel-confirmation">
@@ -307,6 +337,7 @@ final class AdminMonthlySubmissionsPage
                 <input type="hidden" name="action" value="ims_monthly_cancel_confirmation">
                 <input type="hidden" name="user_id" value="<?php echo (int) $target_id; ?>">
                 <input type="hidden" name="year_month" value="<?php echo esc_attr($year_month); ?>">
+                <?php self::render_return_fields($return_tab); ?>
                 <?php foreach (ConfirmationCancelCalculator::RETURN_TARGETS as $i => $target) : ?>
                     <label style="display:block;">
                         <input type="radio" name="returned_status" value="<?php echo esc_attr($target); ?>" <?php checked($i, 0); ?> required>
@@ -320,7 +351,17 @@ final class AdminMonthlySubmissionsPage
         <?php
     }
 
-    private static function render_action_forms(int $target_id, string $year_month, string $approve_action, string $reject_action, string $approve_label): void
+    /** 勤務表の確認から操作したときの戻り先（4aj）。 */
+    private static function render_return_fields(?string $return_tab): void
+    {
+        if ($return_tab === null) {
+            return;
+        }
+        echo '<input type="hidden" name="return_to" value="grid">';
+        echo '<input type="hidden" name="return_tab" value="' . esc_attr($return_tab) . '">';
+    }
+
+    private static function render_action_forms(int $target_id, string $year_month, string $approve_action, string $reject_action, string $approve_label, ?string $return_tab = null): void
     {
         ?>
         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="ims-inline-form"
@@ -329,6 +370,7 @@ final class AdminMonthlySubmissionsPage
             <input type="hidden" name="action" value="<?php echo esc_attr($approve_action); ?>">
             <input type="hidden" name="user_id" value="<?php echo (int) $target_id; ?>">
             <input type="hidden" name="year_month" value="<?php echo esc_attr($year_month); ?>">
+            <?php self::render_return_fields($return_tab); ?>
             <button type="submit" class="button button-primary button-small"><?php echo esc_html($approve_label); ?></button>
         </form>
         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
@@ -337,6 +379,7 @@ final class AdminMonthlySubmissionsPage
             <input type="hidden" name="action" value="<?php echo esc_attr($reject_action); ?>">
             <input type="hidden" name="user_id" value="<?php echo (int) $target_id; ?>">
             <input type="hidden" name="year_month" value="<?php echo esc_attr($year_month); ?>">
+            <?php self::render_return_fields($return_tab); ?>
             <textarea name="comment" rows="2" class="ims-reject-comment" placeholder="差し戻し理由（必須）" required></textarea>
             <button type="submit" class="button button-small ims-btn-del">差し戻す</button>
         </form>
@@ -392,7 +435,8 @@ final class AdminMonthlySubmissionsPage
         return SalaryCycleSettings::year_month_for_date(current_time('Y-m-d'));
     }
 
-    private static function render_notice(): void
+    /** 処理結果の通知。勤務表の確認（4aj）からも使う。 */
+    public static function render_notice(): void
     {
         $status = sanitize_key($_GET['ims_notice'] ?? '');
         if ($status === '') {
