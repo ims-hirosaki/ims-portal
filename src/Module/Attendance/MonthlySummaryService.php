@@ -123,7 +123,8 @@ final class MonthlySummaryService
             'status'            => $status,
             'label'             => MonthlySummaryCalculator::label($status),
             'is_editable'       => in_array($status, MonthlySummaryCalculator::SUBMITTABLE_FROM, true),
-            'rejection_comment' => $existing['rejection_comment'] ?? null,
+            // 差し戻し中だけ出す（再提出後に以前の理由が残って見えないように。4al）
+            'rejection_comment' => MonthlySummaryCalculator::visible_rejection_comment($status, $existing['rejection_comment'] ?? null),
         ];
     }
 
