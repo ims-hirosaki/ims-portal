@@ -98,7 +98,8 @@ final class AdminGasolinePricePage
         self::guard();
 
         $notice  = sanitize_key($_GET['ims_notice'] ?? '');
-        $current = GasolinePriceService::current_price();
+        $current  = GasolinePriceService::current_price();
+        $reserved = GasolinePriceService::reservations();
         ?>
         <div class="wrap ims-admin">
             <h1>ガソリン単価の変更</h1>
@@ -121,7 +122,11 @@ final class AdminGasolinePricePage
                 ガソリン単価（1kmあたりの円）を変えると、<strong>適用開始月以降</strong>の交通費・車両借り上げの金額を計算し直します。
                 <strong>確定済みの月は変わりません。</strong>また、社員管理で「交通費単価」を個別に登録している社員の分も変わりません
                 （その社員の単価は社員管理の画面で変えます）。実行前に、何件が変わるかを確認できます。<br>
-                現在の単価：<strong><?php echo $current !== null ? esc_html($current) . ' 円/km' : '未設定'; ?></strong>
+                来月以降の月を適用開始月にすると、その月になるまでは今の単価が使われます（前もって登録しておけます）。<br>
+                今月（<?php echo esc_html(GasolinePriceService::current_year_month()); ?>月度）の単価：<strong><?php echo $current !== null ? esc_html($current) . ' 円/km' : '未設定'; ?></strong>
+                <?php foreach ($reserved as $r) : ?>
+                    <br>登録済みの今後の単価：<strong><?php echo esc_html($r['unit_price']); ?> 円/km</strong>（<?php echo esc_html($r['apply_from']); ?>月度から）
+                <?php endforeach; ?>
             </p>
 
             <?php if ($preview !== null) : ?>
@@ -159,6 +164,9 @@ final class AdminGasolinePricePage
                 <strong><?php echo esc_html($p['price']); ?> 円/km</strong>（<?php echo esc_html($p['apply_from']); ?> 分から）に変更します。<br>
                 計算し直す交通費：<strong><?php echo (int) $count; ?>件</strong>（<?php echo (int) $p['users']; ?>人）<br>
                 変わる月：<?php echo $p['months'] ? esc_html(implode('、', $p['months'])) : 'なし'; ?><br>
+                <?php if (!empty($p['until'])) : ?>
+                    <?php echo esc_html($p['until']); ?>月度からは、すでに登録済みの単価が使われるため変わりません。<br>
+                <?php endif; ?>
                 <?php if ($p['skipped_confirmed'] > 0) : ?>
                     確定済みのため変わらないもの：<?php echo (int) $p['skipped_confirmed']; ?>件<br>
                 <?php endif; ?>

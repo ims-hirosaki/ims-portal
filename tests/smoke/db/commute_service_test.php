@@ -147,5 +147,12 @@ $punch(1,'2027-04-02'); C::on_day_changed(1,'2027-04-02');
 $wpdb->query("UPDATE wp_attendance_logs SET voided_at='2027-04-02 12:00:00' WHERE user_id=1 AND work_date='2027-04-02'");
 C::on_day_changed(1,'2027-04-02');
 t('打刻の取り消しのフックで通勤レコードが消える', \IMS\Module\Travel\ExpenseRepository::commutes_in_range(1,'2027-04-01','2027-04-30'), []);
+
+// 4aa 単価はその日の月度に効いている単価（2027-06月度から31円を予約）
+$wpdb->insert('wp_gasoline_price_history',['unit_price'=>'31.00','apply_from'=>'2027-06','affected_count'=>0,'changed_by'=>1,'changed_at'=>'2026-10-01 00:00:00']);
+$punch(1,'2027-05-10'); $punch(1,'2027-06-10');
+C::sync_day(1,'2027-06-10'); C::sync_day(1,'2027-05-10'); // 予約の後から、前の月の分を作り足しても
+t('予約より前の月度は前の単価（24km×27）', [$rows(1,'2027-05-10')[0]['unit_price'],$rows(1,'2027-05-10')[0]['amount']], ['27.00','648']);
+t('予約の月度からは予約の単価（24km×31）', [$rows(1,'2027-06-10')[0]['unit_price'],$rows(1,'2027-06-10')[0]['amount']], ['31.00','744']);
 echo $f?"FAILED $f\n":"ALL PASS\n"; exit($f?1:0);
 }

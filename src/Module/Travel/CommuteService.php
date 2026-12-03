@@ -103,7 +103,7 @@ final class CommuteService
             return $result;
         }
 
-        $price = CommutePlanner::resolve_unit_price(UserRepository::get_travel_unit_price($user_id), GasolinePriceService::current_price());
+        $price = CommutePlanner::resolve_unit_price(UserRepository::get_travel_unit_price($user_id), GasolinePriceService::price_for_date($work_date)); // その日の月度に効いている単価（4aa）
         $row   = CommutePlanner::new_record($user_id, $work_date, $decision, UserRepository::get_commute_one_way_km($user_id), $price, $mode, self::zero_business_id());
         if ($row === null) {
             return self::RESULT_UNCHANGED;

@@ -22,12 +22,47 @@ if (!defined('ABSPATH')) {
  */
 final class GasolinePriceService
 {
-    /** 現在の組織共通単価（最新の変更履歴）。まだ設定されていなければ null。 */
+    /**
+     * 勤務日 $work_date の明細に使う組織共通単価（その月度に効いている単価。4aa）。まだ無ければ null。
+     * 来月分を前もって登録しても、今月以前の明細には使われない。
+     */
+    public static function price_for_date(string $work_date): ?string
+    {
+        return GasolinePriceCalculator::price_for_month(self::history_rows(), SalaryCycleSettings::year_month_for_date($work_date));
+    }
+
+    /** 今日の月度に効いている組織共通単価。まだ設定されていなければ null。 */
     public static function current_price(): ?string
     {
+        return self::price_for_date(self::today());
+    }
+
+    /**
+     * 予約中の単価（今日の月度より後に適用開始されるもの）。適用開始月の早い順。
+     *
+     * @return array<int, array{apply_from:string, unit_price:string}>
+     */
+    public static function reservations(): array
+    {
+        return GasolinePriceCalculator::reservations(self::history_rows(), SalaryCycleSettings::year_month_for_date(self::today()));
+    }
+
+    /** 今日の月度（'YYYY-MM'）。 */
+    public static function current_year_month(): string
+    {
+        return SalaryCycleSettings::year_month_for_date(self::today());
+    }
+
+    private static function today(): string
+    {
+        return current_time('Y-m-d');
+    }
+
+    /** @return array<int, array<string, mixed>> id・unit_price・apply_from */
+    private static function history_rows(): array
+    {
         global $wpdb;
-        $v = $wpdb->get_var('SELECT unit_price FROM ' . Schema::price_history_table() . ' ORDER BY id DESC LIMIT 1');
-        return $v !== null ? (string) $v : null;
+        return $wpdb->get_results('SELECT id, unit_price, apply_from FROM ' . Schema::price_history_table(), ARRAY_A) ?: [];
     }
 
     /**
@@ -163,7 +198,9 @@ final class GasolinePriceService
             $price,
             CalcSettings::rounding_mode(),
             static fn(string $date): string => PayPeriodCalculator::year_month_for_date($closing, $date),
-            $individual
+            $individual,
+            // すでに登録されている、より後の適用開始月からは、そちらの単価が使われるので変えない（4aa）
+            GasolinePriceCalculator::next_apply_from(self::history_rows(), $apply_from)
         );
     }
 }

@@ -77,6 +77,22 @@ $h=S::history();
 t('履歴2件・新しい順', [count($h),$h[0]['unit_price'],$h[0]['prev_unit_price']], [2,'28.50','30.00']);
 t('11月分だけ更新', [$row($b)['amount'],$row($d)['amount']], ['720','684']); // 24km×28.5=684
 
+// 4aa 単価は明細の月度で決める（今日＝2026-10-05 の月度は10月度）
+S::apply(9,'26','2027-01'); // 来年1月からの予約
+t('予約しても今月の単価は変わらない', S::current_price(), '30.00');
+t('明細の月度ごとの単価', [S::price_for_date('2026-10-10'), S::price_for_date('2026-11-10'), S::price_for_date('2027-01-10'), S::price_for_date('2026-08-10')], ['30.00','28.50','26.00',null]);
+t('予約中の一覧（11月・1月）', S::reservations(), [['apply_from'=>'2026-11','unit_price'=>'28.50'],['apply_from'=>'2027-01','unit_price'=>'26.00']]);
+$j=$exp(1,'2027-01-10','commute',['unit_price'=>26.0,'amount'=>624]);
+$p=S::preview('29','2026-11'); // 予約より前の月の変更
+t('確認：1月度からは対象外（上限を返す）', [$p['until'],$p['months']], ['2027-01',['2026-11']]);
+S::apply(9,'29','2026-11');
+t('11月度は29円で再計算（24km×29）', $row($d)['amount'], '696');
+t('予約済みの1月度の明細は変わらない', [$row($j)['unit_price'],$row($j)['amount']], ['26.00','624']);
+t('1月度の単価は予約のまま', S::price_for_date('2027-01-10'), '26.00');
+$wpdb->query("DELETE FROM wp_travel_expenses WHERE id=$j");
+$wpdb->query("DELETE FROM wp_gasoline_price_history WHERE changed_by=9");
+$wpdb->query("UPDATE wp_travel_expenses SET unit_price=28.5, amount=684 WHERE id=$d");
+
 // 失敗時は全体ロールバック（履歴テーブルを一時的に壊す）
 $before=[$row($b)['amount'],$row($d)['amount']];
 $wpdb->query('DROP TABLE IF EXISTS wp_gasoline_price_history_x');
