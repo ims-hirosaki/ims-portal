@@ -17,6 +17,8 @@
 - PHP 8.3 / WordPress。Composer はサーバーに無い（**軽量PSR-4オートローダーを自前実装している**）。
 - `main` への push で GitHub Actions が自動デプロイ。**`.github/` は絶対に触らない。**
 - テスト環境：`portal-site.labs-ims.com`
+- **Claude 用の検証環境**：`bash tests/wp-env/setup.sh` でコンテナ内に WordPress 6.8 + MariaDB が立つ（`127.0.0.1:8088`）。
+  画面・権限・REST を触る変更は、push 前にここで確認する。使い方は `tests/wp-env/README.md`。
 
 ## アーキテクチャの決まりごと
 
