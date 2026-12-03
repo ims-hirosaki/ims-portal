@@ -58,7 +58,7 @@ final class TravelTabView
         $editable = !$read_only && MonthlySummaryService::is_editable($user_id, $year_month);
         if ($editable) {
             CommuteService::sync_period($user_id, $start, $end);
-            CommuteEditService::auto_assign_business($user_id, $year_month, $start, $end); // 事業が1つだけの日は自動で設定
+            CommuteEditService::auto_assign_business($user_id, $year_month, $start, $end); // 1事業の日・最多の事業が決まる日は自動で設定
         }
 
         $businesses = [];
@@ -75,11 +75,10 @@ final class TravelTabView
         $suggested = [];
         foreach ($commutes as $rec) {
             $date = (string) $rec['work_date'];
-            if ($rec['business_id'] === null) {
-                $sg = BusinessSuggester::suggest($by_day[$date] ?? []);
-                if ($sg['basis'] === BusinessSuggester::TOP) {
-                    $suggested[$date] = (int) $sg['business_id']; // 最多の事業を候補にする（選ぶのはスタッフ）
-                }
+            $sg = BusinessSuggester::suggest($by_day[$date] ?? []);
+            if ($sg['basis'] === BusinessSuggester::TOP) {
+                // 複数事業の日の最多の事業。未設定なら候補の印、設定済みでその事業なら「時間が最多の事業」と添える（4ac）
+                $suggested[$date] = (int) $sg['business_id'];
             }
         }
 
@@ -177,6 +176,9 @@ final class TravelTabView
                         <span class="tv-dot" style="background:<?php echo esc_attr($row['business']['color']); ?>;"></span><?php echo esc_html($row['business']['name']); ?>
                     <?php else : ?>
                         <span class="tv-unset">⚠ 未設定</span>
+                    <?php endif; ?>
+                    <?php if (!empty($row['business_is_top'])) : ?>
+                        <span class="tv-auto-note" title="この日は複数の事業で働いているため、時間がいちばん長い事業を自動で入れています。違っていれば選び直してください。">複数事業の日：時間が最多の事業</span>
                     <?php endif; ?>
                 </td>
             <?php endif; ?>

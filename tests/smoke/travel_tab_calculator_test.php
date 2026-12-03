@@ -59,4 +59,10 @@ t('往路・復路が同じ事業なら、その事業の日数は1日', [$both[
 $un = T::summary(T::rows('2026-10-01', '2026-10-01', [$rec('2026-10-01', 'one_way', '24.80', 324, null, 0, 'outbound'), $rec('2026-10-01', 'one_way', '24.80', 324, null, 0, 'inbound')], $biz, [], 'floor'), $biz);
 t('往路・復路とも未設定でも、未設定の日数は1日', $un['unset_days'], 1);
 t('曜日ラベル', [T::weekday_label(0), T::weekday_label(6)], ['日', '土']);
+// 4ac 複数事業の日の最多の事業：設定済みでその事業なら business_is_top、未設定なら候補
+$top = T::rows('2026-10-01', '2026-10-06', $commutes, $biz, $flags, 'floor', ['2026-10-01' => 1, '2026-10-02' => 1, '2026-10-06' => 2]);
+t('最多の事業が入っている日は business_is_top', $top[0]['business_is_top'], true);
+t('別の事業が入っている日は business_is_top にしない', $top[1]['business_is_top'], false);
+t('未設定の日は候補（business_is_top ではない）', [$top[5]['suggested_business_id'], $top[5]['business_is_top']], [2, false]);
+t('複数事業でない日は false', $top[4]['business_is_top'], false);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

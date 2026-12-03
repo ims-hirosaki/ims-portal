@@ -47,7 +47,7 @@ ob_start(); V::render(1,'2026-10','2026-10-01','2026-10-05'); $h=ob_get_clean();
 t('事業の色と名前', [str_contains($h,'background:#1E3A5F'), str_contains($h,'本社業務')], [true,true]);
 t('未設定が1日減る', str_contains($h,'事業が未設定の日が2日'), true);
 
-// 編集できる月はプルダウンが出る。複数事業の日は最多の事業に「（候補）」が付く
+// 編集できる月はプルダウンが出る。複数事業の日は最多の事業が自動で入り、その旨が添えられる（4ac）
 $wpdb->insert('wp_businesses',['business_code'=>'b','business_name'=>'氷河期事業','color_code'=>'#2E7D32','is_active'=>1,'sort_order'=>2]);
 $bid2=(int)$wpdb->get_var('SELECT MAX(business_id) FROM wp_businesses');
 $wpdb->insert('wp_project_hours',['user_id'=>1,'work_date'=>'2026-10-02','business_id'=>$bid,'start_time'=>'09:00:00','end_time'=>'11:00:00','minutes'=>120]);
@@ -55,8 +55,14 @@ $wpdb->insert('wp_project_hours',['user_id'=>1,'work_date'=>'2026-10-02','busine
 ob_start(); V::render(1,'2026-10','2026-10-01','2026-10-05'); $h=ob_get_clean();
 t('事業のプルダウンがある', str_contains($h,'data-field="business_id"'), true);
 t('往復/片道のプルダウンがある（0円の日を除く）', substr_count($h,'data-field="commute_type"'), 2);
-t('最多の事業に候補の印', str_contains($h,'氷河期事業（候補）'), true);
-t('候補は自動では設定されない', $wpdb->get_var("SELECT business_id FROM wp_travel_expenses WHERE user_id=1 AND work_date='2026-10-02'"), null);
+t('最多の事業が自動で入る', $wpdb->get_var("SELECT business_id FROM wp_travel_expenses WHERE user_id=1 AND work_date='2026-10-02'"), (string)$bid2);
+t('自動で入った日に「時間が最多の事業」と添える（1日だけ）', substr_count($h,'複数事業の日：時間が最多の事業'), 1);
+t('自動で入ったので候補の印は出ない', str_contains($h,'（候補）'), false);
+// 最多の事業が設定済みでも、スタッフが別の事業に選び直した日には添えない
+$wpdb->query("UPDATE wp_travel_expenses SET business_id=$bid WHERE user_id=1 AND work_date='2026-10-02'");
+ob_start(); V::render(1,'2026-10','2026-10-01','2026-10-05'); $h2=ob_get_clean();
+t('選び直した日は添えない・自動で戻さない', [str_contains($h2,'時間が最多の事業'), $wpdb->get_var("SELECT business_id FROM wp_travel_expenses WHERE user_id=1 AND work_date='2026-10-02'")], [false,(string)$bid]);
+$wpdb->query("UPDATE wp_travel_expenses SET business_id=$bid2 WHERE user_id=1 AND work_date='2026-10-02'");
 t('未設定の日は「未設定（要選択）」から始まる', str_contains($h,'⚠ 未設定（要選択）'), true);
 
 // 往路・復路の分割（4t）：分けられる行にはボタン、分けた行には往路・復路の表示と「分けるのをやめる」

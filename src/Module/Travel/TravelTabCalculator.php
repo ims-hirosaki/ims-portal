@@ -23,7 +23,7 @@ final class TravelTabCalculator
      * @param array<int, array<string, mixed>>           $commutes         期間内の通勤レコード（work_date を持つ。同じ日は往路→復路の順）
      * @param array<int, array{id:int, name:string, color:string}> $businesses 事業ID → 事業
      * @param array<string, string>                      $flags_by_date    勤務日 → 勤怠フラグ
-     * @param array<string, int>                         $suggested_by_date 勤務日 → 候補の事業ID（事業が未設定の日だけ使う）
+     * @param array<string, int>                         $suggested_by_date 勤務日 → 複数事業の日の最多の事業ID（未設定なら候補、同じ事業が設定済みなら business_is_top）
      * @return array<int, array<string, mixed>>
      */
     public static function rows(string $start, string $end, array $commutes, array $businesses, array $flags_by_date, string $mode, array $suggested_by_date = []): array
@@ -50,6 +50,7 @@ final class TravelTabCalculator
                     'business'      => null,
                     'business_unset' => false,
                     'suggested_business_id' => null,
+                    'business_is_top' => false, // 複数事業の日で、時間が最多の事業が入っている（4ac）
                     'is_zero'       => false,
                     'zero_label'    => null,
                     'leg'           => null,   // 'outbound'（往路）| 'inbound'（復路）| null（分けていない）
@@ -69,6 +70,7 @@ final class TravelTabCalculator
                     if ($bid === 0 && isset($suggested_by_date[$date])) {
                         $row['suggested_business_id'] = (int) $suggested_by_date[$date];
                     }
+                    $row['business_is_top'] = $bid > 0 && (int) ($suggested_by_date[$date] ?? 0) === $bid;
                     if ((int) $rec['is_zero_suppressed'] === 1) {
                         $row['is_zero']    = true;
                         $reason            = self::ZERO_REASON[$flags_by_date[$date] ?? ''] ?? null;

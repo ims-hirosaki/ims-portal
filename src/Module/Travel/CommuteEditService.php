@@ -162,7 +162,9 @@ final class CommuteEditService
     }
 
     /**
-     * 期間内で事業が未設定の通勤レコードのうち、事業別時間が1事業だけの日に、その事業を設定する。
+     * 期間内で事業が未設定の通勤レコードに、事業別時間から事業を設定する。
+     * 1事業だけの日はその事業、複数事業で時間が最多の事業が1つに決まる日はその事業（4ac。ユーザー確認済み）。
+     * 最多が並ぶ日・事業別時間の無い日は未設定のまま（スタッフが選ぶ）。設定済みの事業は変えない。
      * 提出済み以降の月度には何もしない。ベストエフォート（失敗しても画面表示は続ける）。
      */
     public static function auto_assign_business(int $user_id, string $year_month, string $start, string $end): void
@@ -179,7 +181,7 @@ final class CommuteEditService
                     continue;
                 }
                 $s = BusinessSuggester::suggest($by_day[$date] ?? []);
-                if ($s['basis'] === BusinessSuggester::SINGLE && isset($active[$s['business_id']])) {
+                if (in_array($s['basis'], [BusinessSuggester::SINGLE, BusinessSuggester::TOP], true) && isset($active[$s['business_id']])) {
                     ExpenseRepository::update((int) $rec['id'], $user_id, ['business_id' => $s['business_id']]);
                 }
             }
