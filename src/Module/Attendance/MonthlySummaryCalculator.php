@@ -124,6 +124,19 @@ final class MonthlySummaryCalculator
         return (bool) preg_match('/^\d{4}-\d{2}$/', $year_month);
     }
 
+    /**
+     * 画面に出す差し戻し理由。差し戻し中（rejected_by_checker / rejected_by_admin）のときだけ返し、それ以外は null（4al）。
+     * 再提出・承認・確定のあとも DB の rejection_comment は記録として残るが、画面には出さない（03 §4.1「差し戻し中は差し戻しコメントを表示」）。
+     */
+    public static function visible_rejection_comment(string $status, ?string $comment): ?string
+    {
+        if (!in_array($status, [self::REJECTED_BY_CHECKER, self::REJECTED_BY_ADMIN], true)) {
+            return null;
+        }
+        $comment = $comment !== null ? trim($comment) : '';
+        return $comment !== '' ? $comment : null;
+    }
+
     /** 画面表示用のステータス名（非技術者向けの平易な日本語。3f-4）。 */
     public static function label(string $status): string
     {
