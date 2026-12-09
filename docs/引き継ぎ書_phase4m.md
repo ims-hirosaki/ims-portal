@@ -297,7 +297,8 @@
 | 4aj | 「勤務表の確認」の見出しの下に、チェック承認・最終承認・差し戻し・確定の取り消しのボタンを置く（`AdminMonthlySubmissionsPage::render_actions_for_grid()`。一覧と同じ判定・同じ admin-post 処理。`return_to=grid` で処理後は同じ社員・同じタブへ戻る） | 0.9.26 |
 
 - 4aj の処理（admin-post のアクション名）は一覧と同じなので、承認者の限定開放（`AdminMenu::APPROVER_ACTIONS`）の変更は不要だった。検証用 WordPress で、スタッフにはボタンが出ない・担当の承認者の差し戻し／チェック承認・人事の最終承認・処理後の戻り先を確認済み。
-- 見つけた既存の問題（未対応・別タスクとして提案済み）：再提出しても `rejection_comment` が消えず、提出済み以降もスタッフ画面・勤務表の確認に以前の差し戻し理由が出続ける（`MonthlySummaryRepository::submit()` が消していない）。
+- 見つけた既存の問題（**4al で修正済み**）：再提出しても `rejection_comment` が消えず、提出済み以降もスタッフ画面・勤務表の確認に以前の差し戻し理由が出続ける（`MonthlySummaryRepository::submit()` が消していない）。
 | 4ak | 要件定義書 04 §1・§4.1、03 §4.1 を、日別の入力モーダルと「🚗」アイコンを設けない形に書き直し | — |
 
 - **§5 の解釈の表は、これで全15項目がユーザー確認済み**（2026-12-03）。§8「ユーザーの判断待ち：要件定義書へ §5 の解釈を反映するか」は完了。
+| 4al | **不具合修正**：差し戻し後に再提出しても、以前の差し戻し理由がスタッフ画面・勤務表の確認・月次提出状況に出続けた（3f から）。理由は差し戻し中（`rejected_by_checker` / `rejected_by_admin`）のときだけ表示する（`MonthlySummaryCalculator::visible_rejection_comment()` を `status_summary()` で使い、全画面に効かせる）。DB の `rejection_comment` は記録として残す。要件定義書 03 §4.1 に追記 | 0.9.27 |
