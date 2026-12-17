@@ -33,6 +33,26 @@ final class AttendanceFlagService
      */
     public static function set_flag(int $user_id, string $work_date, string $flag, ?int $hourly_leave_minutes = null)
     {
+        return self::apply_flag($user_id, $work_date, $flag, $hourly_leave_minutes, false);
+    }
+
+    /**
+     * 05 の管理者取消（5l-2）で、決裁完了の前のフラグに戻すときに使う。処理は set_flag() と同じ
+     * （事業別時間の自動割り当ての解除・04 の交通費の同期も同じ流れで動く）。
+     *
+     * 違いは1点だけ：「フラグなし」に戻す日に打刻がまだ揃っていなくても（未来の日など）エラーにせず、
+     * 労働時間を空（NULL）にして保存する。フラグを一度も付けていない日と同じ状態に戻すため。打刻が揃えば再計算で埋まる。
+     *
+     * @return true|\WP_Error
+     */
+    public static function restore_flag(int $user_id, string $work_date, string $flag, ?int $hourly_leave_minutes = null)
+    {
+        return self::apply_flag($user_id, $work_date, $flag, $hourly_leave_minutes, true);
+    }
+
+    /** @return true|\WP_Error */
+    private static function apply_flag(int $user_id, string $work_date, string $flag, ?int $hourly_leave_minutes, bool $restoring)
+    {
         if (!in_array($flag, AttendanceFlagCalculator::FLAGS, true)) {
             return new \WP_Error('validation', '不正な勤怠フラグです。');
         }
@@ -59,7 +79,10 @@ final class AttendanceFlagService
 
         $metrics = AttendanceFlagCalculator::apply($flag, $scheduled_minutes, $raw, $stored_hourly_minutes);
         if ($metrics === null) {
-            return new \WP_Error('incomplete', 'この日はまだ退勤打刻が完了していないため、フラグを反映できません。');
+            if (!$restoring || $flag !== AttendanceFlagCalculator::NONE) {
+                return new \WP_Error('incomplete', 'この日はまだ退勤打刻が完了していないため、フラグを反映できません。');
+            }
+            $metrics = ['actual_minutes' => null, 'overtime_legal_min' => null, 'overtime_illegal_min' => null, 'late_night_minutes' => null];
         }
 
         $saved = DailyAttendanceRepository::save(

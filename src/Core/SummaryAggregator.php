@@ -16,6 +16,7 @@ if (!defined('ABSPATH')) {
  * ・00 本体は集計ロジックを持たない。各モジュールが `ims_portal_summary_contribute`
  *   フィルタで自分の集計値を差し込む。
  * ・各寄与は必ず自分のユーザーのデータのみを返す（本クラスが渡す $user_id で絞り込む）。
+ * ・🔔 の件数は `badge_count`（キー => 件数）、押したときに開く画面は `badge_links`（キー => ['url', 'order']）で寄与する（5p）。
  * ・approver_widgets は approver 以上の権限を持つユーザーのみレスポンスに含める
  *   （00_portal.md §5.3 準拠）。
  *
@@ -74,9 +75,37 @@ final class SummaryAggregator
     {
         $user_id = get_current_user_id();
         $summary = apply_filters('ims_portal_summary_contribute', [], $user_id);
+        return new \WP_REST_Response(self::badge_response($summary), 200);
+    }
 
-        $total = is_array($summary['badge_count'] ?? null) ? array_sum($summary['badge_count']) : (int) ($summary['badge_count'] ?? 0);
-
-        return new \WP_REST_Response(['count' => $total], 200);
+    /**
+     * 🔔 の件数と、押したときに開く画面（00 §3.3。5p）。純粋関数。
+     *
+     * ・件数は各モジュールの `badge_count`（キー => 件数）の合計。
+     * ・開く画面は、各モジュールが `badge_links`（キー => ['url' => …, 'order' => 小さいほど優先]）で寄与する。
+     *   件数が1以上のキーのうち order がいちばん小さいものの URL。無ければ null（押しても何もしない）。
+     *   コアはモジュールの URL を知らない（モジュールが自分の画面を指す）。
+     *
+     * @param array<string, mixed> $summary ims_portal_summary_contribute の結果
+     * @return array{count:int, target:?string}
+     */
+    public static function badge_response(array $summary): array
+    {
+        $counts = is_array($summary['badge_count'] ?? null) ? $summary['badge_count'] : ['_' => (int) ($summary['badge_count'] ?? 0)];
+        $links  = is_array($summary['badge_links'] ?? null) ? $summary['badge_links'] : [];
+        $total  = 0;
+        $best   = null;
+        foreach ($counts as $key => $n) {
+            $n = max(0, (int) $n);
+            $total += $n;
+            $link = $links[$key] ?? null;
+            if ($n > 0 && is_array($link) && is_string($link['url'] ?? null) && $link['url'] !== '') {
+                $order = (int) ($link['order'] ?? 100);
+                if ($best === null || $order < $best[0]) {
+                    $best = [$order, $link['url']];
+                }
+            }
+        }
+        return ['count' => $total, 'target' => $best[1] ?? null];
     }
 }

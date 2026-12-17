@@ -76,6 +76,8 @@ final class DashboardIntegration
         }
         // §3.3「打刻漏れ通知：出勤前状態のまま16時以降の場合に1件としてカウント」
         $summary['badge_count']['timecard'] = $data['missing_timecard'] ? 1 : 0;
+        // 🔔を押したときに開く画面（00 §3.3。稟議の差し戻し・承認待ちのほうを先に開く）
+        $summary['badge_links']['timecard'] = ['url' => home_url('/portal/timecard/'), 'order' => 30];
 
         return $summary;
     }

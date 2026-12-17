@@ -231,6 +231,12 @@ function openLauncherApp(webUrl, protocolScheme) {
 - バッジ数字は 0 の場合は非表示とする。
 - 🔔 アイコンのクリックで、対応する画面（差し戻しは `/portal/approval/`、打刻漏れは `/portal/timecard/`）へ遷移する（ドロップダウンリストは設けない）。
 - バッジ件数はページロード時に REST API で取得し、以降は手動リロードで更新する（ポーリング・WebSocket は使用しない）。
+
+**実装メモ（Phase 5p・2026-12-17 ユーザー確認済みのコア変更）**
+- 件数はページを開いたあとで `portal.js` が `badge-count` から読む。0件なら数字を出さない。99件を超えたら「99+」。
+- `badge-count` の応答は `{count, target}`。`target` は押したときに開く画面。各モジュールが summary への寄与で `badge_links`（キー => `['url', 'order']`）を足し、件数が1以上のキーのうち order のいちばん小さいものを選ぶ（コアはモジュールの URL を知らない）。
+- 稟議（order 10）：差し戻しがあれば申請履歴、承認待ちだけなら承認待ちタブ。打刻（order 30）：打刻画面。両方あれば稟議を先に開く。0件のときは押しても何もしない。
+- 見た目は `assets/css/bell.css`（共有の portal.css は変えない）。
 ---
  
 ### 3.4. スマートフォン対応方針

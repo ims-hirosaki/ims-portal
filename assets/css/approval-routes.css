@@ -1,0 +1,42 @@
+/*
+ * 承認ルート設定画面（05 §5.4）。07 デザインシステム（和紙・墨）のトークンを使う。
+ * 共有の admin.css は変えず、.ims-ap-routes の中だけに効かせる。
+ */
+.ims-ap-routes .ims-ap-card {
+  background: var(--surface, #FBF7EE);
+  border: 1px solid var(--line, #DCCFB0);
+  border-radius: var(--r-md, 8px);
+  box-shadow: var(--shadow-sm, none);
+  padding: 14px 18px 16px;
+  margin: 16px 0;
+  max-width: 920px;
+}
+.ims-ap-routes .ims-ap-card.is-inactive { opacity: .7; }
+.ims-ap-routes .ims-ap-card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border-bottom: 1px solid var(--line-soft, #ECE3CC);
+  padding-bottom: 8px; margin-bottom: 10px;
+}
+.ims-ap-routes .ims-ap-card-head h2 { margin: 0; font-size: 15px; color: var(--ink, #2B2620); }
+.ims-ap-routes .ims-ap-card-head code {
+  font-size: 11px; color: var(--sub, #897D69); background: var(--line-soft, #ECE3CC); margin-left: 6px;
+}
+.ims-ap-routes .ims-ap-toggle { font-weight: 600; color: var(--ink-soft, #4A4236); white-space: nowrap; }
+.ims-ap-routes .ims-ap-steps { margin: 0; padding: 0; list-style: none; counter-reset: none; }
+.ims-ap-routes .ims-ap-step {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  background: var(--paper, #F6F0E2);
+  border: 1px solid var(--line-soft, #ECE3CC);
+  border-left: 3px solid var(--indigo, #1E3A5F);
+  border-radius: var(--r-sm, 4px);
+  padding: 8px 10px; margin: 0 0 8px;
+}
+.ims-ap-routes .ims-ap-step-no { font-weight: 700; color: var(--indigo, #1E3A5F); min-width: 72px; }
+.ims-ap-routes .ims-ap-type { min-width: 220px; }
+.ims-ap-routes .ims-ap-user { min-width: 220px; }
+.ims-ap-routes .ims-ap-auto { color: var(--sub, #897D69); font-size: 12px; }
+.ims-ap-routes .ims-ap-remove { color: var(--vermillion, #B8472F); margin-left: auto; }
+.ims-ap-routes .ims-ap-warn { flex-basis: 100%; color: var(--vermillion, #B8472F); font-size: 12px; }
+.ims-ap-routes .ims-ap-empty { color: var(--gold, #A87C2E); margin: 4px 0 10px; }
+.ims-ap-routes .ims-ap-card-actions { display: flex; gap: 8px; margin-top: 6px; }
+.ims-ap-routes [hidden] { display: none !important; }

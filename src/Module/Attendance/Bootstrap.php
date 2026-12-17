@@ -98,6 +98,7 @@ final class Bootstrap
             AdminConfirmationCancelSettingsPage::init(); // ポータル設定 > 確定の取り消し（3n-2）
             AdminMonthlySubmissionsPage::init();   // 勤怠管理 > 月次提出状況（3f-4c）
             AdminAttendanceGridPage::init();       // 勤怠管理 > 勤務表の確認（3j-1）
+            AdminHolidaySettingsPage::init();      // 勤怠管理 > 休日の設定（法定休日・所定休日。5j-1）
             AttendancePrintPage::init();           // 印刷用勤務表（admin-post.php。3k）
         }
     }

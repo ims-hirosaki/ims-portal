@@ -81,6 +81,36 @@
 **`is_default_for_paid_leave` の制約：** 必ず 1 件のみ `1` を設定できる（複数設定不可）。初期設定は「本社業務」相当の事業に設定する。
  
 **事業の無効化ルール：** 当月以降の `wp_project_hours` に未確定データが存在する事業の無効化は警告付きで確認を求める。過去の確定済みデータは無効化後も参照を維持する。
+
+---
+
+### 2.4. 休日の設定（法定休日・所定休日）（追記・ユーザー確認済み。Phase 5j-1）
+
+その日が「出勤日」「所定休日」「法定休日」のどれにあたるかを判定するための設定。
+05_稟議の有給休暇申請で「法定休日には有給を使えない」判定に使う（→ 05 §4.1）。
+
+メニュー階層：`勤怠管理 > 休日の設定`。権限：`ims_manage_masters`（人事管理担当者以上）。
+
+| 設定項目 | 単位 | 内容 | 初期値 |
+|---|---|---|---|
+| 法定休日の曜日 | 会社全体で1つ | 日〜土のいずれか1曜日、または「設定しない」 | 設定しない |
+| 所定休日の曜日（会社の標準） | 会社全体 | 日〜土から複数選択可。法定休日の曜日は選べない | なし |
+| 所定休日の曜日（社員ごと） | 社員ごと | 「会社の標準どおり」か、社員ごとに曜日を複数選択 | 会社の標準どおり |
+
+**判定ルール（純粋関数 `HolidayCalendar`）：**
+- その日の曜日が法定休日の曜日 → **法定休日**（所定休日の設定より優先する）。
+- それ以外で、その社員の所定休日の曜日 → **所定休日**。社員ごとの設定が無ければ会社の標準を使う。
+- どちらでもない → **出勤日**。
+
+**有給との関係（ユーザー確認済み）：**
+- 法定休日には有給を使えない（申請時・決裁時に判定して受け付けない）。
+- 所定休日には有給を使える（判定に使わない）。
+
+**保存先：** 会社全体の設定は `wp_options`（`ims_holiday_settings`）、社員ごとの所定休日は usermeta（`ims_scheduled_holiday_weekdays`）。
+テーブルは追加しない。
+
+**今回の範囲外（必要になったら追加）：** 祝日・年末年始など日付単位の休日登録、社員ごとの日付単位の休日登録、
+4週4休などの変形休日制。現時点では曜日だけで判定する。
  
 ---
  
@@ -467,7 +497,9 @@ CREATE TABLE wp_daily_attendance (
     overtime_legal_min   INT             DEFAULT NULL,   -- 法定内残業（分）
     overtime_illegal_min INT             DEFAULT NULL,   -- 法定外残業（分・日次）
     late_night_minutes   INT             DEFAULT NULL,   -- 深夜労働（分）
-    note                 TEXT            DEFAULT NULL,
+    overtime_approved    TINYINT(1)      NOT NULL DEFAULT 0, -- 05 の残業申請が決裁済み（追記・5k）
+    overtime_approved_minutes INT        DEFAULT NULL,   -- 決裁済みの残業申請の時間（分。同じ日の複数件は合計。追記・5k）
+    note                 TEXT            DEFAULT NULL,   -- 05 の遅刻・早退申請の決裁で「[申請番号N] …」を追記（5k）
     created_at           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY unique_user_date (user_id, work_date)
@@ -574,6 +606,8 @@ CREATE TABLE wp_monthly_summary (
 | 有給休暇承認通知 | `wp_daily_attendance.attendance_flag` を `paid_leave` に自動更新 |
 | 残業申請承認通知 | 当該日の残業時間を勤怠集計に反映（実打刻との差異は実打刻優先） |
 | 遅刻・早退承認通知 | 当該日のフラグ・時間を `wp_daily_attendance` に記録 |
+
+05 の有給休暇申請は、§2.4 の判定で法定休日にあたる日を含む申請を受け付けない。
  
 ---
  

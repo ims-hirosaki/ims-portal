@@ -58,6 +58,62 @@ final class DailyAttendanceRepository
     }
 
     /**
+     * 指定期間の勤怠フラグ（読み取り専用。05 の有給申請で、対象日に別のフラグが付いていないかを見るために使う。5j-2）。
+     * 行の無い日は含めない。
+     *
+     * @return array<string, string> 'Y-m-d' => attendance_flag
+     */
+    public static function flags_in_range(int $user_id, string $start, string $end): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                'SELECT work_date, attendance_flag FROM ' . self::table() . ' WHERE user_id = %d AND work_date BETWEEN %s AND %s ORDER BY work_date',
+                $user_id,
+                $start,
+                $end
+            ),
+            ARRAY_A
+        );
+        $out = [];
+        foreach (is_array($rows) ? $rows : [] as $r) {
+            $out[(string) $r['work_date']] = (string) $r['attendance_flag'];
+        }
+        return $out;
+    }
+
+    /** 05 の決裁完了で書いてよい列（5k）。勤怠フラグ・労働時間は AttendanceFlagService / DailyAttendanceService だけが書く。 */
+    private const APPROVAL_FIELDS = ['overtime_approved', 'overtime_approved_minutes', 'note'];
+
+    /**
+     * 05 の決裁完了の記録（残業の承認・遅刻早退のメモ）を書く（05 §4.1。5k）。その日の行が無ければ作る。
+     * 労働時間などは触らない（打刻からの再計算は save() が行い、これらの列は保つ）。
+     *
+     * @param array<string, int|string|null> $fields APPROVAL_FIELDS の列だけ
+     */
+    public static function save_approval_fields(int $user_id, string $work_date, int $scheduled_minutes, array $fields): bool
+    {
+        global $wpdb;
+        $fields = array_intersect_key($fields, array_flip(self::APPROVAL_FIELDS));
+        if ($fields === []) {
+            return false;
+        }
+        $existing_id = $wpdb->get_var($wpdb->prepare(
+            'SELECT id FROM ' . self::table() . ' WHERE user_id = %d AND work_date = %s',
+            $user_id,
+            $work_date
+        ));
+        if ($existing_id) {
+            return $wpdb->update(self::table(), $fields, ['id' => (int) $existing_id]) !== false;
+        }
+        return $wpdb->insert(self::table(), $fields + [
+            'user_id'           => $user_id,
+            'work_date'         => $work_date,
+            'scheduled_minutes' => $scheduled_minutes,
+        ]) !== false;
+    }
+
+    /**
      * 勤怠フラグ適用後の最終値を保存する（AttendanceFlagCalculator::apply() の結果をそのまま渡す）。
      *
      * $rounded_clock_in_minutes / $rounded_clock_out_minutes は打刻ログの生の実時刻とは別に

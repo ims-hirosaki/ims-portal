@@ -1,0 +1,24 @@
+/**
+ * ヘッダーの🔔の件数（00 §3.3。5p）。共有の portal.css は変更しない。
+ * 色は 07 の朱（タイルのバッジと同じ）。0件のときは数字を出さない（hidden）。
+ */
+.ims-bell { position: relative; cursor: pointer; }
+.ims-bell__count {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--vermillion);
+  color: #fff;
+  font-family: var(--f-body);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--surface-raised);
+}
+.ims-bell__count[hidden] { display: none; }

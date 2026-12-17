@@ -1,0 +1,41 @@
+/**
+ * 社員管理 > 稟議管理（05 §5.3。Phase 5l-1）。.ims-approval-admin 配下に限定する。
+ * 色は 07 デザイントークンを参照する（05 §5 の青系の記述は使わない）。
+ */
+.ims-approval-admin .ims-apadm-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; max-width: 960px; margin: 16px 0; }
+@media (max-width: 960px) { .ims-approval-admin .ims-apadm-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ims-approval-admin .ims-apadm-card {
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; text-decoration: none;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink);
+}
+.ims-approval-admin .ims-apadm-card:hover,
+.ims-approval-admin .ims-apadm-card:focus { border-color: var(--indigo); color: var(--ink); }
+.ims-approval-admin .ims-apadm-card-label { font-size: 12px; color: var(--sub); }
+.ims-approval-admin .ims-apadm-card-num { font-family: var(--f-display); font-size: 26px; font-weight: 700; }
+.ims-approval-admin .ims-apadm-card-num small { font-size: 12px; margin-left: 2px; font-weight: normal; }
+
+.ims-approval-admin .ims-apadm-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px; margin: 8px 0 12px; }
+.ims-approval-admin .ims-apadm-filter label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-soft); }
+.ims-approval-admin .ims-apadm-range { display: flex; align-items: center; gap: 4px; }
+.ims-approval-admin .ims-apadm-filter-actions { display: flex; gap: 6px; }
+.ims-approval-admin .ims-apadm-count { color: var(--sub); margin: 8px 0; }
+
+.ims-approval-admin .ims-apadm-table td { vertical-align: middle; }
+.ims-approval-admin .ims-apadm-link.is-alert { background: var(--vermillion-tint); border-color: var(--vermillion); color: var(--vermillion); font-weight: 700; }
+.ims-approval-admin .ims-apadm-link + .ims-apadm-link { margin-left: 4px; }
+.ims-approval-admin .ims-apadm-link { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--moss-tint); color: var(--ink); border: 1px solid var(--moss); white-space: nowrap; }
+.ims-approval-admin .ims-apadm-pager { display: flex; gap: 8px; }
+
+.ims-approval-admin .ims-apadm-detail { max-width: 860px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 16px 20px; }
+.ims-approval-admin .ims-apadm-lines { margin: 0; padding-left: 1.4em; list-style: disc; }
+.ims-approval-admin .ims-apadm-none { color: var(--sub); margin: 0; }
+.ims-approval-admin .ims-apadm-keep { margin-top: 20px; }
+
+/* 管理者取消（5l-2） */
+.ims-approval-admin .ims-apadm-cancel { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ims-approval-admin .ims-apadm-cancel p { margin: 8px 0; }
+.ims-approval-admin .ims-apadm-cancel-label { display: block; margin: 12px 0 4px; font-weight: 600; }
+.ims-approval-admin .ims-apadm-cancel textarea { width: 100%; max-width: 640px; }
+.ims-approval-admin .ims-apadm-cancel-btn.button { color: var(--vermillion); border-color: var(--vermillion); background: var(--surface); }
+.ims-approval-admin .ims-apadm-cancel-btn.button:hover,
+.ims-approval-admin .ims-apadm-cancel-btn.button:focus { color: var(--surface); background: var(--vermillion); border-color: var(--vermillion); }

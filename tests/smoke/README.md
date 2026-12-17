@@ -52,5 +52,44 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/schema_v14_test.php` | 4r DB_VERSION 14（実DB）：列の追加（snapshot_travel・commute_leg）が通り、旧テーブルへの追加でも既存の行が残る |
 | `db/travel_snapshot_test.php` | 4s 事業別集計のスナップショット（実DB）：最終承認で固定・確定後は固定値・取り消しで空に戻る（03の最終承認・取り消しまで通す） |
 | `db/commute_split_test.php` | 4t 往路・復路の事業分割（実DB）：分ける・やめる・事業の選択・同期（0円処理・削除）・提出チェック・ロック |
-| `admin_page_callbacks_test.php` | 4u 実機で見つけた不具合の回帰：メニューの画面は WordPress が空文字の引数つきで呼ぶ（型エラーにならない） |
+| `admin_page_callbacks_test.php` | 4u 実機で見つけた不具合の回帰：メニューの画面は WordPress が空文字の引数つきで呼ぶ（型エラーにならない。5d の承認ルート設定・5e の稟議の設定も対象） |
 | `travel_print_access_test.php` | 4v 実機で見つけた不具合の回帰：approver が交通費の印刷（1人分）を開ける（wp-admin の限定開放） |
+| `approval_type_catalog_test.php` | 5b 申請種別の初期6種別と、初期登録で足りない分の判定（`ApprovalTypeCatalog`） |
+| `db/approval_schema_test.php` | 5b DB_VERSION 15（実DB）：05 の5表の型・キー、初期6種別の登録がべき等で人事の変更を上書きしない（`Schema`・`Seeder`） |
+| `approval_route_resolver_test.php` | 5c 提出時点の承認者の並び（`ApprovalRouteResolver`）：未設定・退職・ルート無しは提出させない、本人のステップは飛ばす、記録の読み戻し |
+| `approval_state_machine_test.php` | 5c 稟議のステータス遷移と操作の権限（`ApprovalStateMachine`）：現在の承認者だけ・自己承認不可・コメント必須・取り下げ・管理者取消 |
+| `approval_route_edit_test.php` | 5d 承認ルート設定の入力チェック（`RouteEditCalculator`）：番号の振り直し・指名の必須・指名できない人・上限 |
+| `db/approval_route_repository_test.php` | 5d 承認ルートの保存（実DB。`RouteRepository`）：入れ直し・有効/無効・他の種別に触れない・失敗時は元のまま |
+| `approval_type_edit_test.php` | 5e 申請種別の管理の入力チェック（`TypeEditCalculator`）と追加した種別のコード（`ApprovalTypeCatalog::next_custom_code()`） |
+| `db/approval_type_repository_test.php` | 5e 申請種別の保存・追加（実DB。`TypeRepository`）：並び順・名前・有効/無効、追加は末尾に custom_N、失敗時は元のまま |
+| `approval_form_definition_test.php` | 5f-1 申請種別ごとの入力項目と入力チェック（`ApprovalFormDefinition`）：前後1年・半日/時間休は1日・日をまたぐ残業・金額・下書きは形式だけ・5m-1 経費精算（領収書は必須・画面から送られた保存先は使わない） |
+| `approval_history_presenter_test.php` | 5g 申請履歴の表示（`ApprovalHistoryPresenter`）：要約・入力内容・承認ルートの進み具合・ログの表示名（再提出）・件数バッジ・5m-1 経費精算の要約と領収書の行 |
+| `approval_review_calculator_test.php` | 5h 承認者向け画面の判定（`ApprovalReviewCalculator`）：承認待ちの絞り込み・詳細を見てよい人・承認後に誰へ回るか |
+| `approval_notification_test.php` | 5i 通知の判定（`ApprovalNotifySettings`・`ApprovalNotificationBuilder`）：通知先の選び方・URL の検証・保存内容・本文（5l-3 管理者取消を含む） |
+| `db/approval_draft_test.php` | 5f-1 下書きの保存・更新・削除（実DB。`ApprovalService`・`ApprovalRepository`）：本人だけ・下書きだけ・システムの記録は消さない・紐付けられる出張申請 |
+| `db/approval_submit_test.php` | 5f-2 提出（5g で提出ログ）（実DB。`ApprovalService::submit`・`ApprovalRepository::submit`）：必須チェック・提出時点の承認者の固定・本人のステップは飛ばす・下書きだけ・本人だけ・失敗時は何も残さない |
+| `db/approval_history_test.php` | 5g 申請履歴（実DB）：差し戻しの再提出（ステップ1から・承認者を決め直す・種類は変えない）・取り下げ（審査中・差し戻しだけ・ログと一緒に）・履歴の読み出し |
+| `db/approval_decide_test.php` | 5h 決裁（実DB。`ApprovalService::decide`・`ApprovalRepository::apply_decision`）：現在の承認者だけ・差し戻し／却下はコメント必須・同時操作の防止・決裁完了の連動が失敗したら全部戻す・件数 |
+| `db/approval_notifier_test.php` | 5i・5l-3 通知（実DB・送信は差し替え）：提出・承認・決裁完了・差し戻し・却下・管理者取消の宛先とルーム／未設定なら送らない／送信で例外が起きても業務処理は止めない |
+| `holiday_calendar_test.php` | 5j-1 休日の設定（`HolidayCalendar`・`HolidaySettings`）：法定休日・所定休日の判定、社員ごとの所定休日 |
+| `paid_leave_check_test.php` | 5j-2・5j-3 有給と勤怠の判定（`PaidLeaveCheck`）：法定休日・提出済みの月度・決裁前の有給・別の勤怠フラグのメッセージ、区分→勤怠フラグ、元に戻す記録、5l-2 取消の計画（決裁後の書き換えを見つける）とメッセージ |
+| `db/paid_leave_guard_test.php` | 5j-2 有給と勤怠の食い違いの防止（実DB。`PaidLeaveGuard`）：法定休日・提出済みの月度は申請不可／決裁前の有給・残業・遅刻早退がある月度は勤怠を提出不可（5k）／承認待ち画面の注意 |
+| `db/db_transaction_test.php` | 5j-3 入れ子にできるトランザクション（実DB。`DbTransaction`）：内側は開始・確定しない／内側の失敗で外側も戻る |
+| `db/paid_leave_linkage_test.php` | 5j-3 有給の決裁完了で勤怠に反映（実DB。`PaidLeaveGuard::filter_confirm_linkage`）：区分ごとのフラグ・全日・元に戻す記録／別のフラグ・法定休日・提出済みは決裁させない／途中の失敗で全部戻る |
+| `attendance_record_calculator_test.php` | 5k 遅刻・早退／残業の記録の計算（`AttendanceRecordCalculator`）：残業の分・同じ日の合計・メモの追記と削除・元に戻す記録・5l-2 取消で残業を引く |
+| `db/attendance_record_linkage_test.php` | 5k 遅刻・早退／残業の決裁完了で勤怠に記録（実DB。`AttendanceRecordLinkage`）：行が無ければ作る・労働時間は触らない・提出済みの月度は申請も決裁も不可・失敗したら全部戻る |
+| `approval_admin_presenter_test.php` | 5l-1 稟議管理画面の表示（`ApprovalAdminPresenter`）：フィルタの整え方・今月の範囲・勤怠への反映内容の文・5l-2 取消で戻す内容 |
+| `db/approval_admin_search_test.php` | 5l-1 稟議管理画面の一覧・サマリー（実DB。`ApprovalRepository::admin_search`・`admin_summary`）：下書きは出さない・種類／ステータス／申請者／対象期間で絞る・ページ送り |
+| `db/approval_cancel_test.php` | 5l-2 管理者取消と勤怠の巻き戻し（実DB。`ApprovalRepository::apply_cancel`・取消フィルタ）：有給のフラグと自動割り当てを戻す・残業は自分の分だけ引く・遅刻のメモは自分の行だけ消す／提出済みの月度・決裁後の書き換えは取り消させない／途中の失敗で全部戻る |
+| `receipt_rules_test.php` | 5m-1 経費精算の領収書の判定（`ReceiptRules`）：ファイルの名前・保存先の形（../ を通さない）・形式は中身で判定・大きさの上限・表示するファイル名・開いてよい人 |
+| `expense_claim_calculator_test.php` | 5m-2 事業別経費の記録（`ExpenseClaimCalculator`）：対象は経費精算・出張手当だけ・月度を決める日（発生日／対象期間の終了日）・読めない入力は止める・元に戻す記録 |
+| `db/expense_claim_linkage_test.php` | 5m-2 決裁完了で事業別経費に記録・管理者取消で「取消」の印（実DB。`ExpenseClaimLinkage`）：締め日で月度が変わる・失敗したら行も残らない・取消は行を消さず is_cancelled = 1・取消済みの行なら止める |
+| `overtime_divergence_calculator_test.php` | 5n 残業申請の予定終了と実際の退勤打刻のずれ（`OvertimeDivergenceCalculator`）：日をまたぐ予定・最後の退勤・ずれの分（秒は切り捨て）と表示・しきい値ちょうどは「ずれあり」・早く帰った場合も対象 |
+| `db/overtime_divergence_test.php` | 5n 残業申請ごとの退勤打刻のずれ（実DB。`OvertimeDivergence`）：取り消した打刻は見ない・日をまたいだ退勤も勤務日で探す・残業以外は含めない・しきい値は打刻設定 |
+| `db/overtime_divergence_alert_test.php` | 5n-2 退勤打刻のときの残業時間のずれのアラート（実DB。`OvertimeDivergenceAlert`）：決裁完了の残業だけ・しきい値・同じ日に2件なら遅い予定で比べる・日をまたぐ予定・宛先は申請者と承認者全員・通知先は打刻設定→稟議の通知先・送れなくても記録・例外は打刻に返さない |
+| `approval_dashboard_calculator_test.php` | 5o-1・5o-2 ダッシュボードの稟議の件数とバッジ（`ApprovalDashboardCalculator`）：🔔の数は合計・タイルは差し戻しなら朱／承認待ちだけなら金・ステータスカードの行（スタッフには承認待ちの行を出さない）・承認待ち一覧は8件まで（ほか N 件） |
+| `db/approval_dashboard_test.php` | 5o-1・5o-2 ダッシュボードへの稟議の寄与（実DB。`ApprovalDashboard`）：承認待ちは現在のステップの承認者だけ・差し戻しは本人の分・summary と🔔の数・タイル・退職者には出さない・承認者にだけ承認待ち一覧（他のモジュールのウィジェットは残す） |
+| `paid_leave_travel_notice_calculator_test.php` | 5o-3 有給で通勤交通費を0円にしたお知らせ（`PaidLeaveTravelNoticeCalculator`）：本文（古い順・6日以上は「ほか N 日」）・同じ申請はまとめる・上限20件・消す・壊れた保存値 |
+| `db/paid_leave_travel_notice_test.php` | 5o-3 有給で通勤交通費を0円にしたお知らせ（実DB。`PaidLeaveTravelNotice`）：決裁の連動の間だけ集める・最終承認で本人に足す・決裁が戻ったら残らない・途中の承認では足さない・管理者取消と「確認しました」で消す |
+| `badge_response_test.php` | 5p ヘッダーの🔔（`SummaryAggregator::badge_response`）：件数は合計・開く画面は件数のあるキーのうち order の小さいもの・0件なら開く画面なし・壊れた寄与は無視 |
+| `db/approval_receipt_test.php` | 5m-1 経費精算の領収書（実DB。`ApprovalService`・`ReceiptStore`）：アップロードした本人だけが付けられる・付けたら使い回せない・差し替え・再提出では付いているものを使える・上限の設定 |

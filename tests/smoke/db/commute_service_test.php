@@ -20,7 +20,7 @@ define('ABSPATH','/'); define('ARRAY_A','ARRAY_A');
 require __DIR__.'/miniwpdb.php'; $wpdb=new \MiniWpdb;
 class WP_Error { public $code; function __construct($c,$m,$d=null){$this->code=$c;} function get_error_code(){return $this->code;} }
 $OPT=[]; function get_option($k,$d=false){ global $OPT; return $OPT[$k]??$d; } function update_option($k,$v,$a=null){ global $OPT; $OPT[$k]=$v; }
-function current_time($f){ return '2026-10-05 10:00:00'; } function add_filter(...$a){}
+function current_time($f){ return '2026-10-05 10:00:00'; } function add_filter(...$a){} function do_action($h, ...$a){ $GLOBALS['fired'][] = [$h, ...$a]; }
 spl_autoload_register(function($c){ if(str_starts_with($c,'IMS\\')){ $p=IMS_SMOKE_ROOT.'/src/'.str_replace('\\','/',substr($c,4)).'.php'; if(is_readable($p)) require $p; } });
 use IMS\Module\Travel\CommuteService as C;
 use IMS\Module\Travel\GasolinePriceService;
@@ -56,11 +56,15 @@ t('半日休は全額', $rows(1,'2026-10-04')[0]['amount'], '648');
 // 既存の通常日が有給になった → 0円に
 $flag(1,'2026-10-05','none'); $punch(1,'2026-10-05'); C::sync_day(1,'2026-10-05');
 $wpdb->query("UPDATE wp_daily_attendance SET attendance_flag='paid_leave' WHERE user_id=1 AND work_date='2026-10-05'");
+$GLOBALS['fired'] = [];
 t('通常日が有給に → 更新', C::sync_day(1,'2026-10-05'), 'updated');
+t('金額の入っていた通勤を0円にしたら知らせる（5o-3）', $GLOBALS['fired'], [['ims_travel_commute_zeroed', 1, '2026-10-05', 648]]);
 t('0円になる＋事業が自動で入る', [$rows(1,'2026-10-05')[0]['amount'],$rows(1,'2026-10-05')[0]['is_zero_suppressed'],$rows(1,'2026-10-05')[0]['business_id']], ['0','1',(string)$PL]);
 // 有給が戻った（打刻あり）→ 計算し直し
 $wpdb->query("UPDATE wp_daily_attendance SET attendance_flag='none' WHERE user_id=1 AND work_date='2026-10-05'");
+$GLOBALS['fired'] = [];
 t('有給が戻ると更新', C::sync_day(1,'2026-10-05'), 'updated');
+t('0円から戻すときは知らせない', $GLOBALS['fired'], []);
 t('金額が戻る＋自動で入れた事業は未設定に戻る', [$rows(1,'2026-10-05')[0]['amount'],$rows(1,'2026-10-05')[0]['is_zero_suppressed'],$rows(1,'2026-10-05')[0]['business_id']], ['648','0',null]);
 // 4p より前に作られた0円で事業未設定の行は、同期で既定の事業が入る
 $wpdb->query("UPDATE wp_travel_expenses SET amount=0,is_zero_suppressed=1,business_id=NULL WHERE user_id=1 AND work_date='2026-10-03'");

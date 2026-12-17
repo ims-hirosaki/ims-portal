@@ -3,7 +3,7 @@
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 
 /**
- * DBを使うスモークテスト用に、03（勤怠）モジュールのテーブルを作り直す。
+ * DBを使うスモークテスト用に、03（勤怠）・04（交通費）・02（打刻）・05（稟議）モジュールのテーブルを作り直す。
  * DDLは Module\Attendance\Schema::contribute() が返すものをそのまま流す
  * （要件定義書・実装どおりのDDLが実際のMariaDB/MySQLで通ることの確認も兼ねる）。
  *
@@ -18,11 +18,12 @@ function add_filter(...$args) {}
 require dirname(__DIR__, 3) . '/src/Module/Attendance/Schema.php';
 require dirname(__DIR__, 3) . '/src/Module/Travel/Schema.php';
 require dirname(__DIR__, 3) . '/src/Module/Timecard/Schema.php';
+require dirname(__DIR__, 3) . '/src/Module/Approval/Schema.php';
 
 $db = new mysqli(getenv('IMS_TEST_DB_HOST') ?: 'localhost', getenv('IMS_TEST_DB_USER') ?: 'wp', getenv('IMS_TEST_DB_PASS') ?: 'wp', getenv('IMS_TEST_DB_NAME') ?: 't');
 $db->set_charset('utf8mb4');
 
-foreach (array_merge(IMS\Module\Attendance\Schema::contribute([]), IMS\Module\Travel\Schema::contribute([]), IMS\Module\Timecard\Schema::contribute([])) as $ddl) {
+foreach (array_merge(IMS\Module\Attendance\Schema::contribute([]), IMS\Module\Travel\Schema::contribute([]), IMS\Module\Timecard\Schema::contribute([]), IMS\Module\Approval\Schema::contribute([])) as $ddl) {
     if (!preg_match('/CREATE TABLE (\S+)/', $ddl, $m)) {
         continue;
     }

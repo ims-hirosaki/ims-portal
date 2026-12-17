@@ -18,7 +18,7 @@ require __DIR__.'/miniwpdb.php'; $wpdb=new \MiniWpdb;
 class WP_Error { public $code; public $msg; function __construct($c,$m,$d=null){$this->code=$c;$this->msg=$m;} function get_error_code(){return $this->code;} function get_error_message(){return $this->msg;} }
 function is_wp_error($x){ return $x instanceof \WP_Error; }
 $OPT=[]; function get_option($k,$d=false){ global $OPT; return $OPT[$k]??$d; } function update_option($k,$v,$a=null){ global $OPT; $OPT[$k]=$v; }
-function current_time($f){ return '2026-10-05 10:00:00'; } function add_filter(...$a){}
+function current_time($f){ return '2026-10-05 10:00:00'; } function add_filter(...$a){} function do_action($h, ...$a){ $GLOBALS['fired'][] = [$h, ...$a]; }
 spl_autoload_register(function($c){ if(str_starts_with($c,'IMS\\')){ $p=IMS_SMOKE_ROOT.'/src/'.str_replace('\\','/',substr($c,4)).'.php'; if(is_readable($p)) require $p; } });
 use IMS\Module\Travel\CommuteEditService as E;
 use IMS\Module\Travel\CommuteService as C;

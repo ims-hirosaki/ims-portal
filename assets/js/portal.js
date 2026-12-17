@@ -18,11 +18,41 @@
         if (typeof window.imsPortal === 'undefined') {
             return;
         }
-        // Phase 0 時点では動作確認用の疎通ログのみ。
-        // 01/00 モジュール実装時に、バッジ件数取得などの実処理をここに追加する。
-        // eslint-disable-next-line no-console
-        console.debug('[IMS Portal] assets loaded', window.imsPortal.restUrl);
+        setupBell();
     });
+
+    /**
+     * ヘッダーの🔔（00 §3.3。5p）。ページを開いたときに1回だけ件数を読む（ポーリングはしない）。
+     * 0件なら数字は出さない。押すと、対応が必要な画面（差し戻し・承認待ち → 申請・承認、打刻漏れ → 打刻）を開く。
+     */
+    function setupBell() {
+        var bell = document.querySelector('[data-ims-bell]');
+        if (!bell) { return; }
+        var countEl = bell.querySelector('.ims-bell__count');
+        var target = null;
+
+        bell.addEventListener('click', function () {
+            if (target) { window.location.href = target; }
+        });
+
+        fetch(window.imsPortal.restUrl + 'portal/badge-count', {
+            credentials: 'same-origin',
+            headers: { 'X-WP-Nonce': window.imsPortal.nonce }
+        }).then(function (res) {
+            if (!res.ok) { throw new Error('HTTP ' + res.status); }
+            return res.json();
+        }).then(function (data) {
+            var n = parseInt(data && data.count, 10) || 0;
+            target = n > 0 && data.target ? data.target : null;
+            if (n > 0) {
+                countEl.textContent = n > 99 ? '99+' : String(n);
+                countEl.hidden = false;
+                bell.setAttribute('aria-label', '通知（対応が必要なもの ' + n + ' 件）');
+            }
+        }).catch(function () {
+            // 読めなくてもページの操作は止めない（数字を出さないだけ）
+        });
+    }
 
     /**
      * 外部ツールランチャー：protocol_scheme があるツールは、クリック時に
