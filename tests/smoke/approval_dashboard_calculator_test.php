@@ -17,4 +17,12 @@ t('カード：承認者で対応なし', C::status_card(C::counts(0, 0), true),
 t('カード：スタッフには承認待ちの行を出さない', array_column(C::status_card(C::counts(0, 1), false)['lines'], 'label'), ['差し戻された申請']);
 t('カード：スタッフでも指名されて承認待ちがあれば出す', array_column(C::status_card(C::counts(2, 0), false)['lines'], 'label'), ['あなたへの承認待ち', '差し戻された申請']);
 t('カード：差し戻しがあれば朱', [C::status_card(C::counts(2, 1), true)['tone'], C::status_card(C::counts(2, 0), true)['tone'], C::status_card(C::counts(2, 1), true)['empty']], ['danger', 'warning', '']);
+// 5o-2 承認待ち一覧ウィジェット
+$rows = [];
+for ($n = 1; $n <= 10; $n++) $rows[] = ['id' => $n, 'user_id' => 100 + $n, 'type_name' => '残業申請', 'submitted_at' => $n === 1 ? '2025-12-30 09:00:00' : '2026-12-1' . ($n % 10) . ' 09:00:00', 'current_step' => 1, 'total_steps' => 2];
+$pl = C::pending_list($rows, fn(int $u): string => "社員$u", fn(int $id): string => "https://x/?id=$id", '2026');
+t('一覧：最大8件・ほかの件数', [$pl['total'], count($pl['items']), $pl['more']], [10, 8, 2]);
+t('一覧：1件の形（去年は年をつける）', $pl['items'][0], ['id' => 1, 'applicant' => '社員101', 'type_name' => '残業申請', 'submitted' => '2025年12月30日', 'step' => 'ステップ 1/2', 'url' => 'https://x/?id=1']);
+t('一覧：今年は年を省く', $pl['items'][1]['submitted'], '12月12日');
+t('一覧：空', C::pending_list([], fn($u) => '', fn($i) => '', '2026'), ['total' => 0, 'more' => 0, 'items' => []]);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

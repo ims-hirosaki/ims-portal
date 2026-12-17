@@ -66,4 +66,36 @@ final class ApprovalDashboardCalculator
             'empty' => self::badge_total($c) === 0 ? '対応が必要な申請はありません' : '',
         ];
     }
+
+    /** 承認待ち一覧ウィジェットに出す最大件数（それより多いときは「ほか N 件」）。 */
+    public const PENDING_LIST_MAX = 8;
+
+    /**
+     * 承認者向けの「承認待ち一覧」ウィジェットの中身（00 §3.2.3・§5.3 approver_widgets.pending_list。5o-2）。提出の古い順。
+     *
+     * @param array<int, array<string, mixed>> $assigned ApprovalReviewCalculator::assigned_to() の結果（提出の古い順）
+     * @param callable(int):string $name     ユーザーID → 表示名
+     * @param callable(int):string $url      申請ID → 決裁画面の URL
+     * @return array{total:int, more:int, items:array<int, array{id:int, applicant:string, type_name:string, submitted:string, step:string, url:string}>}
+     */
+    public static function pending_list(array $assigned, callable $name, callable $url, string $this_year): array
+    {
+        $items = [];
+        foreach (array_slice($assigned, 0, self::PENDING_LIST_MAX) as $r) {
+            $id  = (int) $r['id'];
+            $at  = (string) ($r['submitted_at'] ?? '');
+            $items[] = [
+                'id'        => $id,
+                'applicant' => $name((int) $r['user_id']),
+                'type_name' => (string) $r['type_name'],
+                'submitted' => preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $at, $m) === 1
+                    ? ($m[1] === $this_year ? '' : $m[1] . '年') . (int) $m[2] . '月' . (int) $m[3] . '日'
+                    : '',
+                'step'      => 'ステップ ' . (int) $r['current_step'] . '/' . (int) $r['total_steps'],
+                'url'       => $url($id),
+            ];
+        }
+        $total = count($assigned);
+        return ['total' => $total, 'more' => max(0, $total - count($items)), 'items' => $items];
+    }
 }
