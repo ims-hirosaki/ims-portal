@@ -198,6 +198,8 @@
 .ap-log li.ap-log-submitted::before { border-color: var(--indigo); }
 .ap-log li.ap-log-step_approved::before, .ap-log li.ap-log-final_approved::before { border-color: var(--moss); background: var(--moss); }
 .ap-log li.ap-log-rejected::before { border-color: var(--gold); }
+.ap-log li.ap-log-divergence_alert::before { border-color: var(--vermillion); }
+.ap-log li.ap-log-divergence_alert .ap-log-who { color: var(--sub); }
 .ap-log li.ap-log-dismissed::before { border-color: var(--vermillion); background: var(--vermillion); }
 .ap-log-date { color: var(--sub); font-size: 13px; min-width: 7.5em; }
 .ap-log-who { color: var(--ink); }

@@ -54,4 +54,7 @@ t('勤怠に反映していなければその行は出さない', substr_count(B
 t('長い取消の理由も切り詰める', str_ends_with(explode("\n", B::build('cancelled', ['recipient' => 'a', 'actor' => 'b', 'comment' => str_repeat('い', 600)] + $base))[2], '…（続きは画面で確認してください）'), true);
 t('知らない出来事は空', B::build('unknown', $base + ['recipient' => 'a']), '');
 
+// 5n-2 残業時間のずれ
+t('ずれのアラート', B::divergence(['recipients' => ['弘前 一郎', '上長 太郎', '弘前 一郎', '人事 さくら'], 'applicant' => '弘前 一郎', 'date' => '2027-01-15', 'planned' => '18:00', 'clock_out' => '19:32', 'diff' => '＋1時間32分']),
+  "【残業時間のずれを検知しました】\n弘前 一郎 さん、上長 太郎 さん、人事 さくら さんへ\n申請者 : 弘前 一郎\n対象日 : 2027年1月15日\n申請の予定終了 : 18:00\n実際の退勤打刻 : 19:32（＋1時間32分）\n勤怠集計は実際の打刻時刻を正として反映します。");
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

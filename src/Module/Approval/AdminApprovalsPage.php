@@ -274,9 +274,10 @@ final class AdminApprovalsPage
             <h2 class="ap-hist-h">承認ルート</h2>
             <?php ApprovalViewParts::progress(ApprovalHistoryPresenter::route_progress((array) $detail['steps'], $status, (int) $row['current_step']), $applicant); ?>
 
-            <?php if ($logs !== []) : ?>
+            <?php $log = ApprovalHistoryPresenter::with_system_entries(ApprovalHistoryPresenter::log_entries($logs), OvertimeDivergenceCalculator::alert_log_entries(ApprovalRepository::divergence_alerts([$id])[$id] ?? [], (string) ($detail['input']['target_date'] ?? ''))); ?>
+            <?php if ($log !== []) : ?>
                 <h2 class="ap-hist-h">承認ログ</h2>
-                <?php ApprovalViewParts::log(ApprovalHistoryPresenter::log_entries($logs), 0); ?>
+                <?php ApprovalViewParts::log($log, 0); ?>
             <?php endif; ?>
 
             <?php $heading = ApprovalAdminPresenter::linkage_heading((string) $row['type_code']); ?>

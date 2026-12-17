@@ -135,7 +135,7 @@ final class ApprovalViewParts
             <?php foreach ($log as $l) : ?>
                 <li class="ap-log-<?php echo esc_attr((string) $l['action']); ?>">
                     <span class="ap-log-date"><?php echo esc_html(mysql2date('n月j日 H:i', (string) $l['acted_at'])); ?></span>
-                    <span class="ap-log-who"><?php echo esc_html((int) $l['approver_id'] === $viewer_id ? 'あなた' : self::user_name((int) $l['approver_id'])); ?></span>
+                    <span class="ap-log-who"><?php echo esc_html((int) $l['approver_id'] === 0 ? 'システム' : ((int) $l['approver_id'] === $viewer_id ? 'あなた' : self::user_name((int) $l['approver_id']))); ?></span>
                     <span class="ap-log-action"><?php echo esc_html((string) $l['label']); ?></span>
                     <?php if ($l['comment'] !== null && $l['comment'] !== '') : ?>
                         <span class="ap-log-comment"><?php echo nl2br(esc_html((string) $l['comment'])); ?></span>

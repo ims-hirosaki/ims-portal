@@ -86,4 +86,5 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/expense_claim_linkage_test.php` | 5m-2 決裁完了で事業別経費に記録・管理者取消で「取消」の印（実DB。`ExpenseClaimLinkage`）：締め日で月度が変わる・失敗したら行も残らない・取消は行を消さず is_cancelled = 1・取消済みの行なら止める |
 | `overtime_divergence_calculator_test.php` | 5n 残業申請の予定終了と実際の退勤打刻のずれ（`OvertimeDivergenceCalculator`）：日をまたぐ予定・最後の退勤・ずれの分（秒は切り捨て）と表示・しきい値ちょうどは「ずれあり」・早く帰った場合も対象 |
 | `db/overtime_divergence_test.php` | 5n 残業申請ごとの退勤打刻のずれ（実DB。`OvertimeDivergence`）：取り消した打刻は見ない・日をまたいだ退勤も勤務日で探す・残業以外は含めない・しきい値は打刻設定 |
+| `db/overtime_divergence_alert_test.php` | 5n-2 退勤打刻のときの残業時間のずれのアラート（実DB。`OvertimeDivergenceAlert`）：決裁完了の残業だけ・しきい値・同じ日に2件なら遅い予定で比べる・日をまたぐ予定・宛先は申請者と承認者全員・通知先は打刻設定→稟議の通知先・送れなくても記録・例外は打刻に返さない |
 | `db/approval_receipt_test.php` | 5m-1 経費精算の領収書（実DB。`ApprovalService`・`ReceiptStore`）：アップロードした本人だけが付けられる・付けたら使い回せない・差し替え・再提出では付いているものを使える・上限の設定 |

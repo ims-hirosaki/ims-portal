@@ -129,6 +129,80 @@ final class OvertimeDivergenceCalculator
         ];
     }
 
+    /**
+     * 同じ日に決裁完了の残業申請が複数あるときは、予定終了がいちばん遅いもので比べる（残業は合計して記録しているため。5j-3）。
+     * 同じ時刻なら申請番号の大きいほう。
+     *
+     * @param array<int, array{planned_end:string}> $compares 申請ID => compare() の結果
+     * @return array{0:int, 1:array}|null [申請ID, compare() の結果]
+     */
+    public static function pick_latest(array $compares): ?array
+    {
+        $best = null;
+        foreach ($compares as $id => $c) {
+            if ($best === null || strcmp($c['planned_end'], $best[1]['planned_end']) > 0
+                || ($c['planned_end'] === $best[1]['planned_end'] && $id > $best[0])) {
+                $best = [(int) $id, $c];
+            }
+        }
+        return $best;
+    }
+
+    /** 通知の結果（承認ログに出す）。 */
+    public const NOTIFIED_SENT     = 'sent';     // 送れた
+    public const NOTIFIED_RETRYING = 'retrying'; // 1回目は送れず、あとで自動で送り直す
+    public const NOTIFIED_NO_ROOM  = 'no_room';  // 通知先のチャットルームが未設定
+
+    /**
+     * アラートの記録（wp_approval_meta '_divergence_alert' に1件ずつ）。
+     *
+     * @param array{planned_end:string, clock_out:?string, diff:?int} $c
+     */
+    public static function alert_record(array $c, int $threshold, string $notified, string $recorded_at): string
+    {
+        return (string) json_encode([
+            'version'     => 1,
+            'planned_end' => $c['planned_end'],
+            'clock_out'   => $c['clock_out'],
+            'diff'        => $c['diff'],
+            'threshold'   => $threshold,
+            'notified'    => $notified,
+            'recorded_at' => $recorded_at,
+        ], JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * 承認ログに混ぜて出す行。読めない記録は飛ばす。
+     *
+     * @param string[] $records alert_record() の JSON（古い順）
+     * @return array<int, array{step_order:int, approver_id:int, action:string, comment:string, acted_at:string, label:string}>
+     */
+    public static function alert_log_entries(array $records, string $date): array
+    {
+        $out = [];
+        foreach ($records as $json) {
+            $r = json_decode((string) $json, true);
+            if (!is_array($r) || !isset($r['planned_end'], $r['clock_out'], $r['diff'], $r['recorded_at']) || !self::is_datetime((string) $r['recorded_at'])) {
+                continue;
+            }
+            $note = [
+                self::NOTIFIED_SENT     => 'チャットでお知らせしました。',
+                self::NOTIFIED_RETRYING => 'チャットへの送信に失敗したため、自動で送り直しています。',
+                self::NOTIFIED_NO_ROOM  => '通知先のチャットルームが未設定のため、お知らせは送っていません。',
+            ][(string) ($r['notified'] ?? '')] ?? '';
+            $out[] = [
+                'step_order'  => 0,
+                'approver_id' => 0,
+                'action'      => 'divergence_alert',
+                'comment'     => '予定終了 ' . self::time_label($date, (string) $r['planned_end']) . ' → 実際の退勤 '
+                    . self::time_label($date, (string) $r['clock_out']) . '（' . self::diff_label((int) $r['diff']) . '）。' . $note,
+                'acted_at'    => (string) $r['recorded_at'],
+                'label'       => '退勤打刻とのずれを検知',
+            ];
+        }
+        return $out;
+    }
+
     private static function hm(string $t): string
     {
         return substr($t, 0, 5);

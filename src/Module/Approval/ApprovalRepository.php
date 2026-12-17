@@ -670,4 +670,59 @@ final class ApprovalRepository
         }
         return true;
     }
+
+    /**
+     * その人・その日（target_date）の決裁完了の残業申請（5n-2）。
+     *
+     * @return array<int, array{id:int, approval_type_id:int, user_id:int}> 申請ID => 行
+     */
+    public static function confirmed_overtime_for(int $user_id, string $date): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT a.id, a.approval_type_id, a.user_id FROM ' . Schema::approvals_table() . ' a'
+            . ' JOIN ' . Schema::types_table() . ' t ON t.id = a.approval_type_id'
+            . ' JOIN ' . Schema::meta_table() . " m ON m.approval_id = a.id AND m.meta_key = 'target_date'"
+            . ' WHERE a.user_id = %d AND a.status = %s AND t.type_code = %s AND m.meta_value = %s ORDER BY a.id',
+            $user_id,
+            ApprovalStateMachine::CONFIRMED,
+            ApprovalTypeCatalog::OVERTIME,
+            $date
+        ), ARRAY_A);
+        $out = [];
+        foreach (is_array($rows) ? $rows : [] as $r) {
+            $out[(int) $r['id']] = ['id' => (int) $r['id'], 'approval_type_id' => (int) $r['approval_type_id'], 'user_id' => (int) $r['user_id']];
+        }
+        return $out;
+    }
+
+    /** 退勤打刻とのずれのアラートを記録する（5n-2。消さずに1件ずつ足す）。 */
+    public static function add_divergence_alert(int $approval_id, string $json): bool
+    {
+        global $wpdb;
+        return $wpdb->insert(Schema::meta_table(), ['approval_id' => $approval_id, 'meta_key' => '_divergence_alert', 'meta_value' => $json]) !== false;
+    }
+
+    /**
+     * @param int[] $ids
+     * @return array<int, string[]> 申請ID => アラートの記録（古い順）
+     */
+    public static function divergence_alerts(array $ids): array
+    {
+        global $wpdb;
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if ($ids === []) {
+            return [];
+        }
+        $in   = implode(',', array_fill(0, count($ids), '%d'));
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT approval_id, meta_value FROM ' . Schema::meta_table() . " WHERE meta_key = '_divergence_alert' AND approval_id IN ({$in}) ORDER BY id",
+            ...$ids
+        ), ARRAY_A);
+        $out = [];
+        foreach (is_array($rows) ? $rows : [] as $r) {
+            $out[(int) $r['approval_id']][] = (string) $r['meta_value'];
+        }
+        return $out;
+    }
 }

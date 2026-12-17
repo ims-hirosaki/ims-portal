@@ -454,6 +454,7 @@ final class ApprovalPage
         $ids        = array_map(static fn(array $r): int => (int) $r['id'], $rows);
         $details    = ApprovalRepository::details_for($ids);
         $logs       = ApprovalRepository::logs_for($ids);
+        $alerts     = ApprovalRepository::divergence_alerts($ids); // 5n-2：退勤打刻とのずれのアラート
         $businesses = ApprovalViewParts::business_names();
         $year = current_time('Y');
         $open = isset($_GET['open']) ? (int) $_GET['open'] : 0;
@@ -466,7 +467,7 @@ final class ApprovalPage
                 $form_key = ApprovalFormDefinition::form_key((string) $r['type_code']);
                 $input    = $details[$id]['input'] ?? [];
                 $steps    = $details[$id]['steps'] ?? null;
-                $log      = ApprovalHistoryPresenter::log_entries($logs[$id] ?? []);
+                $log      = ApprovalHistoryPresenter::with_system_entries(ApprovalHistoryPresenter::log_entries($logs[$id] ?? []), OvertimeDivergenceCalculator::alert_log_entries($alerts[$id] ?? [], (string) ($input['target_date'] ?? '')));
                 $decision = ApprovalHistoryPresenter::last_decision($logs[$id] ?? [], $status);
                 $actions  = ApprovalStateMachine::allowed_actions([
                     'status' => $status, 'current_step' => (int) $r['current_step'], 'total_steps' => (int) $r['total_steps'], 'applicant_id' => (int) $r['user_id'],

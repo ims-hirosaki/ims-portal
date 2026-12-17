@@ -38,4 +38,16 @@ t('比べる：ずれあり', C::compare($in, '2027-01-15 19:32:00', 30), ['date
 t('比べる：しきい値未満', C::compare($in, '2027-01-15 18:20:00', 30)['divergent'], false);
 t('比べる：退勤がまだ', C::compare($in, null, 30), ['date' => '2027-01-15', 'planned_end' => '2027-01-15 18:00:00', 'clock_out' => null, 'diff' => null, 'divergent' => false]);
 t('比べる：入力が読めない', C::compare(['target_date' => '2027-01-15'], '2027-01-15 19:00:00', 30), null);
+// 5n-2 アラート
+$a = ['planned_end' => '2027-01-15 18:00:00'];
+t('予定終了のいちばん遅いものを選ぶ', C::pick_latest([3 => $a, 5 => ['planned_end' => '2027-01-15 20:00:00'], 7 => ['planned_end' => '2027-01-15 19:00:00']])[0], 5);
+t('同じ時刻なら申請番号の大きいほう', C::pick_latest([8 => $a, 4 => $a])[0], 8);
+t('無ければ null', C::pick_latest([]), null);
+$cmp = C::compare($in, '2027-01-15 19:32:00', 30);
+$rec = C::alert_record($cmp, 30, C::NOTIFIED_SENT, '2027-01-15 19:32:05');
+t('アラートの記録', json_decode($rec, true), ['version' => 1, 'planned_end' => '2027-01-15 18:00:00', 'clock_out' => '2027-01-15 19:32:00', 'diff' => 92, 'threshold' => 30, 'notified' => 'sent', 'recorded_at' => '2027-01-15 19:32:05']);
+$e = C::alert_log_entries([$rec, 'こわれた', C::alert_record(C::compare($in, '2027-01-16 00:10:00', 30), 30, C::NOTIFIED_NO_ROOM, '2027-01-16 00:10:01'), C::alert_record($cmp, 30, C::NOTIFIED_RETRYING, '2027-01-15 19:40:00')], '2027-01-15');
+t('承認ログに出す行（読めない記録は飛ばす）', count($e), 3);
+t('承認ログの行の形', $e[0], ['step_order' => 0, 'approver_id' => 0, 'action' => 'divergence_alert', 'comment' => '予定終了 18:00 → 実際の退勤 19:32（＋1時間32分）。チャットでお知らせしました。', 'acted_at' => '2027-01-15 19:32:05', 'label' => '退勤打刻とのずれを検知']);
+t('通知先が無い・送り直し中', [$e[1]['comment'], $e[2]['comment']], ['予定終了 18:00 → 実際の退勤 翌日 0:10（＋6時間10分）。通知先のチャットルームが未設定のため、お知らせは送っていません。', '予定終了 18:00 → 実際の退勤 19:32（＋1時間32分）。チャットへの送信に失敗したため、自動で送り直しています。']);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

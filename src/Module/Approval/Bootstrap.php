@@ -37,6 +37,7 @@ final class Bootstrap
         ApprovalNotifier::init(); // Chat 通知（5i）。REST の処理から呼ばれるので is_admin() の外
         PaidLeaveGuard::init();   // 有給と勤怠の食い違いの防止（5j-2）。提出は REST から呼ばれるので is_admin() の外
         AttendanceRecordLinkage::init(); // 遅刻早退・残業の決裁完了で勤怠に記録（5k）。is_admin() の外
+        OvertimeDivergenceAlert::init(); // 退勤打刻のときの残業時間のずれのアラート（5n-2）。打刻の REST から呼ばれるので is_admin() の外
         ExpenseClaimLinkage::init();     // 経費精算・出張手当の決裁完了で事業別経費に記録（5m-2）。is_admin() の外
 
         if (is_admin()) {

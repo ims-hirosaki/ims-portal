@@ -63,4 +63,8 @@ t('却下の記録が無ければ null', P::last_decision($dl, 'dismissed'), nul
 t('件数バッジは審査中と差し戻し', P::badge_count([['status' => 'pending'], ['status' => 'rejected'], ['status' => 'confirmed'], ['status' => 'withdrawn'], ['status' => 'pending']]), 3);
 t('日付の形が違えばそのまま', P::date('不明', '2026'), '不明');
 
+// 5n-2 システムの記録を時刻順に混ぜる
+$le = [['action' => 'submitted', 'acted_at' => '2027-01-10 09:00:00'], ['action' => 'final_approved', 'acted_at' => '2027-01-15 19:32:05']];
+t('システムの記録：時刻順・同じ時刻なら承認ログが先', array_column(P::with_system_entries($le, [['action' => 'divergence_alert', 'acted_at' => '2027-01-15 19:32:05'], ['action' => 'divergence_alert', 'acted_at' => '2027-01-12 18:40:00']]), 'action'), ['submitted', 'divergence_alert', 'final_approved', 'divergence_alert']);
+t('システムの記録が無ければそのまま', P::with_system_entries($le, []), $le);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

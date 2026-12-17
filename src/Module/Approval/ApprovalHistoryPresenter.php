@@ -178,6 +178,22 @@ final class ApprovalHistoryPresenter
     }
 
     /**
+     * 承認ログに、システムの記録（退勤打刻とのずれのアラート。5n-2）を時刻順に混ぜる。同じ時刻なら承認ログが先。
+     *
+     * @param array<int, array<string, mixed>> $entries log_entries() の結果
+     * @param array<int, array<string, mixed>> $system  OvertimeDivergenceCalculator::alert_log_entries() の結果
+     */
+    public static function with_system_entries(array $entries, array $system): array
+    {
+        if ($system === []) {
+            return $entries;
+        }
+        $all = array_merge($entries, $system);
+        usort($all, static fn(array $a, array $b): int => strcmp((string) $a['acted_at'], (string) $b['acted_at']));
+        return $all;
+    }
+
+    /**
      * 差し戻し・却下の申請で強調して出す、いちばん新しい差し戻し・却下の記録。それ以外のステータスでは null。
      *
      * @param array<int, array{action:string}> $logs 古い順

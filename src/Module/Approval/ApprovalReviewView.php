@@ -174,9 +174,10 @@ final class ApprovalReviewView
                 <h2 class="ap-hist-h">承認ルート</h2>
                 <?php ApprovalViewParts::progress(ApprovalHistoryPresenter::route_progress((array) $steps, $status, $step), $applicant, $user_id); ?>
 
-                <?php if ($logs !== []) : ?>
+                <?php $log = ApprovalHistoryPresenter::with_system_entries(ApprovalHistoryPresenter::log_entries($logs), OvertimeDivergenceCalculator::alert_log_entries(ApprovalRepository::divergence_alerts([$id])[$id] ?? [], (string) ($input['target_date'] ?? ''))); ?>
+                <?php if ($log !== []) : ?>
                     <h2 class="ap-hist-h">承認ログ</h2>
-                    <?php ApprovalViewParts::log(ApprovalHistoryPresenter::log_entries($logs), $user_id); ?>
+                    <?php ApprovalViewParts::log($log, $user_id); ?>
                 <?php endif; ?>
             </div>
 

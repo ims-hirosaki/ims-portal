@@ -15,7 +15,9 @@ if (!defined('ABSPATH')) {
  * ルームの全員が読むので、本文には申請の理由などの自由記述は載せない（種類・対象日などの要約と URL だけ）。
  * 差し戻し・却下のコメントは、§4.3 のとおり載せる（長いものは切り詰める）。
  *
- * 管理者取消（5l-3）は申請者へ、取消の理由つきで送る。残業乖離アラート（5n）はそのスライスで足す。
+ * 管理者取消（5l-3）は申請者へ、取消の理由つきで送る。
+ * 残業時間のずれ（5n-2）は divergence()。申請者と承認者全員の名前を1行目に並べて、1回だけ送る
+ * （§3.3 は「それぞれに通知」だが、同じルームに同じ文を人数分送ることになるため）。
  */
 final class ApprovalNotificationBuilder
 {
@@ -95,6 +97,27 @@ final class ApprovalNotificationBuilder
                 return '';
         }
         return implode("\n", array_filter($lines, static fn(string $l): bool => $l !== ''));
+    }
+
+    /**
+     * 残業時間のずれのアラート（05 §3.3／02 §3.3 の文面）。
+     *
+     * @param array{recipients:string[], applicant:string, date:string, planned:string, clock_out:string, diff:string} $d
+     *        date は 'Y-m-d'、planned・clock_out は表示用の時刻、diff は「＋1時間32分」
+     */
+    public static function divergence(array $d): string
+    {
+        $date = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d['date'], $m) === 1 ? "{$m[1]}年" . (int) $m[2] . '月' . (int) $m[3] . '日' : $d['date'];
+        $to   = array_values(array_unique(array_filter($d['recipients'], static fn(string $n): bool => $n !== '')));
+        return implode("\n", array_filter([
+            '【残業時間のずれを検知しました】',
+            $to !== [] ? implode('、', array_map(static fn(string $n): string => "{$n} さん", $to)) . 'へ' : '',
+            "申請者 : {$d['applicant']}",
+            "対象日 : {$date}",
+            "申請の予定終了 : {$d['planned']}",
+            "実際の退勤打刻 : {$d['clock_out']}（{$d['diff']}）",
+            '勤怠集計は実際の打刻時刻を正として反映します。',
+        ], static fn(string $l): bool => $l !== ''));
     }
 
     private static function comment(?string $comment, string $label = 'コメント'): string
