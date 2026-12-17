@@ -153,6 +153,16 @@ final class ApprovalReviewView
 
                 <?php ApprovalViewParts::decision_alert($status, ApprovalHistoryPresenter::last_decision($logs, $status), false); ?>
 
+                <?php $notes = $status === ApprovalStateMachine::PENDING ? PaidLeaveGuard::review_notes((int) $row['user_id'], (string) $form_key, $input) : []; ?>
+                <?php if ($notes !== []) : ?>
+                    <div class="ap-notice is-warning ap-review-notes" role="alert">
+                        <p class="ap-notice-title">承認する前に確認してください</p>
+                        <?php foreach ($notes as $note) : ?>
+                            <p><?php echo esc_html($note); ?></p>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+
                 <h2 class="ap-hist-h">申請内容</h2>
                 <?php ApprovalViewParts::fields(ApprovalHistoryPresenter::fields($form_key, $input, ApprovalViewParts::business_names(), $year)); ?>
 

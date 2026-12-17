@@ -372,6 +372,28 @@ final class ApprovalRepository
         return $out;
     }
 
+    /**
+     * 本人の、まだ決裁されていない有給休暇の申請（審査中・差し戻し。5j-2：勤怠の提出を止める判定に使う）。
+     *
+     * @return array<int, array{id:string, status:string, leave_start_date:?string, leave_end_date:?string}>
+     */
+    public static function open_leaves_for_user(int $user_id): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT a.id, a.status, ms.meta_value AS leave_start_date, me.meta_value AS leave_end_date FROM ' . Schema::approvals_table() . ' a'
+            . ' JOIN ' . Schema::types_table() . ' t ON t.id = a.approval_type_id'
+            . ' LEFT JOIN ' . Schema::meta_table() . " ms ON ms.approval_id = a.id AND ms.meta_key = 'leave_start_date'"
+            . ' LEFT JOIN ' . Schema::meta_table() . " me ON me.approval_id = a.id AND me.meta_key = 'leave_end_date'"
+            . ' WHERE a.user_id = %d AND t.type_code = %s AND a.status IN (%s, %s) ORDER BY a.id',
+            $user_id,
+            ApprovalTypeCatalog::PAID_LEAVE,
+            ApprovalStateMachine::PENDING,
+            ApprovalStateMachine::REJECTED
+        ), ARRAY_A);
+        return is_array($rows) ? $rows : [];
+    }
+
     /** 申請1件（種類の名前・コードつき）。 */
     public static function find_with_type(int $id): ?array
     {

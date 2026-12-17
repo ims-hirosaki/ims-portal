@@ -72,3 +72,5 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/approval_decide_test.php` | 5h 決裁（実DB。`ApprovalService::decide`・`ApprovalRepository::apply_decision`）：現在の承認者だけ・差し戻し／却下はコメント必須・同時操作の防止・決裁完了の連動が失敗したら全部戻す・件数 |
 | `db/approval_notifier_test.php` | 5i 通知（実DB・送信は差し替え）：提出・承認・決裁完了・差し戻し・却下の宛先とルーム／未設定なら送らない／送信で例外が起きても業務処理は止めない |
 | `holiday_calendar_test.php` | 5j-1 休日の設定（`HolidayCalendar`・`HolidaySettings`）：法定休日・所定休日の判定、社員ごとの所定休日 |
+| `paid_leave_check_test.php` | 5j-2 有給と勤怠の食い違いの判定（`PaidLeaveCheck`）：法定休日・提出済みの月度・決裁前の有給・別の勤怠フラグのメッセージ |
+| `db/paid_leave_guard_test.php` | 5j-2 有給と勤怠の食い違いの防止（実DB。`PaidLeaveGuard`）：法定休日・提出済みの月度は申請不可／決裁前の有給がある月度は勤怠を提出不可／承認待ち画面の注意 |

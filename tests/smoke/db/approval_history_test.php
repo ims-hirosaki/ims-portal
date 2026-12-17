@@ -24,6 +24,8 @@ $GLOBALS['now'] = '2026-12-17 10:00:00';
 function current_time($f) { return $f === 'Y-m-d' ? '2026-12-17' : $GLOBALS['now']; }
 function get_userdata($id) { return in_array($id, [10, 20, 30, 40], true) ? (object) ['ID' => $id] : false; }
 function do_action(...$a) {}
+$GLOBALS['submit_check'] = null;
+function apply_filters($hook, $value, ...$a) { if ($hook === 'ims_approval_submit_check') { $GLOBALS['submit_check_args'] = $a; return $GLOBALS['submit_check'] ?? $value; } return $value; }
 require __DIR__ . '/miniwpdb.php';
 mysqli_report(MYSQLI_REPORT_OFF);
 class HistTestWpdb extends MiniWpdb {

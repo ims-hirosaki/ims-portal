@@ -19,6 +19,7 @@ if (!defined('ABSPATH')) {
  * 5f-2：提出。必須まで含めて入力を見て、提出時点の承認者を決めて固定し（'_route_snapshot'）、審査中にする。
  * 5h ：承認者の決裁（承認・差し戻し・却下）。操作できるのは現在のステップの承認者だけ。
  * 5g ：差し戻された申請の再提出（種類は変えられない。承認者は再提出の時点で決め直す）と取り下げ。
+ * 5j-2：提出前に ims_approval_submit_check で他のデータとの食い違いを見る（有給と勤怠。PaidLeaveGuard）。
  */
 final class ApprovalService
 {
@@ -146,6 +147,19 @@ final class ApprovalService
         $result = ApprovalFormDefinition::validate($type['form_key'], $input, true, self::form_context($user_id));
         if (!$result['ok']) {
             return new \WP_Error('validation', '入力内容を確認してください。', ['errors' => $result['errors']]);
+        }
+
+        /**
+         * 提出前の、他のデータとの食い違いのチェック（5j-2：有給と勤怠。PaidLeaveGuard）。WP_Error を返すと提出しない。
+         *
+         * @param mixed                 $result   null（他のチェックがエラーを返していればそれ）
+         * @param int                   $user_id  申請者
+         * @param string                $form_key フォームのキー（ApprovalFormDefinition::form_key）
+         * @param array<string, string> $meta     入力チェック済みの入力
+         */
+        $blocked = apply_filters('ims_approval_submit_check', null, $user_id, $type['form_key'], $result['meta']);
+        if (is_wp_error($blocked)) {
+            return $blocked;
         }
 
         $route = self::resolve_route($user_id, $type_id);

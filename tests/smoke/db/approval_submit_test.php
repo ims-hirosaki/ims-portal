@@ -27,6 +27,8 @@ function current_time($f) { return $f === 'Y-m-d' ? '2026-12-17' : '2026-12-17 1
 function get_userdata($id) { return in_array($id, [10, 20, 30, 40], true) ? (object) ['ID' => $id] : false; }
 $GLOBALS['fired'] = [];
 function do_action($hook, ...$args) { $GLOBALS['fired'][] = [$hook, ...$args]; }
+$GLOBALS['submit_check'] = null;
+function apply_filters($hook, $value, ...$a) { if ($hook === 'ims_approval_submit_check') { $GLOBALS['submit_check_args'] = $a; return $GLOBALS['submit_check'] ?? $value; } return $value; }
 require __DIR__ . '/miniwpdb.php';
 mysqli_report(MYSQLI_REPORT_OFF);
 class SubmitTestWpdb extends MiniWpdb {
@@ -100,6 +102,12 @@ U::$retired = [30];
 $e = S::submit(10, $ids['paid_leave'], $leave, null);
 t('承認者が退職していれば提出しない', [$e->get_error_code(), str_contains($e->get_error_message(), '2 番目')], ['route', true]);
 U::$retired = [];
+// 5j-2：提出前チェック（ims_approval_submit_check）がエラーを返したら提出しない
+$GLOBALS['submit_check'] = new WP_Error('validation', '入力内容を確認してください。', ['errors' => ['leave_start_date' => '法定休日']]);
+$e = S::submit(10, $ids['paid_leave'], $leave, null);
+t('提出前チェックのエラーで提出しない', [$e->get_error_code(), $e->get_error_data()['errors']['leave_start_date']], ['validation', '法定休日']);
+t('提出前チェックには申請者・フォーム・入力チェック済みの入力が渡る', [$GLOBALS['submit_check_args'][0], $GLOBALS['submit_check_args'][1], $GLOBALS['submit_check_args'][2]['leave_start_date']], [10, 'paid_leave', $leave['leave_start_date']]);
+$GLOBALS['submit_check'] = null;
 t('提出できなかった申請は作られない', cnt('SELECT COUNT(*) FROM wp_approvals'), $before);
 
 // 本人が承認者のステップは飛ばす（申請者20の確認者が本人）

@@ -58,6 +58,31 @@ final class DailyAttendanceRepository
     }
 
     /**
+     * 指定期間の勤怠フラグ（読み取り専用。05 の有給申請で、対象日に別のフラグが付いていないかを見るために使う。5j-2）。
+     * 行の無い日は含めない。
+     *
+     * @return array<string, string> 'Y-m-d' => attendance_flag
+     */
+    public static function flags_in_range(int $user_id, string $start, string $end): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                'SELECT work_date, attendance_flag FROM ' . self::table() . ' WHERE user_id = %d AND work_date BETWEEN %s AND %s ORDER BY work_date',
+                $user_id,
+                $start,
+                $end
+            ),
+            ARRAY_A
+        );
+        $out = [];
+        foreach (is_array($rows) ? $rows : [] as $r) {
+            $out[(string) $r['work_date']] = (string) $r['attendance_flag'];
+        }
+        return $out;
+    }
+
+    /**
      * 勤怠フラグ適用後の最終値を保存する（AttendanceFlagCalculator::apply() の結果をそのまま渡す）。
      *
      * $rounded_clock_in_minutes / $rounded_clock_out_minutes は打刻ログの生の実時刻とは別に
