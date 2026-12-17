@@ -21,6 +21,7 @@ if (!defined('ABSPATH')) {
  * 5f-2：提出（承認者を提出時点で固定し、審査中にする）
  * 5g ：申請履歴タブ（一覧・取り下げ・差し戻しの再提出）。承認ログに「提出」を追加
  * 5h ：承認待ちタブ（承認待ち一覧・決裁詳細。承認・差し戻し・却下）
+ * 5i ：Google Chat 通知（提出・承認・決裁完了・差し戻し・却下）と、稟議の設定画面の通知先の設定
  *     （ApprovalFormDefinition・ApprovalService・ApprovalRepository・RestController）。
  *
  * ims-portal.php の boot() から Bootstrap::init() を呼ぶ。
@@ -33,10 +34,11 @@ final class Bootstrap
         add_action('ims_seed_initial_data', [Seeder::class, 'seed_types']);
         ApprovalPage::init();   // /portal/approval/（5f-1）。ポータル画面なので is_admin() の外
         RestController::init(); // 下書きの保存・削除（5f-1）・提出（5f-2）。rest_api_init は管理画面でも走るので is_admin() の外
+        ApprovalNotifier::init(); // Chat 通知（5i）。REST の処理から呼ばれるので is_admin() の外
 
         if (is_admin()) {
             AdminRoutesPage::init(); // 社員管理 > 承認ルート設定（5d）
-            AdminSettingsPage::init(); // ポータル設定 > 稟議の設定（5e：申請の種類）
+            AdminSettingsPage::init(); // ポータル設定 > 稟議の設定（5e：申請の種類／5i：通知の設定）
         }
     }
 }

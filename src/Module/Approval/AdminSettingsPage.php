@@ -14,11 +14,15 @@ if (!defined('ABSPATH')) {
  * 「ポータル設定 > 稟議の設定」画面（05 §5.5。⑥画面）。
  *
  * §5.5 は4ブロック（申請種別の管理・通知設定・領収書ファイルの保存先・カレンダー同期設定）を1画面に集約する。
- * 5e では「申請の種類」ブロックだけを置く。通知設定は 5i、保存先は 5m、カレンダーは 06 で同じ画面に足す。
+ * 5e で「申請の種類」ブロック、5i で「通知の設定」ブロックを置いた。保存先は 5m、カレンダーは 06 で同じ画面に足す。
  *
  * 申請の種類：一覧（ドラッグで並べ替え・名前の変更・使う/使わない）と「＋ 種類を追加」（§2.1）。
  * 種別は削除しない（過去の申請が参照するため）。
  * 権限：ims_manage_masters（hr_admin・administrator。§2.1「hr_admin / administrator が追加・無効化できる」）。
+ *
+ * 通知の設定（§2.3）：共通の通知先と種類ごとの通知先（Google Chat のチャットルーム URL）。テスト送信ができる。
+ * URL は認証情報なので、変えられるのはシステム管理者（ims_manage_system）だけ（打刻の通知先と同じ）。
+ * 人事管理担当者には「設定済み／未設定」だけを見せる。Gmail での代わりの送信（Tier 2）は 06 で足す。
  */
 final class AdminSettingsPage
 {
@@ -26,6 +30,9 @@ final class AdminSettingsPage
     private const CAP         = 'ims_manage_masters';
     private const NONCE_LIST  = 'ims_save_approval_types';
     private const NONCE_ADD   = 'ims_add_approval_type';
+    private const NONCE_NOTIFY = 'ims_save_approval_notify';
+    private const NONCE_TEST   = 'ims_test_approval_notify';
+    private const NOTIFY_CAP   = 'ims_manage_system';
 
     public static function init(): void
     {
@@ -33,6 +40,8 @@ final class AdminSettingsPage
         add_action('admin_enqueue_scripts', [self::class, 'enqueue']);
         add_action('admin_post_' . self::NONCE_LIST, [self::class, 'handle_save_list']);
         add_action('admin_post_' . self::NONCE_ADD, [self::class, 'handle_add']);
+        add_action('admin_post_' . self::NONCE_NOTIFY, [self::class, 'handle_save_notify']);
+        add_action('admin_post_' . self::NONCE_TEST, [self::class, 'handle_test_notify']);
     }
 
     public static function register_menu(): void
@@ -91,6 +100,59 @@ final class AdminSettingsPage
         self::back(TypeRepository::add($result['type_name']) !== null ? 'added' : 'db_error');
     }
 
+    /** 通知先の保存（システム管理者だけ）。 */
+    public static function handle_save_notify(): void
+    {
+        self::guard_notify();
+        check_admin_referer(self::NONCE_NOTIFY);
+
+        $result = ApprovalNotifySettings::normalize(
+            ApprovalNotifySettings::raw(),
+            [
+                'global'       => (string) wp_unslash($_POST['notify_global'] ?? ''),
+                'global_clear' => !empty($_POST['notify_global_clear']),
+                'types'        => isset($_POST['notify_type']) && is_array($_POST['notify_type']) ? wp_unslash($_POST['notify_type']) : [],
+                'types_clear'  => isset($_POST['notify_type_clear']) && is_array($_POST['notify_type_clear']) ? wp_unslash($_POST['notify_type_clear']) : [],
+            ],
+            array_column(RouteRepository::types(), 'id'),
+            [\IMS\Support\Crypto::class, 'encrypt']
+        );
+        if (!$result['ok']) {
+            self::back('error', $result['message'], 'notify');
+        }
+        ApprovalNotifySettings::save($result['raw']);
+        self::back('notify_saved', null, 'notify');
+    }
+
+    /** テスト送信。入力中の URL があればそれを、無ければ保存済みの通知先（種類ごと→共通）に送る。 */
+    public static function handle_test_notify(): void
+    {
+        self::guard_notify();
+        check_admin_referer(self::NONCE_TEST);
+
+        $typed   = trim((string) wp_unslash($_POST['test_url'] ?? ''));
+        $type_id = (int) ($_POST['test_type'] ?? 0);
+        $url     = $typed !== '' ? $typed : ($type_id > 0 ? ApprovalNotifySettings::webhook_for($type_id) : self::saved_global());
+        if ($url === '') {
+            self::back('test_no_url', null, 'notify');
+        }
+        if (!ApprovalNotifySettings::is_valid_url($url)) {
+            self::back('error', 'URL の形が正しくありません。https://chat.googleapis.com/ で始まる URL を貼り付けてください。', 'notify');
+        }
+        $user   = wp_get_current_user();
+        $result = \IMS\Support\Google\ChatNotifier::send_now($url, "【稟議】通知のテスト送信です。\nこの通知が見えていれば、稟議の通知先の設定は正しく動いています。\n送信者：{$user->display_name} / 送信日時：" . current_time('Y年n月j日 H:i'));
+        if ($result === true) {
+            self::back('test_ok', null, 'notify');
+        }
+        self::back('test_ng', $result->get_error_message(), 'notify');
+    }
+
+    private static function saved_global(): string
+    {
+        $enc = ApprovalNotifySettings::raw()['global'];
+        return $enc === '' ? '' : \IMS\Support\Crypto::decrypt($enc);
+    }
+
     public static function render($unused = ''): void
     {
         self::guard();
@@ -98,7 +160,7 @@ final class AdminSettingsPage
         $types  = RouteRepository::types();
         $routes = RouteRepository::all_routes();
         $notice = sanitize_key($_GET['ims_notice'] ?? '');
-        $error  = $notice === 'error' ? get_transient(self::error_key()) : false;
+        $error  = in_array($notice, ['error', 'test_ng'], true) ? get_transient(self::error_key()) : false;
         if ($error !== false) {
             delete_transient(self::error_key());
         }
@@ -112,8 +174,16 @@ final class AdminSettingsPage
                 <div class="notice notice-success is-dismissible"><p>申請の種類を保存しました。</p></div>
             <?php elseif ($notice === 'added') : ?>
                 <div class="notice notice-success is-dismissible"><p>申請の種類を追加しました。<?php echo $can_routes ? '承認ルート設定で、だれが承認するかを決めてください。' : 'だれが承認するかは、システム管理者に承認ルートの設定を依頼してください。'; ?></p></div>
+            <?php elseif ($notice === 'notify_saved') : ?>
+                <div class="notice notice-success is-dismissible"><p>通知の設定を保存しました。</p></div>
+            <?php elseif ($notice === 'test_ok') : ?>
+                <div class="notice notice-success is-dismissible"><p>テストの通知を送りました。Google Chat のルームを確認してください。</p></div>
+            <?php elseif ($notice === 'test_no_url') : ?>
+                <div class="notice notice-warning is-dismissible"><p>通知先のチャットルーム URL を入力するか保存してから、テスト送信してください。</p></div>
             <?php elseif ($notice === 'db_error') : ?>
                 <div class="notice notice-error is-dismissible"><p>保存に失敗しました。もう一度お試しください。</p></div>
+            <?php elseif ($notice === 'test_ng') : ?>
+                <div class="notice notice-error is-dismissible"><p>テスト送信に失敗しました。<?php echo is_string($error) ? esc_html($error) : ''; ?></p></div>
             <?php elseif (is_string($error)) : ?>
                 <div class="notice notice-error is-dismissible"><p><?php echo esc_html($error); ?> 保存していません。</p></div>
             <?php endif; ?>
@@ -176,17 +246,105 @@ final class AdminSettingsPage
                     <button type="submit" class="button">追加する</button>
                 </form>
             </section>
+
+            <?php self::render_notify_block($types); ?>
         </div>
         <?php
     }
 
+    /** @param array<int, array{id:int, type_name:string, is_active:bool}> $types */
+    private static function render_notify_block(array $types): void
+    {
+        $raw      = ApprovalNotifySettings::raw();
+        $can_edit = current_user_can(self::NOTIFY_CAP);
+        ?>
+        <section class="ims-ap-block ims-ap-notify" id="notify">
+            <h2>通知の設定（Google Chat）</h2>
+            <p class="ims-note">
+                申請が出されたとき・承認されたとき・決裁完了／差し戻し／却下になったときに、Google Chat のチャットルームへお知らせを送ります。<br>
+                お知らせは「○○ さんへ」と宛先を書いてルームに投稿します（個人あてには送れません）。申請の理由などの文章は載せません。<br>
+                種類ごとの通知先を入れると、その種類だけ別のルームに送ります。空欄の種類は共通の通知先に送ります。どちらも無ければ送りません。
+            </p>
+            <?php if (!$can_edit) : ?>
+                <p class="ims-ap-warn">通知先の URL は、システム管理者だけが変更できます。</p>
+                <table class="widefat ims-ap-notify-table">
+                    <tbody>
+                        <tr><th>共通の通知先</th><td><?php echo $raw['global'] !== '' ? '設定済み' : '未設定'; ?></td></tr>
+                        <?php foreach ($types as $t) : ?>
+                            <tr><th><?php echo esc_html($t['type_name']); ?></th><td><?php echo isset($raw['types'][$t['id']]) ? '個別に設定済み' : '共通の通知先に送る'; ?></td></tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+                <?php return; ?>
+            <?php endif; ?>
+
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <?php wp_nonce_field(self::NONCE_NOTIFY); ?>
+                <input type="hidden" name="action" value="<?php echo esc_attr(self::NONCE_NOTIFY); ?>">
+                <table class="widefat ims-ap-notify-table">
+                    <tbody>
+                        <tr class="is-global">
+                            <th><label for="ims-notify-global">共通の通知先</label></th>
+                            <td>
+                                <div class="ims-ap-url-row">
+                                    <input type="url" id="ims-notify-global" name="notify_global" class="large-text" autocomplete="off"
+                                           placeholder="<?php echo $raw['global'] !== '' ? '設定済み（変えるときだけ入力）' : 'https://chat.googleapis.com/v1/spaces/...'; ?>">
+                                    <button type="button" class="button ims-ap-test" data-input="ims-notify-global" data-type="0">テスト送信</button>
+                                </div>
+                                <?php if ($raw['global'] !== '') : ?>
+                                    <label class="ims-sub"><input type="checkbox" name="notify_global_clear" value="1"> 設定済みの URL を削除する</label>
+                                <?php else : ?>
+                                    <span class="ims-sub">未設定（種類ごとの通知先が無い申請は、お知らせを送りません）</span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                        <?php foreach ($types as $t) : ?>
+                            <?php $set = isset($raw['types'][$t['id']]); $field = 'ims-notify-type-' . $t['id']; ?>
+                            <tr>
+                                <th><label for="<?php echo esc_attr($field); ?>"><?php echo esc_html($t['type_name']); ?></label></th>
+                                <td>
+                                    <div class="ims-ap-url-row">
+                                        <input type="url" id="<?php echo esc_attr($field); ?>" name="notify_type[<?php echo esc_attr((string) $t['id']); ?>]" class="large-text" autocomplete="off"
+                                               placeholder="<?php echo $set ? '個別に設定済み（変えるときだけ入力）' : '空欄なら共通の通知先に送ります'; ?>">
+                                        <button type="button" class="button ims-ap-test" data-input="<?php echo esc_attr($field); ?>" data-type="<?php echo esc_attr((string) $t['id']); ?>">テスト送信</button>
+                                    </div>
+                                    <?php if ($set) : ?>
+                                        <label class="ims-sub"><input type="checkbox" name="notify_type_clear[<?php echo esc_attr((string) $t['id']); ?>]" value="1"> 個別の URL を削除する（共通の通知先に送るようにする）</label>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+                <p class="ims-sub">Google Chat のルームを開き、「アプリと統合」→「Webhook を管理」で作った URL を貼り付けてください。保存するときに暗号化されます。空欄のまま保存すると、今の設定を変えません。</p>
+                <?php submit_button('通知の設定を保存'); ?>
+            </form>
+
+            <?php /* テスト送信用の別フォーム（フォームの入れ子はできないため外に置き、JS が入力中の URL を写して送る） */ ?>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" id="ims-ap-test-form" hidden>
+                <?php wp_nonce_field(self::NONCE_TEST); ?>
+                <input type="hidden" name="action" value="<?php echo esc_attr(self::NONCE_TEST); ?>">
+                <input type="hidden" name="test_url" value="">
+                <input type="hidden" name="test_type" value="0">
+            </form>
+        </section>
+        <?php
+    }
+
+    private static function guard_notify(): void
+    {
+        if (!current_user_can(self::NOTIFY_CAP)) {
+            wp_die(esc_html__('この操作を行う権限がありません。', 'ims-portal'), '', ['response' => 403]);
+        }
+    }
+
     /** 処理のあと画面へ戻る（エラーの文面は一時保存して次の表示で出す）。 */
-    private static function back(string $notice, ?string $message = null): void
+    private static function back(string $notice, ?string $message = null, string $anchor = ''): void
     {
         if ($message !== null) {
             set_transient(self::error_key(), $message, 60);
         }
-        wp_safe_redirect(add_query_arg(['ims_notice' => $notice], admin_url('admin.php?page=' . self::MENU_SLUG)));
+        wp_safe_redirect(add_query_arg(['ims_notice' => $notice], admin_url('admin.php?page=' . self::MENU_SLUG)) . ($anchor !== '' ? '#' . $anchor : ''));
         exit;
     }
 
