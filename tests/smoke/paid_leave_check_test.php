@@ -25,15 +25,15 @@ t('重なり：外', P::overlaps('2027-01-01', '2027-01-02', '2026-12-01', '2026
 t('重なり：不正な日付', P::overlaps('', '', '2026-12-01', '2026-12-31'), false);
 
 $open = [
-    ['id' => '5', 'status' => 'pending', 'leave_start_date' => '2026-12-24', 'leave_end_date' => '2026-12-25'],
-    ['id' => '6', 'status' => 'rejected', 'leave_start_date' => '2026-12-28', 'leave_end_date' => '2026-12-28'],
-    ['id' => '7', 'status' => 'pending', 'leave_start_date' => '2027-01-05', 'leave_end_date' => '2027-01-05'],
-    ['id' => '8', 'status' => 'pending', 'leave_start_date' => null, 'leave_end_date' => null],
+    ['id' => '5', 'status' => 'pending', 'type_name' => '年休申請', 'start_date' => '2026-12-24', 'end_date' => '2026-12-25'],
+    ['id' => '6', 'status' => 'rejected', 'type_name' => '残業申請', 'start_date' => '2026-12-28', 'end_date' => '2026-12-28'],
+    ['id' => '7', 'status' => 'pending', 'type_name' => '年休申請', 'start_date' => '2027-01-05', 'end_date' => '2027-01-05'],
+    ['id' => '8', 'status' => 'pending', 'type_name' => '遅刻・早退申請', 'start_date' => null, 'end_date' => null],
 ];
-t('承認待ちの有給：対象期間に重なるものだけ', P::pending_leave_message($open, '2026-12-01', '2026-12-31'),
-  'この月度に、まだ決裁されていない有給休暇の申請があります：申請番号5（12月24日（木）〜12月25日（金）・審査中）、申請番号6（12月28日（月）・差し戻し中）。決裁が終わるか、申請を取り下げてから提出してください。');
-t('承認待ちの有給：重ならなければ null', P::pending_leave_message($open, '2026-11-01', '2026-11-30'), null);
-t('承認待ちの有給：終了日が無ければ開始日だけで見る', P::pending_leave_message([['id' => 9, 'status' => 'pending', 'leave_start_date' => '2026-11-30', 'leave_end_date' => null]], '2026-11-01', '2026-11-30') !== null, true);
+t('決裁前の申請：対象期間に重なるものだけ', P::pending_application_message($open, '2026-12-01', '2026-12-31'),
+  'この月度に、まだ決裁されていない申請があります：申請番号5（年休申請・12月24日（木）〜12月25日（金）・審査中）、申請番号6（残業申請・12月28日（月）・差し戻し中）。決裁が終わるか、申請を取り下げてから提出してください。');
+t('決裁前の申請：重ならなければ null', P::pending_application_message($open, '2026-11-01', '2026-11-30'), null);
+t('決裁前の申請：終了日が無ければ開始日だけで見る', P::pending_application_message([['id' => 9, 'status' => 'pending', 'type_name' => 'x', 'start_date' => '2026-11-30', 'end_date' => null]], '2026-11-01', '2026-11-30') !== null, true);
 
 t('別のフラグ：なし・空は除き日付順', P::flag_conflicts(['2026-12-25' => 'holiday_work', '2026-12-24' => 'none', '2026-12-23' => 'paid_leave', '2026-12-22' => '']),
   [['date' => '2026-12-23', 'flag' => 'paid_leave'], ['date' => '2026-12-25', 'flag' => 'holiday_work']]);

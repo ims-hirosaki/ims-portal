@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
  *
  * 判定は PaidLeaveCheck（純粋関数）。ここはデータを集めて、各処理へフックでつなぐだけ。
  * ・ims_approval_submit_check（05 の提出）… 法定休日を含む申請・勤怠を提出済みの月度の申請を受け付けない。
- * ・ims_monthly_summary_submit_check（03 の勤怠提出）… 承認待ちの有給申請がある月度は提出させない。
+ * ・ims_monthly_summary_submit_check（03 の勤怠提出）… 決裁前の有給・残業・遅刻早退の申請がある月度は提出させない（5k で残業・遅刻早退も）。
  * ・承認待ちの詳細画面 … review_notes() で、法定休日・提出済みの月度・対象日の別の勤怠フラグを注意として出す。
  * ・ims_approval_confirm_linkage（05 の決裁完了・5j-3）… 上の3つにあたれば決裁させない。あたらなければ対象日の勤怠フラグを
  *   有給・半日休・時間休に書き換え、書き換える前の値を '_rollback_snapshot' に残す（5l の取消で元に戻す）。
@@ -60,7 +60,7 @@ final class PaidLeaveGuard
     }
 
     /**
-     * 03 の勤怠提出時。その月度に重なる、承認待ち（審査中・差し戻し）の有給申請があれば止める。
+     * 03 の勤怠提出時。その月度に重なる、決裁前（審査中・差し戻し）の有給・残業・遅刻早退の申請があれば止める。
      *
      * @param mixed $result
      * @return mixed|\WP_Error
@@ -71,8 +71,8 @@ final class PaidLeaveGuard
             return $result;
         }
         $period  = SalaryCycleSettings::period_for_year_month($year_month);
-        $message = PaidLeaveCheck::pending_leave_message(ApprovalRepository::open_leaves_for_user($user_id), $period['start'], $period['end']);
-        return $message === null ? $result : new \WP_Error('pending_paid_leave', $message);
+        $message = PaidLeaveCheck::pending_application_message(ApprovalRepository::open_attendance_applications_for_user($user_id), $period['start'], $period['end']);
+        return $message === null ? $result : new \WP_Error('pending_application', $message);
     }
 
     /**

@@ -497,7 +497,9 @@ CREATE TABLE wp_daily_attendance (
     overtime_legal_min   INT             DEFAULT NULL,   -- 法定内残業（分）
     overtime_illegal_min INT             DEFAULT NULL,   -- 法定外残業（分・日次）
     late_night_minutes   INT             DEFAULT NULL,   -- 深夜労働（分）
-    note                 TEXT            DEFAULT NULL,
+    overtime_approved    TINYINT(1)      NOT NULL DEFAULT 0, -- 05 の残業申請が決裁済み（追記・5k）
+    overtime_approved_minutes INT        DEFAULT NULL,   -- 決裁済みの残業申請の時間（分。同じ日の複数件は合計。追記・5k）
+    note                 TEXT            DEFAULT NULL,   -- 05 の遅刻・早退申請の決裁で「[申請番号N] …」を追記（5k）
     created_at           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at           DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY unique_user_date (user_id, work_date)

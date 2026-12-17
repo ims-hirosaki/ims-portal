@@ -375,21 +375,28 @@ final class ApprovalRepository
     }
 
     /**
-     * 本人の、まだ決裁されていない有給休暇の申請（審査中・差し戻し。5j-2：勤怠の提出を止める判定に使う）。
+     * 本人の、まだ決裁されていない（審査中・差し戻し）勤怠にかかわる申請（有給休暇・残業・遅刻早退）。
+     * 勤怠の月次提出を止める判定に使う（5j-2・5k）。期間は有給なら開始日〜終了日、残業・遅刻早退は対象日。
      *
-     * @return array<int, array{id:string, status:string, leave_start_date:?string, leave_end_date:?string}>
+     * @return array<int, array{id:string, status:string, type_code:string, type_name:string, start_date:?string, end_date:?string}>
      */
-    public static function open_leaves_for_user(int $user_id): array
+    public static function open_attendance_applications_for_user(int $user_id): array
     {
         global $wpdb;
+        $m = Schema::meta_table();
         $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT a.id, a.status, ms.meta_value AS leave_start_date, me.meta_value AS leave_end_date FROM ' . Schema::approvals_table() . ' a'
+            'SELECT a.id, a.status, t.type_code, t.type_name,'
+            . ' COALESCE(ms.meta_value, mt.meta_value) AS start_date, COALESCE(me.meta_value, mt.meta_value) AS end_date'
+            . ' FROM ' . Schema::approvals_table() . ' a'
             . ' JOIN ' . Schema::types_table() . ' t ON t.id = a.approval_type_id'
-            . ' LEFT JOIN ' . Schema::meta_table() . " ms ON ms.approval_id = a.id AND ms.meta_key = 'leave_start_date'"
-            . ' LEFT JOIN ' . Schema::meta_table() . " me ON me.approval_id = a.id AND me.meta_key = 'leave_end_date'"
-            . ' WHERE a.user_id = %d AND t.type_code = %s AND a.status IN (%s, %s) ORDER BY a.id',
+            . " LEFT JOIN {$m} ms ON ms.approval_id = a.id AND ms.meta_key = 'leave_start_date'"
+            . " LEFT JOIN {$m} me ON me.approval_id = a.id AND me.meta_key = 'leave_end_date'"
+            . " LEFT JOIN {$m} mt ON mt.approval_id = a.id AND mt.meta_key = 'target_date'"
+            . ' WHERE a.user_id = %d AND t.type_code IN (%s, %s, %s) AND a.status IN (%s, %s) ORDER BY a.id',
             $user_id,
             ApprovalTypeCatalog::PAID_LEAVE,
+            ApprovalTypeCatalog::OVERTIME,
+            ApprovalTypeCatalog::LATE_EARLY,
             ApprovalStateMachine::PENDING,
             ApprovalStateMachine::REJECTED
         ), ARRAY_A);

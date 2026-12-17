@@ -62,6 +62,8 @@ final class Schema
         // rounded_clock_in_minutes/rounded_clock_out_minutes は要件定義書に無い追加仕様
         // （ユーザー確認済み）。打刻ログの生の実時刻とは別に、勤怠管理上の丸め後時刻
         // （work_date 0時からの経過分）を保持する。WorkTimeCalculator 冒頭コメント参照。
+        // overtime_approved / overtime_approved_minutes は 05 の残業申請の決裁完了で書く（05 §4.1。5k）。
+        // note は 05 の遅刻・早退申請の決裁完了で「[申請番号N] …」の行を追記する（5k）。
         $ddls[] = "CREATE TABLE {$p}daily_attendance (
   id int(11) NOT NULL AUTO_INCREMENT,
   user_id bigint(20) unsigned NOT NULL,
@@ -75,6 +77,8 @@ final class Schema
   overtime_legal_min int(11) DEFAULT NULL,
   overtime_illegal_min int(11) DEFAULT NULL,
   late_night_minutes int(11) DEFAULT NULL,
+  overtime_approved tinyint(1) NOT NULL DEFAULT 0,
+  overtime_approved_minutes int(11) DEFAULT NULL,
   note text DEFAULT NULL,
   created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

@@ -153,7 +153,7 @@ final class ApprovalReviewView
 
                 <?php ApprovalViewParts::decision_alert($status, ApprovalHistoryPresenter::last_decision($logs, $status), false); ?>
 
-                <?php $notes = $status === ApprovalStateMachine::PENDING ? PaidLeaveGuard::review_notes((int) $row['user_id'], (string) $form_key, $input) : []; ?>
+                <?php $notes = $status === ApprovalStateMachine::PENDING ? array_merge(PaidLeaveGuard::review_notes((int) $row['user_id'], (string) $form_key, $input), AttendanceRecordLinkage::review_notes((int) $row['user_id'], (string) $form_key, $input)) : []; ?>
                 <?php if ($notes !== []) : ?>
                     <div class="ap-notice is-warning ap-review-notes" role="alert">
                         <p class="ap-notice-title">承認する前に確認してください</p>

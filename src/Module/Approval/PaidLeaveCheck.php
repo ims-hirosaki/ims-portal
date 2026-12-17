@@ -99,25 +99,25 @@ final class PaidLeaveCheck
     }
 
     /**
-     * 勤怠の提出を止めるメッセージ。対象期間に重なる、承認待ちの有給申請があるとき。
+     * 勤怠の提出を止めるメッセージ。対象期間に重なる、まだ決裁されていない申請（有給・残業・遅刻早退）があるとき（5j-2・5k）。
      *
-     * @param array<int, array{id:int|string, status:string, leave_start_date:?string, leave_end_date:?string}> $open_leaves
+     * @param array<int, array{id:int|string, status:string, type_name:string, start_date:?string, end_date:?string}> $open
      */
-    public static function pending_leave_message(array $open_leaves, string $period_start, string $period_end): ?string
+    public static function pending_application_message(array $open, string $period_start, string $period_end): ?string
     {
         $hits = [];
-        foreach ($open_leaves as $leave) {
-            $start = (string) ($leave['leave_start_date'] ?? '');
-            $end   = (string) ($leave['leave_end_date'] ?? '') !== '' ? (string) $leave['leave_end_date'] : $start;
+        foreach ($open as $app) {
+            $start = (string) ($app['start_date'] ?? '');
+            $end   = (string) ($app['end_date'] ?? '') !== '' ? (string) $app['end_date'] : $start;
             if ($start !== '' && self::overlaps($start, $end, $period_start, $period_end)) {
-                $state  = (string) $leave['status'] === ApprovalStateMachine::REJECTED ? '差し戻し中' : '審査中';
-                $hits[] = '申請番号' . $leave['id'] . '（' . self::date_label($start) . ($end !== $start ? '〜' . self::date_label($end) : '') . '・' . $state . '）';
+                $state  = (string) $app['status'] === ApprovalStateMachine::REJECTED ? '差し戻し中' : '審査中';
+                $hits[] = '申請番号' . $app['id'] . '（' . $app['type_name'] . '・' . self::date_label($start) . ($end !== $start ? '〜' . self::date_label($end) : '') . '・' . $state . '）';
             }
         }
         if ($hits === []) {
             return null;
         }
-        return 'この月度に、まだ決裁されていない有給休暇の申請があります：' . implode('、', $hits)
+        return 'この月度に、まだ決裁されていない申請があります：' . implode('、', $hits)
             . '。決裁が終わるか、申請を取り下げてから提出してください。';
     }
 

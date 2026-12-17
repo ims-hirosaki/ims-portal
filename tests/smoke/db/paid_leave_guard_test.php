@@ -17,7 +17,7 @@ namespace IMS\Module\Attendance {
   }
 }
 namespace {
-// 5j-2 有給と勤怠の食い違いの防止（実DB。PaidLeaveGuard・ApprovalRepository::open_leaves_for_user・DailyAttendanceRepository::flags_in_range）
+// 5j-2 有給と勤怠の食い違いの防止（実DB。PaidLeaveGuard・ApprovalRepository::open_attendance_applications_for_user・DailyAttendanceRepository::flags_in_range）
 class WP_Error { private $c; private $m; private $d; function __construct($c = '', $m = '', $d = null) { $this->c = $c; $this->m = $m; $this->d = $d; } function get_error_code() { return $this->c; } function get_error_message() { return $this->m; } function get_error_data() { return $this->d; } }
 function is_wp_error($x) { return $x instanceof WP_Error; }
 $OPT = [];
@@ -38,6 +38,10 @@ $wpdb->insert('wp_approval_types', ['type_code' => 'paid_leave', 'type_name' => 
 $leave_type = (int) $wpdb->get_var('SELECT LAST_INSERT_ID()');
 $wpdb->insert('wp_approval_types', ['type_code' => 'overtime', 'type_name' => '残業申請']);
 $ot_type = (int) $wpdb->get_var('SELECT LAST_INSERT_ID()');
+$wpdb->insert('wp_approval_types', ['type_code' => 'late_early', 'type_name' => '遅刻・早退申請']);
+$le_type = (int) $wpdb->get_var('SELECT LAST_INSERT_ID()');
+$wpdb->insert('wp_approval_types', ['type_code' => 'business_trip', 'type_name' => '出張申請']);
+$trip_type = (int) $wpdb->get_var('SELECT LAST_INSERT_ID()');
 $app = function (int $user, int $type, string $status, array $meta) use ($wpdb): int {
   $wpdb->insert('wp_approvals', ['user_id' => $user, 'approval_type_id' => $type, 'status' => $status]);
   $id = (int) $wpdb->get_var('SELECT LAST_INSERT_ID()');
@@ -71,11 +75,17 @@ $r  = $app(10, $leave_type, 'rejected', ['leave_start_date' => '2027-01-05', 'le
 $app(10, $leave_type, 'confirmed', ['leave_start_date' => '2026-11-10', 'leave_end_date' => '2026-11-10']);
 $app(10, $leave_type, 'draft', ['leave_start_date' => '2026-11-11', 'leave_end_date' => '2026-11-11']);
 $app(10, $leave_type, 'withdrawn', ['leave_start_date' => '2026-11-12', 'leave_end_date' => '2026-11-12']);
-$app(10, $ot_type, 'pending', ['leave_start_date' => '2026-11-13']);
+$app(10, $trip_type, 'pending', ['trip_start_date' => '2026-11-13', 'trip_end_date' => '2026-11-13']);
 $app(11, $leave_type, 'pending', ['leave_start_date' => '2026-11-14', 'leave_end_date' => '2026-11-14']);
-t('決裁前の有給だけ読む（審査中・差し戻し・本人・有給のみ）', array_map('intval', array_column(\IMS\Module\Approval\ApprovalRepository::open_leaves_for_user(10), 'id')), [$p, $r]);
+$ot = $app(10, $ot_type, 'pending', ['target_date' => '2027-02-03']);
+$le = $app(10, $le_type, 'rejected', ['target_date' => '2027-03-04']);
+$open = \IMS\Module\Approval\ApprovalRepository::open_attendance_applications_for_user(10);
+t('決裁前の申請を読む（有給・残業・遅刻早退／審査中・差し戻し／本人のみ）', array_map('intval', array_column($open, 'id')), [$p, $r, $ot, $le]);
+t('残業・遅刻早退は対象日を期間にする', [$open[2]['start_date'], $open[2]['end_date'], $open[3]['type_name']], ['2027-02-03', '2027-02-03', '遅刻・早退申請']);
 $e = G::filter_monthly_submit(null, 10, '2026-12');
-t('審査中の有給がある月度は提出できない', [$e->get_error_code(), str_contains($e->get_error_message(), "申請番号{$p}")], ['pending_paid_leave', true]);
+t('審査中の有給がある月度は提出できない', [$e->get_error_code(), str_contains($e->get_error_message(), "申請番号{$p}（有給休暇申請")], ['pending_application', true]);
+t('審査中の残業申請がある月度も提出できない', str_contains(G::filter_monthly_submit(null, 10, '2027-02')->get_error_message(), "申請番号{$ot}（残業申請・2月3日（水）・審査中）"), true);
+t('差し戻し中の遅刻・早退申請がある月度も提出できない', str_contains(G::filter_monthly_submit(null, 10, '2027-03')->get_error_message(), '差し戻し中'), true);
 t('差し戻し中の有給がある月度も提出できない', str_contains(G::filter_monthly_submit(null, 10, '2027-01')->get_error_message(), '差し戻し中'), true);
 t('決裁済み・下書き・取り下げ・他人の申請だけの月度は提出できる', G::filter_monthly_submit(null, 10, '2026-11'), null);
 t('先のチェックのエラーはそのまま（勤怠）', G::filter_monthly_submit($prev, 10, '2026-12'), $prev);

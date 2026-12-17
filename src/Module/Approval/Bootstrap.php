@@ -36,6 +36,7 @@ final class Bootstrap
         RestController::init(); // 下書きの保存・削除（5f-1）・提出（5f-2）。rest_api_init は管理画面でも走るので is_admin() の外
         ApprovalNotifier::init(); // Chat 通知（5i）。REST の処理から呼ばれるので is_admin() の外
         PaidLeaveGuard::init();   // 有給と勤怠の食い違いの防止（5j-2）。提出は REST から呼ばれるので is_admin() の外
+        AttendanceRecordLinkage::init(); // 遅刻早退・残業の決裁完了で勤怠に記録（5k）。is_admin() の外
 
         if (is_admin()) {
             AdminRoutesPage::init(); // 社員管理 > 承認ルート設定（5d）
