@@ -28,3 +28,12 @@
 .ims-approval-admin .ims-apadm-lines { margin: 0; padding-left: 1.4em; list-style: disc; }
 .ims-approval-admin .ims-apadm-none { color: var(--sub); margin: 0; }
 .ims-approval-admin .ims-apadm-keep { margin-top: 20px; }
+
+/* 管理者取消（5l-2） */
+.ims-approval-admin .ims-apadm-cancel { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ims-approval-admin .ims-apadm-cancel p { margin: 8px 0; }
+.ims-approval-admin .ims-apadm-cancel-label { display: block; margin: 12px 0 4px; font-weight: 600; }
+.ims-approval-admin .ims-apadm-cancel textarea { width: 100%; max-width: 640px; }
+.ims-approval-admin .ims-apadm-cancel-btn.button { color: var(--vermillion); border-color: var(--vermillion); background: var(--surface); }
+.ims-approval-admin .ims-apadm-cancel-btn.button:hover,
+.ims-approval-admin .ims-apadm-cancel-btn.button:focus { color: var(--surface); background: var(--vermillion); border-color: var(--vermillion); }

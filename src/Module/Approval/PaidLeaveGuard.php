@@ -25,6 +25,8 @@ if (!defined('ABSPATH')) {
  * ・ims_approval_confirm_linkage（05 の決裁完了・5j-3）… 上の3つにあたれば決裁させない。あたらなければ対象日の勤怠フラグを
  *   有給・半日休・時間休に書き換え、書き換える前の値を '_rollback_snapshot' に残す（5l の取消で元に戻す）。
  *   決裁と同じトランザクションの中で動き、1日でも失敗したら全体を戻す。
+ * ・ims_approval_cancel_linkage（05 の管理者取消・5l-2）… '_rollback_snapshot' の値に勤怠フラグを戻す。
+ *   勤怠を提出済みの月度にかかる、または決裁のあとで勤怠が書き換えられた日があれば、取り消させない。
  * 03 の作りは変えない（03 にもとからある提出チェックの受け口を使う）。
  */
 final class PaidLeaveGuard
@@ -34,6 +36,7 @@ final class PaidLeaveGuard
         add_filter('ims_approval_submit_check', [self::class, 'filter_approval_submit'], 10, 4);
         add_filter('ims_monthly_summary_submit_check', [self::class, 'filter_monthly_submit'], 20, 3);
         add_filter('ims_approval_confirm_linkage', [self::class, 'filter_confirm_linkage'], 10, 2);
+        add_filter('ims_approval_cancel_linkage', [self::class, 'filter_cancel_linkage'], 10, 2);
     }
 
     /**
@@ -126,6 +129,53 @@ final class PaidLeaveGuard
         }
         if (!ApprovalRepository::save_rollback_snapshot($id, PaidLeaveCheck::rollback_snapshot($flag, $minutes, $previous))) {
             return new \WP_Error('linkage_failed', '決裁に伴う処理に失敗したため、承認を取り消しました。管理者に連絡してください。');
+        }
+        return true;
+    }
+
+    /**
+     * 05 の管理者取消時（ApprovalRepository::apply_cancel のトランザクションの中）。有給休暇の申請だけを扱う。
+     * 決裁完了で勤怠に反映していない（記録が無い）申請は、戻すものが無いので何もしない。
+     *
+     * @param true|\WP_Error       $result
+     * @param array<string, mixed> $approval 取消直前の wp_approvals の行
+     * @return true|\WP_Error
+     */
+    public static function filter_cancel_linkage($result, array $approval)
+    {
+        if ($result !== true) {
+            return $result;
+        }
+        $id       = (int) ($approval['id'] ?? 0);
+        $snapshot = json_decode((string) ApprovalRepository::rollback_snapshot($id), true);
+        if (!is_array($snapshot) || ($snapshot['type'] ?? '') !== ApprovalTypeCatalog::PAID_LEAVE) {
+            return true;
+        }
+        $user_id = (int) $approval['user_id'];
+        $dates   = array_map(static fn ($d): string => (string) ($d['date'] ?? ''), (array) ($snapshot['days'] ?? []));
+        if ($dates === []) {
+            return true;
+        }
+        sort($dates);
+
+        $current = [];
+        foreach ($dates as $date) {
+            $current[$date] = DailyAttendanceRepository::find($user_id, $date);
+        }
+        $plan    = PaidLeaveCheck::rollback_plan($snapshot, $current);
+        $message = PaidLeaveCheck::cancel_block_message(array_values(array_filter([
+            PaidLeaveCheck::cancel_locked_message(self::locked_months($user_id, $dates[0], $dates[count($dates) - 1])),
+            PaidLeaveCheck::changed_after_message($plan['conflicts']),
+        ])));
+        if ($message !== null) {
+            return new \WP_Error('linkage_blocked', $message);
+        }
+
+        foreach ($plan['restore'] as $r) {
+            $set = AttendanceFlagService::restore_flag($user_id, $r['date'], $r['flag'], $r['minutes']);
+            if (is_wp_error($set)) {
+                return new \WP_Error('linkage_failed', PaidLeaveCheck::date_label($r['date']) . 'の勤怠を元に戻せませんでした（' . $set->get_error_message() . '）。取消はしていません。');
+            }
         }
         return true;
     }

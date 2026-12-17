@@ -104,6 +104,28 @@ final class AttendanceRecordCalculator
         return PaidLeaveCheck::month_label($year_month) . 'の勤怠はすでに提出されているため、この日の申請は受け付けられません。先に勤怠を差し戻してもらってください。';
     }
 
+    /**
+     * 管理者取消（5l-2）で残業の承認を元に戻したあとの値。自分が足した分だけ引き、0 以下なら承認なしに戻す。
+     * 今の記録が足した分より少ない（決裁のあとで書き換えられた）ときは null（取消を止める）。
+     *
+     * @param array<string, mixed>|null $current 今の wp_daily_attendance の行
+     * @return array{overtime_approved:int, overtime_approved_minutes:?int}|null
+     */
+    public static function subtract_overtime(?array $current, int $added_minutes): ?array
+    {
+        if ($current === null || (int) ($current['overtime_approved'] ?? 0) !== 1) {
+            return null;
+        }
+        $now = (int) ($current['overtime_approved_minutes'] ?? 0);
+        if ($now < $added_minutes) {
+            return null;
+        }
+        $left = $now - $added_minutes;
+        return $left > 0
+            ? ['overtime_approved' => 1, 'overtime_approved_minutes' => $left]
+            : ['overtime_approved' => 0, 'overtime_approved_minutes' => null];
+    }
+
     /** @return array<int, string> */
     private static function remove_lines(string $note, int $approval_id): array
     {

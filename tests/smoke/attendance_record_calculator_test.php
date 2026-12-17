@@ -28,4 +28,9 @@ t('元に戻す記録（行あり）', $s, ['version' => 1, 'type' => 'overtime'
 $s = json_decode(C::rollback_snapshot('late_early', '2026-12-24', null, ['note' => 'y'], null), true);
 t('元に戻す記録（行なし）', [$s['existed'], $s['previous'], $s['added_minutes']], [false, ['overtime_approved' => 0, 'overtime_approved_minutes' => null, 'note' => null], null]);
 t('提出済みのメッセージ', [C::locked_month_message('2026-12'), C::locked_month_message(null)], ['2026年12月度の勤怠はすでに提出されているため、この日の申請は受け付けられません。先に勤怠を差し戻してもらってください。', null]);
+
+// 5l-2 管理者取消で残業を引く
+t('取消：残りがあれば承認のまま', C::subtract_overtime(['overtime_approved' => '1', 'overtime_approved_minutes' => '270'], 150), ['overtime_approved' => 1, 'overtime_approved_minutes' => 120]);
+t('取消：0になれば承認なし', C::subtract_overtime(['overtime_approved' => '1', 'overtime_approved_minutes' => '120'], 120), ['overtime_approved' => 0, 'overtime_approved_minutes' => null]);
+t('取消：書き換えられていれば null', [C::subtract_overtime(null, 60), C::subtract_overtime(['overtime_approved' => '0', 'overtime_approved_minutes' => null], 60), C::subtract_overtime(['overtime_approved' => '1', 'overtime_approved_minutes' => '30'], 60)], [null, null, null]);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

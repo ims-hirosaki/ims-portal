@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace IMS\Module\Approval;
 
 use IMS\Module\Attendance\BusinessRepository;
+use IMS\Support\Capabilities;
 use IMS\Support\UserRepository;
 
 if (!defined('ABSPATH')) {
@@ -19,6 +20,7 @@ if (!defined('ABSPATH')) {
  * 5f-2：提出。必須まで含めて入力を見て、提出時点の承認者を決めて固定し（'_route_snapshot'）、審査中にする。
  * 5h ：承認者の決裁（承認・差し戻し・却下）。操作できるのは現在のステップの承認者だけ。
  * 5g ：差し戻された申請の再提出（種類は変えられない。承認者は再提出の時点で決め直す）と取り下げ。
+ * 5l-2：管理者取消（cancel）。
  * 5j-2：提出前に ims_approval_submit_check で他のデータとの食い違いを見る（有給と勤怠。PaidLeaveGuard）。
  */
 final class ApprovalService
@@ -294,6 +296,52 @@ final class ApprovalService
             $decision['log_action'] === 'step_approved' ? ApprovalRouteResolver::approver_at((array) $steps, $decision['current_step']) : null
         );
         return ['status' => $decision['status'], 'current_step' => $decision['current_step']];
+    }
+
+    /**
+     * 管理者取消（§3.2・§4.2・§5.3。5l-2）。人事管理担当者以上が、決裁完了の申請だけ取り消せる。理由は必須。
+     * 勤怠に反映した内容は、決裁完了のときの記録（'_rollback_snapshot'）で元に戻す（ApprovalRepository::apply_cancel）。
+     *
+     * @return true|\WP_Error
+     */
+    public static function cancel(int $actor_id, int $approval_id, string $comment)
+    {
+        $row = ApprovalRepository::find($approval_id);
+        if ($row === null || (string) $row['status'] === ApprovalStateMachine::DRAFT) {
+            return new \WP_Error('not_found', '申請が見つかりません。');
+        }
+        $comment = trim($comment);
+        if (mb_strlen($comment) > self::COMMENT_MAX) {
+            $msg = '取消の理由は' . self::COMMENT_MAX . '文字以内で入力してください。';
+            return new \WP_Error('validation', $msg, ['errors' => ['comment' => $msg]]);
+        }
+        $decision = ApprovalStateMachine::decide(
+            ApprovalStateMachine::CANCEL,
+            ['status' => (string) $row['status'], 'current_step' => (int) $row['current_step'], 'total_steps' => (int) $row['total_steps'], 'applicant_id' => (int) $row['user_id']],
+            $actor_id,
+            null,
+            Capabilities::can_manage_masters(),
+            $comment
+        );
+        if (!$decision['ok']) {
+            if ($decision['code'] === 'comment_required') {
+                return new \WP_Error('validation', '取消の理由を入力してください。', ['errors' => ['comment' => '取消の理由を入力してください。']]);
+            }
+            return new \WP_Error($decision['code'] === 'forbidden' ? 'forbidden' : 'invalid_status', $decision['message']);
+        }
+
+        $result = ApprovalRepository::apply_cancel($approval_id, $actor_id, $comment);
+        if (is_wp_error($result)) {
+            return $result;
+        }
+        /**
+         * 管理者取消が終わった（5l-3 で申請者への通知に使う）。
+         *
+         * @param int $id 申請ID
+         * @param int $actor_id 取り消した人
+         */
+        do_action('ims_approval_cancelled', $approval_id, $actor_id);
+        return true;
     }
 
     /**

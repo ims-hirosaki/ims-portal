@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
  * ・上部のサマリー（承認待ち（全社）・差し戻し中・今月決裁完了・管理者取消）
  * ・フィルタ（申請の種類・ステータス・申請者・対象期間）と一覧（50件ずつ）
  * ・詳細（申請内容・承認ルート・承認ログ・勤怠への反映内容）
- * 管理者取消（confirmed → cancelled とロールバック）は 5l-2 でこの画面に足す。
+ * 5l-2：決裁完了の申請の詳細に「管理者取消」（理由は必須。勤怠に反映した内容を元に戻す）。
  * 権限：ims_manage_masters（人事管理担当者以上。§5.3「hr_admin / administrator」）。
  * 下書きは本人だけのものなので出さない。
  */
@@ -26,11 +26,14 @@ final class AdminApprovalsPage
 {
     public const MENU_SLUG = 'ims-approvals';
     private const CAP      = 'ims_manage_masters';
+    private const NONCE    = 'ims_cancel_approval';
+    private const NOTICE   = 'ims_apadm_notice_';
 
     public static function init(): void
     {
         add_action('admin_menu', [self::class, 'register_menu'], 12);
         add_action('admin_enqueue_scripts', [self::class, 'enqueue']);
+        add_action('admin_post_ims_cancel_approval', [self::class, 'handle_cancel']);
     }
 
     public static function register_menu(): void
@@ -55,6 +58,37 @@ final class AdminApprovalsPage
         // 詳細は申請・承認画面と同じ部品（ApprovalViewParts）で描くので、その見た目も読む（.ap-wrap 配下だけに効く）。
         wp_enqueue_style('ims-approval', IMS_PORTAL_URL . 'assets/css/approval.css', ['ims-portal-tokens'], IMS_PORTAL_VERSION);
         wp_enqueue_style('ims-approval-admin', IMS_PORTAL_URL . 'assets/css/approval-admin.css', ['ims-admin', 'ims-approval'], IMS_PORTAL_VERSION);
+        wp_enqueue_script('ims-approval-admin', IMS_PORTAL_URL . 'assets/js/approval-admin.js', [], IMS_PORTAL_VERSION, true);
+    }
+
+    /** 管理者取消（5l-2）。結果は一度だけ出すお知らせに入れて、詳細画面へ戻す。 */
+    public static function handle_cancel(): void
+    {
+        if (!current_user_can(self::CAP)) {
+            wp_die(esc_html__('この操作を行う権限がありません。', 'ims-portal'), '', ['response' => 403]);
+        }
+        check_admin_referer(self::NONCE);
+        $id      = (int) ($_POST['id'] ?? 0);
+        $comment = sanitize_textarea_field(wp_unslash((string) ($_POST['comment'] ?? '')));
+        $result  = ApprovalService::cancel(get_current_user_id(), $id, $comment);
+        $notice  = is_wp_error($result)
+            ? ['ok' => false, 'message' => $result->get_error_message(), 'comment' => $comment]
+            : ['ok' => true, 'message' => '申請番号 ' . $id . ' を取り消しました。勤怠に反映していた内容は元に戻しました。'];
+        set_transient(self::NOTICE . get_current_user_id(), $notice, 5 * MINUTE_IN_SECONDS);
+        wp_safe_redirect(self::url(['id' => $id]));
+        exit;
+    }
+
+    /** @return array{ok: bool, message: string, comment?: string}|null */
+    private static function take_notice(): ?array
+    {
+        $key    = self::NOTICE . get_current_user_id();
+        $notice = get_transient($key);
+        if (!is_array($notice)) {
+            return null;
+        }
+        delete_transient($key);
+        return $notice;
     }
 
     public static function url(array $args = []): string
@@ -210,15 +244,21 @@ final class AdminApprovalsPage
         $logs     = ApprovalRepository::logs_for([$id])[$id] ?? [];
         $form_key = ApprovalFormDefinition::form_key((string) $row['type_code']);
         $applicant = ApprovalViewParts::user_name((int) $row['user_id']);
-        $lines    = ApprovalAdminPresenter::snapshot_lines(ApprovalRepository::rollback_snapshot($id));
+        $snapshot = ApprovalRepository::rollback_snapshot($id);
+        $lines    = ApprovalAdminPresenter::snapshot_lines($snapshot);
         $year     = current_time('Y');
+        $notice   = self::take_notice();
         ?>
+        <?php if ($notice !== null) : ?>
+            <div class="notice <?php echo $notice['ok'] ? 'notice-success' : 'notice-error'; ?> is-dismissible"><p><?php echo nl2br(esc_html($notice['message'])); ?></p></div>
+        <?php endif; ?>
         <h1><?php echo esc_html($applicant); ?> さんの<?php echo esc_html((string) $row['type_name']); ?>（申請番号 <?php echo esc_html((string) $id); ?>）</h1>
         <div class="ap-wrap ims-apadm-detail">
             <p class="ap-review-head-meta">
                 <?php ApprovalViewParts::status_badge($status); ?>
                 <?php if ($row['submitted_at']) : ?><span><?php echo esc_html(mysql2date('Y年n月j日 H:i', (string) $row['submitted_at'])); ?> 提出</span><?php endif; ?>
                 <?php if ($row['confirmed_at']) : ?><span><?php echo esc_html(mysql2date('Y年n月j日 H:i', (string) $row['confirmed_at'])); ?> 決裁完了</span><?php endif; ?>
+                <?php if (!empty($row['cancelled_at'])) : ?><span><?php echo esc_html(mysql2date('Y年n月j日 H:i', (string) $row['cancelled_at']) . ' ' . ApprovalViewParts::user_name((int) $row['cancelled_by']) . ' さんが取消'); ?></span><?php endif; ?>
             </p>
 
             <?php ApprovalViewParts::decision_alert($status, ApprovalHistoryPresenter::last_decision($logs, $status), false); ?>
@@ -234,7 +274,7 @@ final class AdminApprovalsPage
                 <?php ApprovalViewParts::log(ApprovalHistoryPresenter::log_entries($logs), 0); ?>
             <?php endif; ?>
 
-            <h2 class="ap-hist-h">勤怠への反映</h2>
+            <h2 class="ap-hist-h"><?php echo $status === ApprovalStateMachine::CANCELLED && $lines !== [] ? '勤怠への反映（取消で元に戻しました）' : '勤怠への反映'; ?></h2>
             <?php if ($lines === []) : ?>
                 <p class="ims-apadm-none">この申請で勤怠に反映した内容はありません。</p>
             <?php else : ?>
@@ -244,7 +284,45 @@ final class AdminApprovalsPage
                     <?php endforeach; ?>
                 </ul>
             <?php endif; ?>
+
+            <?php if ($status === ApprovalStateMachine::CONFIRMED) :
+                self::render_cancel_form($id, ApprovalAdminPresenter::cancel_effects($snapshot), $notice !== null && !$notice['ok'] ? (string) ($notice['comment'] ?? '') : '');
+            endif; ?>
         </div>
+        <?php
+    }
+
+    /**
+     * 管理者取消のフォーム（§5.3「取消前に影響範囲を表示」「理由入力必須」）。
+     *
+     * @param array<int, string> $effects
+     */
+    private static function render_cancel_form(int $id, array $effects, string $comment): void
+    {
+        ?>
+        <section class="ims-apadm-cancel" aria-labelledby="ims-apadm-cancel-h">
+            <h2 class="ap-hist-h" id="ims-apadm-cancel-h">この申請を取り消す</h2>
+            <p>決裁が終わった申請を、管理者の判断で取り消します。取り消した申請は元に戻せません。</p>
+            <?php if ($effects !== []) : ?>
+                <p>取り消すと、次のことを自動で行います。</p>
+                <ul class="ims-apadm-lines">
+                    <?php foreach ($effects as $effect) : ?>
+                        <li><?php echo esc_html($effect); ?></li>
+                    <?php endforeach; ?>
+                </ul>
+                <p class="ims-note">その月の勤怠がすでに提出されているときや、決裁のあとで勤怠を書き換えたときは、取り消せません（理由を画面に出します）。</p>
+            <?php else : ?>
+                <p class="ims-note">この申請で勤怠に反映した内容はないので、申請の状態だけを「管理者取消」にします。</p>
+            <?php endif; ?>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-ims-confirm="申請番号 <?php echo esc_attr((string) $id); ?> を取り消します。よろしいですか？">
+                <input type="hidden" name="action" value="ims_cancel_approval">
+                <input type="hidden" name="id" value="<?php echo esc_attr((string) $id); ?>">
+                <?php wp_nonce_field(self::NONCE); ?>
+                <label for="ims-apadm-cancel-comment" class="ims-apadm-cancel-label">取消の理由（必須。申請者にも伝わります）</label>
+                <textarea id="ims-apadm-cancel-comment" name="comment" rows="3" required maxlength="<?php echo esc_attr((string) ApprovalService::COMMENT_MAX); ?>"><?php echo esc_textarea($comment); ?></textarea>
+                <p><button type="submit" class="button ims-apadm-cancel-btn">取り消す</button></p>
+            </form>
+        </section>
         <?php
     }
 }

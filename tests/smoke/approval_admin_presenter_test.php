@@ -30,4 +30,10 @@ t('残業の反映内容', P::snapshot_lines(RC::rollback_snapshot('overtime', '
 t('遅刻の反映内容', P::snapshot_lines(RC::rollback_snapshot('late_early', '2027-03-23', null, ['note' => "メモ\n[申請番号17] 遅刻（予定 10:00）"], null)),
   ['3月23日（火）：勤怠のメモに「[申請番号17] 遅刻（予定 10:00）」を書きました']);
 t('記録が無い・壊れていれば空', [P::snapshot_lines(null), P::snapshot_lines('x'), P::snapshot_lines('{"type":"business_trip"}')], [[], [], []]);
+
+// 5l-2
+t('連携の印：取消', [P::linkage_label(true, 'cancelled'), P::linkage_label(false, 'cancelled')], ['勤怠を元に戻し済み', '']);
+t('取消で戻す内容：有給', count(P::cancel_effects('{"type":"paid_leave"}')), 3);
+t('取消で戻す内容：残業・遅刻早退', [P::cancel_effects('{"type":"overtime"}'), P::cancel_effects('{"type":"late_early"}')], [['勤怠の残業の承認の記録から、この申請の時間を引きます'], ['勤怠のメモから、この申請の行を消します']]);
+t('取消で戻す内容：記録なし', [P::cancel_effects(null), P::cancel_effects('x'), P::cancel_effects('{"type":"business_trip"}')], [[], [], []]);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

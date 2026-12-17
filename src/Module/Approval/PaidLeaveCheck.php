@@ -216,6 +216,63 @@ final class PaidLeaveCheck
         ], JSON_UNESCAPED_UNICODE);
     }
 
+    /**
+     * 管理者取消（5l-2）で有給の書き換えを元に戻す計画。決裁のあとで勤怠が書き換えられた日があれば conflicts に入れる
+     * （そのまま戻すと手で直した内容が消えるため、取消を止める）。
+     *
+     * @param array<string, mixed>                     $snapshot '_rollback_snapshot' を json_decode したもの
+     * @param array<string, array<string, mixed>|null> $current  'Y-m-d' => 今の wp_daily_attendance の行（無ければ null）
+     * @return array{restore:array<int, array{date:string, flag:string, minutes:?int}>, conflicts:array<int, string>}
+     */
+    public static function rollback_plan(array $snapshot, array $current): array
+    {
+        $applied = (string) ($snapshot['applied_flag'] ?? '');
+        $minutes = isset($snapshot['applied_minutes']) ? (int) $snapshot['applied_minutes'] : null;
+        $restore = [];
+        $conflicts = [];
+        foreach ((array) ($snapshot['days'] ?? []) as $day) {
+            $date = (string) ($day['date'] ?? '');
+            $now  = $current[$date] ?? null;
+            $now_flag    = $now !== null ? (string) $now['attendance_flag'] : AttendanceFlagCalculator::NONE;
+            $now_minutes = ($now !== null && $now['hourly_leave_minutes'] !== null) ? (int) $now['hourly_leave_minutes'] : null;
+            if ($now_flag !== $applied || ($applied === AttendanceFlagCalculator::HOURLY_LEAVE && $now_minutes !== $minutes)) {
+                $conflicts[] = self::date_label($date) . ' 今は「' . AttendanceFlagCalculator::label($now_flag) . ($now_minutes !== null ? '・' . $now_minutes . '分' : '') . '」';
+                continue;
+            }
+            $restore[] = [
+                'date'    => $date,
+                'flag'    => (string) ($day['flag'] ?? AttendanceFlagCalculator::NONE),
+                'minutes' => isset($day['hourly_leave_minutes']) ? (int) $day['hourly_leave_minutes'] : null,
+            ];
+        }
+        return ['restore' => $restore, 'conflicts' => $conflicts];
+    }
+
+    /** @param array<int, string> $conflicts rollback_plan() の conflicts */
+    public static function changed_after_message(array $conflicts): ?string
+    {
+        if ($conflicts === []) {
+            return null;
+        }
+        return '決裁のあとで勤怠が書き換えられている日があります：' . implode('、', $conflicts) . '。勤怠を確認してから取り消してください。';
+    }
+
+    /** @param array<int, string> $locked_months */
+    public static function cancel_locked_message(array $locked_months): ?string
+    {
+        if ($locked_months === []) {
+            return null;
+        }
+        return implode('、', array_map([self::class, 'month_label'], $locked_months))
+            . 'の勤怠はすでに提出されているため、勤怠を元に戻せません。先に勤怠を差し戻してから取り消してください。';
+    }
+
+    /** @param array<int, string> $reasons */
+    public static function cancel_block_message(array $reasons): ?string
+    {
+        return $reasons === [] ? null : 'この申請は取り消せません。' . implode(' ', $reasons);
+    }
+
     private static function parse(string $date): ?\DateTimeImmutable
     {
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {

@@ -52,4 +52,22 @@ t('元に戻す記録', $snap, ['version' => 1, 'type' => 'paid_leave', 'applied
   ['date' => '2026-12-25', 'existed' => true, 'flag' => 'none', 'hourly_leave_minutes' => null],
   ['date' => '2026-12-26', 'existed' => true, 'flag' => 'hourly_leave', 'hourly_leave_minutes' => 60],
 ]]);
+
+// 5l-2 管理者取消の計画
+$full = ['version' => 1, 'type' => 'paid_leave', 'applied_flag' => 'paid_leave', 'applied_minutes' => null, 'days' => [
+  ['date' => '2027-02-10', 'existed' => false, 'flag' => 'none', 'hourly_leave_minutes' => null],
+  ['date' => '2027-02-11', 'existed' => true, 'flag' => 'hourly_leave', 'hourly_leave_minutes' => 60],
+]];
+$row = fn(string $flag, $min = null) => ['attendance_flag' => $flag, 'hourly_leave_minutes' => $min];
+t('取消：決裁のときのままなら全部戻す', P::rollback_plan($full, ['2027-02-10' => $row('paid_leave'), '2027-02-11' => $row('paid_leave')]),
+  ['restore' => [['date' => '2027-02-10', 'flag' => 'none', 'minutes' => null], ['date' => '2027-02-11', 'flag' => 'hourly_leave', 'minutes' => 60]], 'conflicts' => []]);
+$plan = P::rollback_plan($full, ['2027-02-10' => $row('paid_leave'), '2027-02-11' => $row('holiday_work')]);
+t('取消：書き換えられた日は食い違い', [count($plan['restore']), $plan['conflicts']], [1, ['2月11日（木） 今は「' . \IMS\Module\Attendance\AttendanceFlagCalculator::label('holiday_work') . '」']]);
+t('取消：行が消えていれば食い違い', count(P::rollback_plan($full, ['2027-02-10' => null, '2027-02-11' => $row('paid_leave')])['conflicts']), 1);
+$hourly = ['type' => 'paid_leave', 'applied_flag' => 'hourly_leave', 'applied_minutes' => 90, 'days' => [['date' => '2027-02-16', 'existed' => true, 'flag' => 'none', 'hourly_leave_minutes' => null]]];
+t('取消：時間休は分も同じなら戻す', P::rollback_plan($hourly, ['2027-02-16' => $row('hourly_leave', '90')])['conflicts'], []);
+t('取消：時間休の分が変わっていれば食い違い', P::rollback_plan($hourly, ['2027-02-16' => $row('hourly_leave', '60')])['conflicts'], ['2月16日（火） 今は「' . \IMS\Module\Attendance\AttendanceFlagCalculator::label('hourly_leave') . '・60分」']);
+t('取消：食い違いのメッセージ', [P::changed_after_message([]), P::changed_after_message(['a', 'b'])], [null, '決裁のあとで勤怠が書き換えられている日があります：a、b。勤怠を確認してから取り消してください。']);
+t('取消：提出済みのメッセージ', [P::cancel_locked_message([]), P::cancel_locked_message(['2027-02'])], [null, '2027年2月度の勤怠はすでに提出されているため、勤怠を元に戻せません。先に勤怠を差し戻してから取り消してください。']);
+t('取消：まとめ', [P::cancel_block_message([]), P::cancel_block_message(['A', 'B'])], [null, 'この申請は取り消せません。A B']);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

@@ -596,6 +596,52 @@ final class ApprovalRepository
         return $wpdb->insert($m, ['approval_id' => $approval_id, 'meta_key' => '_rollback_snapshot', 'meta_value' => $json]) !== false;
     }
 
+    /**
+     * 管理者取消（§3.2・§4.2。5l-2）。決裁完了の申請だけ、取消・ログ・勤怠の巻き戻しを1つのトランザクションで。
+     * 巻き戻しは `ims_approval_cancel_linkage` フィルタ（PaidLeaveGuard・AttendanceRecordLinkage）が行う。true 以外なら全体を取り消す。
+     *
+     * @return true|\WP_Error
+     */
+    public static function apply_cancel(int $id, int $actor_id, string $comment)
+    {
+        global $wpdb;
+        $a = Schema::approvals_table();
+        DbTransaction::begin();
+        $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$a} WHERE id = %d FOR UPDATE", $id), ARRAY_A);
+        if (!is_array($row) || (string) $row['status'] !== ApprovalStateMachine::CONFIRMED) {
+            DbTransaction::rollback();
+            return new \WP_Error('invalid_status', 'この申請はすでに状態が変わっています。画面を開き直してください。');
+        }
+        $now = current_time('mysql');
+        $ok = $wpdb->query($wpdb->prepare(
+            "UPDATE {$a} SET status = %s, cancelled_at = %s, cancelled_by = %d, updated_at = %s WHERE id = %d",
+            ApprovalStateMachine::CANCELLED,
+            $now,
+            $actor_id,
+            $now,
+            $id
+        )) !== false && self::insert_log($id, (int) $row['current_step'], $actor_id, 'cancelled', $comment);
+        if (!$ok) {
+            DbTransaction::rollback();
+            return new \WP_Error('db_error', '保存に失敗しました。もう一度お試しください。');
+        }
+        /**
+         * 管理者取消の巻き戻し（§4.2①）。トランザクションの中で呼ぶ。失敗したら WP_Error を返す。
+         *
+         * @param true|\WP_Error $result
+         * @param array $approval 取消直前の wp_approvals の行
+         */
+        $restored = apply_filters('ims_approval_cancel_linkage', true, $row);
+        if ($restored !== true) {
+            DbTransaction::rollback();
+            return $restored instanceof \WP_Error ? $restored : new \WP_Error('linkage_failed', '勤怠を元に戻す処理に失敗したため、取消をやめました。管理者に連絡してください。');
+        }
+        if (!DbTransaction::commit()) {
+            return new \WP_Error('linkage_failed', '勤怠を元に戻す処理に失敗したため、取消をやめました。管理者に連絡してください。');
+        }
+        return true;
+    }
+
     /** 承認ログを1行書く（§6.5。削除しない）。時刻はサイトの時刻。 */
     private static function insert_log(int $approval_id, int $step_order, int $actor_id, string $action, ?string $comment): bool
     {

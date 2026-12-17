@@ -68,7 +68,11 @@ final class ApprovalAdminPresenter
         if (!$has_snapshot) {
             return '';
         }
-        return $status === ApprovalStateMachine::CONFIRMED ? '勤怠に反映済み' : '';
+        return match ($status) {
+            ApprovalStateMachine::CONFIRMED => '勤怠に反映済み',
+            ApprovalStateMachine::CANCELLED => '勤怠を元に戻し済み',
+            default                         => '',
+        };
     }
 
     /**
@@ -106,6 +110,27 @@ final class ApprovalAdminPresenter
             return [$date . '：勤怠のメモに「' . (string) end($lines) . '」を書きました'];
         }
         return [];
+    }
+
+    /**
+     * 管理者取消で元に戻す内容（取消の前に見せる。§5.3。5l-2）。勤怠に反映していなければ空配列。
+     *
+     * @return array<int, string>
+     */
+    public static function cancel_effects(?string $json): array
+    {
+        $s    = is_string($json) ? json_decode($json, true) : null;
+        $type = is_array($s) ? (string) ($s['type'] ?? '') : '';
+        return match ($type) {
+            ApprovalTypeCatalog::PAID_LEAVE => [
+                '勤怠のフラグを、決裁の前の状態に戻します',
+                '有給の日に自動で割り当てた事業別時間を消します',
+                '有給で0円にした通勤の交通費を、元の金額に計算し直します',
+            ],
+            ApprovalTypeCatalog::OVERTIME   => ['勤怠の残業の承認の記録から、この申請の時間を引きます'],
+            ApprovalTypeCatalog::LATE_EARLY => ['勤怠のメモから、この申請の行を消します'],
+            default                         => [],
+        };
     }
 
     /** 90 → '1時間30分'、120 → '2時間'、45 → '45分'。 */
