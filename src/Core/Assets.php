@@ -50,6 +50,14 @@ final class Assets
             IMS_PORTAL_VERSION
         );
 
+        // ヘッダーの🔔の件数（5p）。共有の portal.css は変更せず別ファイルにする。
+        wp_enqueue_style(
+            'ims-portal-bell',
+            IMS_PORTAL_URL . 'assets/css/bell.css',
+            ['ims-portal-layout'],
+            IMS_PORTAL_VERSION
+        );
+
         // タイルバッジの色の出し分け（3m）。共有の portal.css は変更せず別ファイルにする。
         wp_enqueue_style(
             'ims-portal-tile-badge',

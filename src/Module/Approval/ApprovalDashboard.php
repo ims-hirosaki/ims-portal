@@ -90,6 +90,11 @@ final class ApprovalDashboard
             $summary['badge_count'] = [];
         }
         $summary['badge_count']['approval'] = ApprovalDashboardCalculator::badge_total($c);
+        // 🔔を押したときに開く画面（00 §3.3。差し戻し → 申請履歴、承認待ちだけ → 承認待ち。打刻漏れより先）
+        $summary['badge_links']['approval'] = [
+            'url'   => ApprovalPage::url(['tab' => $c['returned'] > 0 ? 'history' : 'review']),
+            'order' => 10,
+        ];
 
         // 承認者向けウィジェット（§5.3。承認者でない人の分はコアの SummaryAggregator が外す）
         if (user_can($user_id, 'ims_approve')) {

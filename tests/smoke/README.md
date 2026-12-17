@@ -91,4 +91,5 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/approval_dashboard_test.php` | 5o-1・5o-2 ダッシュボードへの稟議の寄与（実DB。`ApprovalDashboard`）：承認待ちは現在のステップの承認者だけ・差し戻しは本人の分・summary と🔔の数・タイル・退職者には出さない・承認者にだけ承認待ち一覧（他のモジュールのウィジェットは残す） |
 | `paid_leave_travel_notice_calculator_test.php` | 5o-3 有給で通勤交通費を0円にしたお知らせ（`PaidLeaveTravelNoticeCalculator`）：本文（古い順・6日以上は「ほか N 日」）・同じ申請はまとめる・上限20件・消す・壊れた保存値 |
 | `db/paid_leave_travel_notice_test.php` | 5o-3 有給で通勤交通費を0円にしたお知らせ（実DB。`PaidLeaveTravelNotice`）：決裁の連動の間だけ集める・最終承認で本人に足す・決裁が戻ったら残らない・途中の承認では足さない・管理者取消と「確認しました」で消す |
+| `badge_response_test.php` | 5p ヘッダーの🔔（`SummaryAggregator::badge_response`）：件数は合計・開く画面は件数のあるキーのうち order の小さいもの・0件なら開く画面なし・壊れた寄与は無視 |
 | `db/approval_receipt_test.php` | 5m-1 経費精算の領収書（実DB。`ApprovalService`・`ReceiptStore`）：アップロードした本人だけが付けられる・付けたら使い回せない・差し替え・再提出では付いているものを使える・上限の設定 |

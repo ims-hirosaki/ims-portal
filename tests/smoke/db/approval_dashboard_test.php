@@ -50,6 +50,7 @@ t('本人：差し戻し2件', D::counts(10), ['pending' => 0, 'returned' => 2])
 $s = D::contribute_summary(['badge_count' => ['timecard' => 1]], 20);
 t('summary に寄与（🔔は他のモジュールと並べる）', [$s['badge_count'], $s['pending_approvals'], $s['returned_approvals']], [['timecard' => 1, 'approval' => 2], 2, 0]);
 t('承認者には承認待ち一覧（提出の古い順）', [$s['approver_widgets']['pending_list']['total'], array_column($s['approver_widgets']['pending_list']['items'], 'applicant'), $s['approver_widgets']['pending_list']['items'][0]['url']], [2, ['社員10', '社員11'], 'https://portal/approval/?tab=review&id=' . $s['approver_widgets']['pending_list']['items'][0]['id']]);
+t('🔔を押したら開く画面（承認待ちだけ → 承認待ち、差し戻しあり → 申請履歴）', [$s['badge_links']['approval'], D::contribute_summary([], 10)['badge_links']['approval']['url']], [['url' => 'https://portal/approval/?tab=review', 'order' => 10], 'https://portal/approval/?tab=history']);
 t('他のモジュールのウィジェットは残す', D::contribute_summary(['approver_widgets' => ['team_today' => [1]]], 30)['approver_widgets']['team_today'], [1]);
 t('承認者でない人には一覧を足さない', array_key_exists('approver_widgets', D::contribute_summary([], 10)), false);
 t('summary：未ログインは触らない', D::contribute_summary([], 0), []);
