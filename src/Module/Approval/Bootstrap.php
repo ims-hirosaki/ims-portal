@@ -16,6 +16,7 @@ if (!defined('ABSPATH')) {
  * 5c：承認者の並びの決定（ApprovalRouteResolver）とステータス遷移・操作の権限の判定（ApprovalStateMachine）。
  *     どちらも純粋関数で、まだどこからも呼ばれない（5f 以降の画面・処理が使う）。
  * 5d：「社員管理 > 承認ルート設定」画面（AdminRoutesPage・RouteEditCalculator・RouteRepository。administrator のみ）。
+ * 5e：「ポータル設定 > 稟議の設定」画面の「申請の種類」ブロック（AdminSettingsPage・TypeEditCalculator・TypeRepository。人事以上）。
  *
  * ims-portal.php の boot() から Bootstrap::init() を呼ぶ。
  */
@@ -28,6 +29,7 @@ final class Bootstrap
 
         if (is_admin()) {
             AdminRoutesPage::init(); // 社員管理 > 承認ルート設定（5d）
+            AdminSettingsPage::init(); // ポータル設定 > 稟議の設定（5e：申請の種類）
         }
     }
 }
