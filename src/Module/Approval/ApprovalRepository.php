@@ -403,6 +403,98 @@ final class ApprovalRepository
         return is_array($rows) ? $rows : [];
     }
 
+    /**
+     * 稟議管理画面（§5.3。5l-1）の一覧。下書きは出さない（本人だけのもの）。提出日の新しい順。
+     * 対象期間は、申請の種類ごとの日付（有給の開始〜終了・対象日・出張の開始〜終了・手当の対象期間）が1日でも重なるもの。
+     *
+     * @param array{type_id:int, status:string, user_id:int, from:string, to:string} $f ApprovalAdminPresenter::filters() で整えたもの
+     * @return array{rows:array<int, array<string, mixed>>, total:int}
+     */
+    public static function admin_search(array $f, int $limit, int $offset): array
+    {
+        global $wpdb;
+        $m = Schema::meta_table();
+        $start = "COALESCE(ms.meta_value, mt.meta_value, mts.meta_value, mps.meta_value)";
+        $end   = "COALESCE(me.meta_value, mte.meta_value, mpe.meta_value, {$start})";
+        $from  = ' FROM ' . Schema::approvals_table() . ' a JOIN ' . Schema::types_table() . ' t ON t.id = a.approval_type_id'
+            . " LEFT JOIN {$m} ms ON ms.approval_id = a.id AND ms.meta_key = 'leave_start_date'"
+            . " LEFT JOIN {$m} me ON me.approval_id = a.id AND me.meta_key = 'leave_end_date'"
+            . " LEFT JOIN {$m} mt ON mt.approval_id = a.id AND mt.meta_key = 'target_date'"
+            . " LEFT JOIN {$m} mts ON mts.approval_id = a.id AND mts.meta_key = 'trip_start_date'"
+            . " LEFT JOIN {$m} mte ON mte.approval_id = a.id AND mte.meta_key = 'trip_end_date'"
+            . " LEFT JOIN {$m} mps ON mps.approval_id = a.id AND mps.meta_key = 'period_start'"
+            . " LEFT JOIN {$m} mpe ON mpe.approval_id = a.id AND mpe.meta_key = 'period_end'"
+            . " LEFT JOIN {$m} mr ON mr.approval_id = a.id AND mr.meta_key = '_rollback_snapshot'";
+        $where = ['a.status <> %s'];
+        $args  = [ApprovalStateMachine::DRAFT];
+        if ($f['type_id'] > 0) {
+            $where[] = 'a.approval_type_id = %d';
+            $args[]  = $f['type_id'];
+        }
+        if ($f['status'] !== '') {
+            $where[] = 'a.status = %s';
+            $args[]  = $f['status'];
+        }
+        if ($f['user_id'] > 0) {
+            $where[] = 'a.user_id = %d';
+            $args[]  = $f['user_id'];
+        }
+        if ($f['from'] !== '') {
+            $where[] = "{$end} >= %s";
+            $args[]  = $f['from'];
+        }
+        if ($f['to'] !== '') {
+            $where[] = "{$start} <= %s";
+            $args[]  = $f['to'];
+        }
+        $sql_where = ' WHERE ' . implode(' AND ', $where);
+
+        $total = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*)' . $from . $sql_where, $args));
+        $rows  = $wpdb->get_results($wpdb->prepare(
+            "SELECT a.*, t.type_name, t.type_code, (mr.meta_value IS NOT NULL) AS has_snapshot" . $from . $sql_where
+            . ' ORDER BY a.submitted_at DESC, a.id DESC LIMIT %d OFFSET %d',
+            array_merge($args, [$limit, $offset])
+        ), ARRAY_A);
+        return ['rows' => is_array($rows) ? $rows : [], 'total' => $total];
+    }
+
+    /**
+     * 稟議管理画面のサマリー（§5.3）。今月決裁完了は confirmed_at が [$month_from, $month_to) のもの（取消済みも数える）。
+     *
+     * @return array{pending:int, rejected:int, confirmed_this_month:int, cancelled:int}
+     */
+    public static function admin_summary(string $month_from, string $month_to): array
+    {
+        global $wpdb;
+        $a   = Schema::approvals_table();
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT SUM(status = %s) AS pending, SUM(status = %s) AS rejected,
+                    SUM(confirmed_at >= %s AND confirmed_at < %s) AS confirmed_this_month, SUM(status = %s) AS cancelled FROM {$a}",
+            ApprovalStateMachine::PENDING,
+            ApprovalStateMachine::REJECTED,
+            $month_from,
+            $month_to,
+            ApprovalStateMachine::CANCELLED
+        ), ARRAY_A);
+        return [
+            'pending'              => (int) ($row['pending'] ?? 0),
+            'rejected'             => (int) ($row['rejected'] ?? 0),
+            'confirmed_this_month' => (int) ($row['confirmed_this_month'] ?? 0),
+            'cancelled'            => (int) ($row['cancelled'] ?? 0),
+        ];
+    }
+
+    /** 決裁完了の連動で残した '_rollback_snapshot'（無ければ null）。 */
+    public static function rollback_snapshot(int $approval_id): ?string
+    {
+        global $wpdb;
+        $v = $wpdb->get_var($wpdb->prepare(
+            'SELECT meta_value FROM ' . Schema::meta_table() . " WHERE approval_id = %d AND meta_key = '_rollback_snapshot' ORDER BY id DESC LIMIT 1",
+            $approval_id
+        ));
+        return $v !== null ? (string) $v : null;
+    }
+
     /** 申請1件（種類の名前・コードつき）。 */
     public static function find_with_type(int $id): ?array
     {

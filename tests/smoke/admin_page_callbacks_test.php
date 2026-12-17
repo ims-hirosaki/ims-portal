@@ -13,10 +13,10 @@ function add_action(...$a) {} function add_submenu_page(...$a) {}
 foreach (['IMS\\Module\\User\\Auth\\AdminAuthSettingsPage' => null] as $c => $_) { if (!class_exists($c, false)) { eval('namespace IMS\\Module\\User\\Auth; final class AdminAuthSettingsPage { const PARENT_SLUG = "x"; }'); } }
 foreach (['ExpenseCalculator', 'AdminGasolinePricePage', 'AdminCalcRulesPage'] as $c) { require IMS_SMOKE_ROOT . "/src/Module/Travel/$c.php"; }
 eval('namespace IMS\\Module\\User; final class AdminUserListPage { const PARENT_SLUG = "y"; }');
-foreach (['ApprovalRouteResolver', 'RouteEditCalculator', 'RouteRepository', 'AdminRoutesPage', 'ApprovalTypeCatalog', 'TypeEditCalculator', 'TypeRepository', 'AdminSettingsPage'] as $c) { require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php"; }
+foreach (['ApprovalRouteResolver', 'RouteEditCalculator', 'RouteRepository', 'AdminRoutesPage', 'ApprovalTypeCatalog', 'TypeEditCalculator', 'TypeRepository', 'AdminSettingsPage', 'AdminApprovalsPage'] as $c) { require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php"; }
 $f = 0; function t($n, $a, $e) { global $f; if ($a === $e) { echo "OK  $n\n"; } else { $f++; echo "NG  $n: " . var_export($a, true) . ' != ' . var_export($e, true) . "\n"; } }
 
-foreach (['IMS\\Module\\Travel\\AdminGasolinePricePage', 'IMS\\Module\\Travel\\AdminCalcRulesPage', 'IMS\\Module\\Approval\\AdminRoutesPage', 'IMS\\Module\\Approval\\AdminSettingsPage'] as $class) {
+foreach (['IMS\\Module\\Travel\\AdminGasolinePricePage', 'IMS\\Module\\Travel\\AdminCalcRulesPage', 'IMS\\Module\\Approval\\AdminRoutesPage', 'IMS\\Module\\Approval\\AdminSettingsPage', 'IMS\\Module\\Approval\\AdminApprovalsPage'] as $class) {
     try {
         $class::render('');   // WordPress がメニューの画面を呼ぶときの形
         $r = 'rendered';

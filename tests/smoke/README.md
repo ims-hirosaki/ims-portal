@@ -78,3 +78,5 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/paid_leave_linkage_test.php` | 5j-3 有給の決裁完了で勤怠に反映（実DB。`PaidLeaveGuard::filter_confirm_linkage`）：区分ごとのフラグ・全日・元に戻す記録／別のフラグ・法定休日・提出済みは決裁させない／途中の失敗で全部戻る |
 | `attendance_record_calculator_test.php` | 5k 遅刻・早退／残業の記録の計算（`AttendanceRecordCalculator`）：残業の分・同じ日の合計・メモの追記と削除・元に戻す記録 |
 | `db/attendance_record_linkage_test.php` | 5k 遅刻・早退／残業の決裁完了で勤怠に記録（実DB。`AttendanceRecordLinkage`）：行が無ければ作る・労働時間は触らない・提出済みの月度は申請も決裁も不可・失敗したら全部戻る |
+| `approval_admin_presenter_test.php` | 5l-1 稟議管理画面の表示（`ApprovalAdminPresenter`）：フィルタの整え方・今月の範囲・勤怠への反映内容の文 |
+| `db/approval_admin_search_test.php` | 5l-1 稟議管理画面の一覧・サマリー（実DB。`ApprovalRepository::admin_search`・`admin_summary`）：下書きは出さない・種類／ステータス／申請者／対象期間で絞る・ページ送り |

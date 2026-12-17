@@ -1,0 +1,33 @@
+<?php
+// コマンドライン専用（プラグインと一緒にサーバーへ配置されても、Webからは何もしない）
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
+define('IMS_SMOKE_ROOT', dirname(__DIR__, 2));
+define('ABSPATH', '/');
+foreach (['Attendance/AttendanceFlagCalculator', 'Attendance/HolidayCalendar', 'Approval/ApprovalStateMachine', 'Approval/ApprovalTypeCatalog', 'Approval/ApprovalFormDefinition', 'Approval/PaidLeaveCheck', 'Approval/AttendanceRecordCalculator', 'Approval/ApprovalAdminPresenter'] as $c) { require IMS_SMOKE_ROOT . "/src/Module/$c.php"; }
+use IMS\Module\Approval\ApprovalAdminPresenter as P;
+use IMS\Module\Approval\PaidLeaveCheck;
+use IMS\Module\Approval\AttendanceRecordCalculator as RC;
+$f = 0; function t($n, $a, $e) { global $f; if ($a === $e) { echo "OK  $n\n"; } else { $f++; echo "NG  $n: " . var_export($a, true) . ' != ' . var_export($e, true) . "\n"; } }
+
+t('フィルタ：指定なし', P::filters([], [1, 2]), ['type_id' => 0, 'status' => '', 'user_id' => 0, 'from' => '', 'to' => '', 'page' => 1]);
+t('フィルタ：正しい値', P::filters(['type_id' => '2', 'status' => 'confirmed', 'user_id' => '5', 'from' => '2026-12-01', 'to' => '2026-12-31', 'paged' => '3'], [1, 2]),
+  ['type_id' => 2, 'status' => 'confirmed', 'user_id' => 5, 'from' => '2026-12-01', 'to' => '2026-12-31', 'page' => 3]);
+t('フィルタ：知らない値は指定なし（下書きも選べない）', P::filters(['type_id' => '9', 'status' => 'draft', 'user_id' => '-1', 'from' => '2026-13-01', 'to' => 'x', 'paged' => '0'], [1, 2]),
+  ['type_id' => 0, 'status' => '', 'user_id' => 0, 'from' => '', 'to' => '', 'page' => 1]);
+t('フィルタ：期間が逆なら入れ替え', [P::filters(['from' => '2026-12-31', 'to' => '2026-12-01'], [])['from'], P::filters(['from' => '2026-12-31', 'to' => '2026-12-01'], [])['to']], ['2026-12-01', '2026-12-31']);
+t('フィルタ：配列が来ても壊れない', P::filters(['status' => ['x'], 'from' => ['y']], [])['status'], '');
+t('選べるステータスに下書きは無い', in_array('draft', P::statuses(), true), false);
+t('今月の範囲', P::month_range('2026-12-17'), ['from' => '2026-12-01 00:00:00', 'to' => '2027-01-01 00:00:00']);
+t('ページ数', [P::total_pages(0), P::total_pages(50), P::total_pages(51)], [1, 1, 2]);
+t('連携の印', [P::linkage_label(true, 'confirmed'), P::linkage_label(false, 'confirmed'), P::linkage_label(true, 'pending')], ['勤怠に反映済み', '', '']);
+t('時間の表示', [P::minutes_label(90), P::minutes_label(120), P::minutes_label(45)], ['1時間30分', '2時間', '45分']);
+
+t('有給の反映内容', P::snapshot_lines(PaidLeaveCheck::rollback_snapshot('paid_leave', null, ['2027-02-10' => null, '2027-02-11' => ['attendance_flag' => 'none', 'hourly_leave_minutes' => null]])),
+  ['2月10日（水）：勤怠を「有給」にしました（前は「フラグなし（通常出勤）」）', '2月11日（木）：勤怠を「有給」にしました（前は「フラグなし（通常出勤）」）']);
+t('時間休の反映内容', P::snapshot_lines(PaidLeaveCheck::rollback_snapshot('hourly_leave', 90, ['2027-02-16' => null])), ['2月16日（火）：勤怠を「時間休（1時間30分）」にしました（前は「フラグなし（通常出勤）」）']);
+t('残業の反映内容', P::snapshot_lines(RC::rollback_snapshot('overtime', '2027-03-22', ['overtime_approved' => 1, 'overtime_approved_minutes' => 120, 'note' => null], ['overtime_approved' => 1, 'overtime_approved_minutes' => 270], 150)),
+  ['3月22日（月）：残業の承認を記録しました（2時間30分。この日の合計 4時間30分）']);
+t('遅刻の反映内容', P::snapshot_lines(RC::rollback_snapshot('late_early', '2027-03-23', null, ['note' => "メモ\n[申請番号17] 遅刻（予定 10:00）"], null)),
+  ['3月23日（火）：勤怠のメモに「[申請番号17] 遅刻（予定 10:00）」を書きました']);
+t('記録が無い・壊れていれば空', [P::snapshot_lines(null), P::snapshot_lines('x'), P::snapshot_lines('{"type":"business_trip"}')], [[], [], []]);
+echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

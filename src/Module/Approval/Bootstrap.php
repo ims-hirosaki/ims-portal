@@ -40,6 +40,7 @@ final class Bootstrap
 
         if (is_admin()) {
             AdminRoutesPage::init(); // 社員管理 > 承認ルート設定（5d）
+            AdminApprovalsPage::init(); // 社員管理 > 稟議管理（5l-1）
             AdminSettingsPage::init(); // ポータル設定 > 稟議の設定（5e：申請の種類／5i：通知の設定）
         }
     }
