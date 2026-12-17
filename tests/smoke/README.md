@@ -71,3 +71,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/approval_history_test.php` | 5g 申請履歴（実DB）：差し戻しの再提出（ステップ1から・承認者を決め直す・種類は変えない）・取り下げ（審査中・差し戻しだけ・ログと一緒に）・履歴の読み出し |
 | `db/approval_decide_test.php` | 5h 決裁（実DB。`ApprovalService::decide`・`ApprovalRepository::apply_decision`）：現在の承認者だけ・差し戻し／却下はコメント必須・同時操作の防止・決裁完了の連動が失敗したら全部戻す・件数 |
 | `db/approval_notifier_test.php` | 5i 通知（実DB・送信は差し替え）：提出・承認・決裁完了・差し戻し・却下の宛先とルーム／未設定なら送らない／送信で例外が起きても業務処理は止めない |
+| `holiday_calendar_test.php` | 5j-1 休日の設定（`HolidayCalendar`・`HolidaySettings`）：法定休日・所定休日の判定、社員ごとの所定休日 |

@@ -1,0 +1,25 @@
+/**
+ * 勤怠管理 > 休日の設定（03 §2.4。Phase 5j-1）。.ims-holiday-settings 配下に限定する。
+ * 色は 07 デザイントークンを参照する。
+ */
+.ims-holiday-settings .ims-hs-section {
+  margin-top: 24px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  max-width: 960px;
+}
+.ims-holiday-settings .ims-hs-section > h2 { margin-top: 0; }
+.ims-holiday-settings .ims-hs-sub { font-weight: normal; font-size: 12px; }
+.ims-holiday-settings .ims-hs-warning { color: var(--gold); margin: 6px 0 0; }
+
+.ims-holiday-settings .ims-hs-days { display: flex; flex-wrap: wrap; gap: 4px 14px; border: 0; padding: 0; margin: 0; }
+.ims-holiday-settings .ims-hs-day { white-space: nowrap; }
+.ims-holiday-settings .ims-hs-day.is-legal { color: var(--sub); text-decoration: line-through; }
+
+.ims-holiday-settings .ims-hs-users td { vertical-align: middle; }
+.ims-holiday-settings .ims-hs-mode label { display: block; margin: 2px 0; }
+
+/* 「会社の標準どおり」の行は、曜日の選択を薄くする（保存時は無視される） */
+.ims-holiday-settings .ims-hs-users tr:has(input[value="standard"]:checked) .ims-hs-days { opacity: .4; }
