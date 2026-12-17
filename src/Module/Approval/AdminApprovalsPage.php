@@ -74,7 +74,7 @@ final class AdminApprovalsPage
         $result   = ApprovalService::cancel(get_current_user_id(), $id, $comment);
         $notice   = is_wp_error($result)
             ? ['ok' => false, 'message' => $result->get_error_message(), 'comment' => $comment]
-            : ['ok' => true, 'message' => '申請番号 ' . $id . ' を取り消しました。' . ($restored ? '勤怠に反映していた内容は元に戻しました。' : '')];
+            : ['ok' => true, 'message' => '申請番号 ' . $id . ' を取り消しました。' . ($restored ? '勤怠や経費に反映していた内容は元に戻しました。' : '')];
         set_transient(self::NOTICE . get_current_user_id(), $notice, 5 * MINUTE_IN_SECONDS);
         wp_safe_redirect(self::url(['id' => $id]));
         exit;
@@ -201,7 +201,7 @@ final class AdminApprovalsPage
             <?php foreach ($result['rows'] as $row) :
                 $rid    = (int) $row['id'];
                 $status = (string) $row['status'];
-                $link   = ApprovalAdminPresenter::linkage_label((bool) (int) $row['has_snapshot'], $status);
+                $link   = ApprovalAdminPresenter::linkage_label((bool) (int) $row['has_snapshot'], $status, (string) $row['type_code']);
                 ?>
                 <tr>
                     <td><a href="<?php echo esc_url(self::url(['id' => $rid])); ?>"><?php echo esc_html((string) $rid); ?></a></td>
@@ -276,9 +276,10 @@ final class AdminApprovalsPage
                 <?php ApprovalViewParts::log(ApprovalHistoryPresenter::log_entries($logs), 0); ?>
             <?php endif; ?>
 
-            <h2 class="ap-hist-h"><?php echo $status === ApprovalStateMachine::CANCELLED && $lines !== [] ? '勤怠への反映（取消で元に戻しました）' : '勤怠への反映'; ?></h2>
+            <?php $heading = ApprovalAdminPresenter::linkage_heading((string) $row['type_code']); ?>
+            <h2 class="ap-hist-h"><?php echo esc_html($heading . ($status === ApprovalStateMachine::CANCELLED && $lines !== [] ? '（取消で元に戻しました）' : '')); ?></h2>
             <?php if ($lines === []) : ?>
-                <p class="ims-apadm-none">この申請で勤怠に反映した内容はありません。</p>
+                <p class="ims-apadm-none">この申請で<?php echo $heading === '経費への記録' ? '経費に記録した' : '勤怠に反映した'; ?>内容はありません。</p>
             <?php else : ?>
                 <ul class="ims-apadm-lines">
                     <?php foreach ($lines as $line) : ?>
@@ -288,7 +289,7 @@ final class AdminApprovalsPage
             <?php endif; ?>
 
             <?php if ($status === ApprovalStateMachine::CONFIRMED) :
-                self::render_cancel_form($id, ApprovalAdminPresenter::cancel_effects($snapshot), $notice !== null && !$notice['ok'] ? (string) ($notice['comment'] ?? '') : '');
+                self::render_cancel_form($id, ApprovalAdminPresenter::cancel_effects($snapshot), ApprovalAdminPresenter::cancel_checks_attendance($snapshot), $notice !== null && !$notice['ok'] ? (string) ($notice['comment'] ?? '') : '');
             endif; ?>
         </div>
         <?php
@@ -299,7 +300,7 @@ final class AdminApprovalsPage
      *
      * @param array<int, string> $effects
      */
-    private static function render_cancel_form(int $id, array $effects, string $comment): void
+    private static function render_cancel_form(int $id, array $effects, bool $checks_attendance, string $comment): void
     {
         ?>
         <section class="ims-apadm-cancel" aria-labelledby="ims-apadm-cancel-h">
@@ -312,9 +313,11 @@ final class AdminApprovalsPage
                         <li><?php echo esc_html($effect); ?></li>
                     <?php endforeach; ?>
                 </ul>
-                <p class="ims-note">その月の勤怠がすでに提出されているときや、決裁のあとで勤怠を書き換えたときは、取り消せません（理由を画面に出します）。</p>
+                <?php if ($checks_attendance) : ?>
+                    <p class="ims-note">その月の勤怠がすでに提出されているときや、決裁のあとで勤怠を書き換えたときは、取り消せません（理由を画面に出します）。</p>
+                <?php endif; ?>
             <?php else : ?>
-                <p class="ims-note">この申請で勤怠に反映した内容はないので、申請の状態だけを「管理者取消」にします。</p>
+                <p class="ims-note">この申請で勤怠や経費に反映した内容はないので、申請の状態だけを「管理者取消」にします。</p>
             <?php endif; ?>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" data-ims-confirm="申請番号 <?php echo esc_attr((string) $id); ?> を取り消します。よろしいですか？">
                 <input type="hidden" name="action" value="ims_cancel_approval">

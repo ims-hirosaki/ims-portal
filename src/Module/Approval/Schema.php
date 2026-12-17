@@ -15,7 +15,8 @@ if (!defined('ABSPATH')) {
  * ・PRIMARY KEY の後は半角スペース2つ、INDEX ではなく KEY、型は小文字、1カラム1行。
  * ・`type_code ... UNIQUE` は `UNIQUE KEY type_code (type_code)` に書き換えた（dbDelta は列定義の中の UNIQUE を扱えない）。
  *
- * §6.6 wp_expense_claims は 5m-2 で追加する（列名 year_month が MySQL の予約語のため、そこで相談する）。
+ * §6.6 wp_expense_claims（5m-2）：列名 year_month は MySQL の予約語のため target_year_month にした（2026-12-17 ユーザー確認済み。
+ * wp_monthly_summary と同じ名前）。取消のときに申請から行を探せるよう KEY idx_approval_id を足した。
  *
  * 承認ログ（wp_approval_logs）と申請（wp_approvals・wp_approval_meta）は監査証跡として物理削除しない（§6.5・§8.4）。
  */
@@ -100,7 +101,31 @@ final class Schema
   KEY idx_approval_id (approval_id)
 ) {$charset};";
 
+        // 経費精算・出張手当の事業別集計（§6.6。5m-2）。決裁完了で1行作り、管理者取消では is_cancelled = 1 にする（消さない）。
+        // target_year_month は月度（給与の締め日で区切る）：経費精算は発生日、出張手当は対象期間の終了日で決める。
+        $ddls[] = "CREATE TABLE {$p}expense_claims (
+  id int(11) NOT NULL AUTO_INCREMENT,
+  approval_id int(11) NOT NULL,
+  user_id bigint(20) unsigned NOT NULL,
+  business_id int(11) NOT NULL,
+  target_year_month char(7) NOT NULL,
+  amount int(11) NOT NULL,
+  claim_type enum('expense','trip_allowance') NOT NULL,
+  is_cancelled tinyint(1) NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY  (id),
+  KEY idx_business_month (business_id,target_year_month),
+  KEY idx_user_month (user_id,target_year_month),
+  KEY idx_approval_id (approval_id)
+) {$charset};";
+
         return $ddls;
+    }
+
+    public static function expense_claims_table(): string
+    {
+        global $wpdb;
+        return $wpdb->prefix . 'expense_claims';
     }
 
     public static function types_table(): string

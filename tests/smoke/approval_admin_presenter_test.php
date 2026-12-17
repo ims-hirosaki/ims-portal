@@ -3,7 +3,7 @@
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 define('IMS_SMOKE_ROOT', dirname(__DIR__, 2));
 define('ABSPATH', '/');
-foreach (['Attendance/AttendanceFlagCalculator', 'Attendance/HolidayCalendar', 'Approval/ApprovalStateMachine', 'Approval/ApprovalTypeCatalog', 'Approval/ApprovalFormDefinition', 'Approval/PaidLeaveCheck', 'Approval/AttendanceRecordCalculator', 'Approval/ApprovalAdminPresenter'] as $c) { require IMS_SMOKE_ROOT . "/src/Module/$c.php"; }
+foreach (['Attendance/AttendanceFlagCalculator', 'Attendance/HolidayCalendar', 'Approval/ApprovalStateMachine', 'Approval/ApprovalTypeCatalog', 'Approval/ApprovalFormDefinition', 'Approval/PaidLeaveCheck', 'Approval/AttendanceRecordCalculator', 'Approval/ExpenseClaimCalculator', 'Approval/ApprovalAdminPresenter'] as $c) { require IMS_SMOKE_ROOT . "/src/Module/$c.php"; }
 use IMS\Module\Approval\ApprovalAdminPresenter as P;
 use IMS\Module\Approval\PaidLeaveCheck;
 use IMS\Module\Approval\AttendanceRecordCalculator as RC;
@@ -36,4 +36,12 @@ t('連携の印：取消', [P::linkage_label(true, 'cancelled'), P::linkage_labe
 t('取消で戻す内容：有給', count(P::cancel_effects('{"type":"paid_leave"}')), 3);
 t('取消で戻す内容：残業・遅刻早退', [P::cancel_effects('{"type":"overtime"}'), P::cancel_effects('{"type":"late_early"}')], [['勤怠の残業の承認の記録から、この申請の時間を引きます'], ['勤怠のメモから、この申請の行を消します']]);
 t('取消で戻す内容：記録なし', [P::cancel_effects(null), P::cancel_effects('x'), P::cancel_effects('{"type":"business_trip"}')], [[], [], []]);
+// 5m-2 経費の記録
+$ec = \IMS\Module\Approval\ExpenseClaimCalculator::rollback_snapshot(7, ['claim_type' => 'expense', 'business_id' => 2, 'amount' => 3300], '2027-02');
+t('経費の記録の反映内容', P::snapshot_lines($ec), ['2027年2月度の事業別の経費として 3,300円を記録しました']);
+t('出張手当の反映内容', P::snapshot_lines(\IMS\Module\Approval\ExpenseClaimCalculator::rollback_snapshot(8, ['claim_type' => 'trip_allowance', 'business_id' => 1, 'amount' => 12000], '2027-01')), ['2027年1月度の事業別の出張手当として 12,000円を記録しました']);
+t('経費の連携の印', [P::linkage_label(true, 'confirmed', 'expense'), P::linkage_label(true, 'cancelled', 'trip_allowance'), P::linkage_label(true, 'confirmed', 'paid_leave')], ['経費に記録済み', '経費の記録を取消済み', '勤怠に反映済み']);
+t('詳細の見出し', [P::linkage_heading('expense'), P::linkage_heading('overtime')], ['経費への記録', '勤怠への反映']);
+t('取消で戻す内容：経費', P::cancel_effects($ec), ['事業別の経費の記録を「取消」にします（記録そのものは消さずに残します）']);
+t('取消で勤怠の状態を見る種類か', [P::cancel_checks_attendance($ec), P::cancel_checks_attendance('{"type":"overtime"}'), P::cancel_checks_attendance(null)], [false, true, false]);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

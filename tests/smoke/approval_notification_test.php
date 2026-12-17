@@ -49,7 +49,7 @@ t('要約が無ければ内容の行は出さない', substr_count(B::build('sub
 t('要約が無いときは種類だけ', explode("\n", B::build('final_approved', ['summary' => '', 'recipient' => 'a', 'actor' => 'b'] + $base))[1], '年休申請が決裁完了になりました（最終承認：b さん）。');
 // 5l-3 管理者取消 → 申請者
 t('管理者取消 → 申請者（理由・元に戻したこと）', B::build('cancelled', ['recipient' => '弘前 一郎', 'actor' => '人事 さくら', 'comment' => '二重申請のため', 'restored' => true] + $base),
-  "【稟議】弘前 一郎 さんへ：管理者取消\n決裁完了になっていた年休申請（12月24日〜12月25日（全日））を 人事 さくら さんが取り消しました。\n決裁完了のときに勤怠に反映した内容は、元に戻しています。\n取消の理由：二重申請のため\n詳しくはこちら：https://example.jp/portal/approval/?tab=review&id=5");
+  "【稟議】弘前 一郎 さんへ：管理者取消\n決裁完了になっていた年休申請（12月24日〜12月25日（全日））を 人事 さくら さんが取り消しました。\n決裁完了のときに勤怠や経費に反映した内容は、元に戻しています。\n取消の理由：二重申請のため\n詳しくはこちら：https://example.jp/portal/approval/?tab=review&id=5");
 t('勤怠に反映していなければその行は出さない', substr_count(B::build('cancelled', ['recipient' => 'a', 'actor' => 'b', 'comment' => 'x', 'restored' => false] + $base), '元に戻して'), 0);
 t('長い取消の理由も切り詰める', str_ends_with(explode("\n", B::build('cancelled', ['recipient' => 'a', 'actor' => 'b', 'comment' => str_repeat('い', 600)] + $base))[2], '…（続きは画面で確認してください）'), true);
 t('知らない出来事は空', B::build('unknown', $base + ['recipient' => 'a']), '');

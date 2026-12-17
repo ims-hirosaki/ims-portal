@@ -92,7 +92,7 @@ $wpdb->insert('wp_approval_meta', ['approval_id' => $id, 'meta_key' => '_rollbac
 t('取り消せる', S::cancel(30, $id, '二重申請のため'), true);
 $s = sent();
 t('管理者取消 → 申請者に1通（共通のルーム）', [count($s), $s[0][0], head($s[0][1])], [1, 'https://chat.googleapis.com/global', '【稟議】弘前 一郎 さんへ：管理者取消']);
-t('取消した人・理由・勤怠を戻したこと・申請履歴のリンク', [str_contains($s[0][1], '人事 さくら さんが取り消しました'), str_contains($s[0][1], '取消の理由：二重申請のため'), str_contains($s[0][1], '勤怠に反映した内容は、元に戻しています'), last_line($s[0][1])],
+t('取消した人・理由・勤怠を戻したこと・申請履歴のリンク', [str_contains($s[0][1], '人事 さくら さんが取り消しました'), str_contains($s[0][1], '取消の理由：二重申請のため'), str_contains($s[0][1], '勤怠や経費に反映した内容は、元に戻しています'), last_line($s[0][1])],
   [true, true, true, "詳しくはこちら：https://portal.example.jp/portal/approval/?tab=history&open=$id"]);
 t('2回目は取り消せず送らない', [S::cancel(30, $id, 'x')->get_error_code(), sent()], ['invalid_status', []]);
 

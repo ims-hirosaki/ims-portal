@@ -86,7 +86,7 @@ final class ApprovalNotificationBuilder
                 $lines = [
                     "【稟議】{$d['recipient']} さんへ：管理者取消",
                     "決裁完了になっていた{$what}を {$actor} さんが取り消しました。",
-                    !empty($d['restored']) ? '決裁完了のときに勤怠に反映した内容は、元に戻しています。' : '',
+                    !empty($d['restored']) ? '決裁完了のときに勤怠や経費に反映した内容は、元に戻しています。' : '',
                     self::comment($d['comment'] ?? null, '取消の理由'),
                     "詳しくはこちら：{$d['url']}",
                 ];

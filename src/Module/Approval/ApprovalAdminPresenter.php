@@ -63,16 +63,36 @@ final class ApprovalAdminPresenter
     }
 
     /** 一覧の「連携」列。勤怠に反映したものに印を付ける。 */
-    public static function linkage_label(bool $has_snapshot, string $status): string
+    public static function linkage_label(bool $has_snapshot, string $status, string $type_code = ''): string
     {
         if (!$has_snapshot) {
             return '';
+        }
+        if (ExpenseClaimCalculator::is_target($type_code)) { // 5m-2：経費精算・出張手当
+            return match ($status) {
+                ApprovalStateMachine::CONFIRMED => '経費に記録済み',
+                ApprovalStateMachine::CANCELLED => '経費の記録を取消済み',
+                default                         => '',
+            };
         }
         return match ($status) {
             ApprovalStateMachine::CONFIRMED => '勤怠に反映済み',
             ApprovalStateMachine::CANCELLED => '勤怠を元に戻し済み',
             default                         => '',
         };
+    }
+
+    /** 詳細画面の見出し（勤怠に反映する種類か、経費に記録する種類か）。 */
+    public static function linkage_heading(string $type_code): string
+    {
+        return ExpenseClaimCalculator::is_target($type_code) ? '経費への記録' : '勤怠への反映';
+    }
+
+    /** 取消のときに「勤怠の提出状況・書き換え」で止まることがある種類か（取消フォームの注意書きに使う）。 */
+    public static function cancel_checks_attendance(?string $json): bool
+    {
+        $s = is_string($json) ? json_decode($json, true) : null;
+        return is_array($s) && in_array((string) ($s['type'] ?? ''), [ApprovalTypeCatalog::PAID_LEAVE, ApprovalTypeCatalog::OVERTIME, ApprovalTypeCatalog::LATE_EARLY], true);
     }
 
     /**
@@ -87,6 +107,11 @@ final class ApprovalAdminPresenter
             return [];
         }
         $type = (string) ($s['type'] ?? '');
+        if ($type === 'expense_claim') { // 5m-2
+            $what = ($s['claim_type'] ?? '') === 'trip_allowance' ? '出張手当' : '経費';
+            return [PaidLeaveCheck::month_label((string) ($s['target_year_month'] ?? '')) . 'の事業別の' . $what . 'として '
+                . number_format((int) ($s['amount'] ?? 0)) . '円を記録しました'];
+        }
         if ($type === ApprovalTypeCatalog::PAID_LEAVE) {
             $applied = AttendanceFlagCalculator::label((string) ($s['applied_flag'] ?? ''));
             if (($s['applied_minutes'] ?? null) !== null) {
@@ -129,6 +154,7 @@ final class ApprovalAdminPresenter
             ],
             ApprovalTypeCatalog::OVERTIME   => ['勤怠の残業の承認の記録から、この申請の時間を引きます'],
             ApprovalTypeCatalog::LATE_EARLY => ['勤怠のメモから、この申請の行を消します'],
+            'expense_claim'                 => ['事業別の経費の記録を「取消」にします（記録そのものは消さずに残します）'],
             default                         => [],
         };
     }

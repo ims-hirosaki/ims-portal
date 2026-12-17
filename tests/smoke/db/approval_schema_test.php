@@ -18,10 +18,14 @@ $col = fn(string $table, string $c) => $db->query("SHOW COLUMNS FROM $table LIKE
 $keys = function (string $table) use ($db): array { $k = []; foreach ($db->query("SHOW INDEX FROM $table")->fetch_all(MYSQLI_ASSOC) as $r) { $k[$r['Key_name']][] = $r['Column_name']; } return $k; };
 
 // setup.php が Schema::contribute() の DDL で作ったもの
-foreach (['wp_approval_types', 'wp_approval_routes', 'wp_approvals', 'wp_approval_meta', 'wp_approval_logs'] as $tb) {
+foreach (['wp_approval_types', 'wp_approval_routes', 'wp_approvals', 'wp_approval_meta', 'wp_approval_logs', 'wp_expense_claims'] as $tb) {
     t("$tb がある", (bool) $db->query("SHOW TABLES LIKE '$tb'")->num_rows, true);
 }
-t('DDLは5本', count(Schema::contribute([])), 5);
+t('DDLは6本（5m-2 で wp_expense_claims）', count(Schema::contribute([])), 6);
+t('経費の記録：月度の列は target_year_month（year_month は予約語）', [$col('wp_expense_claims', 'target_year_month')['Type'], $col('wp_expense_claims', 'year_month')], ['char(7)', null]);
+t('経費の記録：種類・取消の印', [$col('wp_expense_claims', 'claim_type')['Type'], $col('wp_expense_claims', 'is_cancelled')['Default']], ["enum('expense','trip_allowance')", '0']);
+t('経費の記録：索引', [$keys('wp_expense_claims')['idx_business_month'] ?? null, $keys('wp_expense_claims')['idx_user_month'] ?? null, $keys('wp_expense_claims')['idx_approval_id'] ?? null],
+  [['business_id', 'target_year_month'], ['user_id', 'target_year_month'], ['approval_id']]);
 t('type_code は一意キー', $keys('wp_approval_types')['type_code'] ?? null, ['type_code']);
 t('status の選択肢（§6.3）', $col('wp_approvals', 'status')['Type'], "enum('draft','pending','confirmed','rejected','dismissed','withdrawn','cancelled')");
 t('status の既定は draft', $col('wp_approvals', 'status')['Default'], 'draft');

@@ -82,4 +82,6 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/approval_admin_search_test.php` | 5l-1 稟議管理画面の一覧・サマリー（実DB。`ApprovalRepository::admin_search`・`admin_summary`）：下書きは出さない・種類／ステータス／申請者／対象期間で絞る・ページ送り |
 | `db/approval_cancel_test.php` | 5l-2 管理者取消と勤怠の巻き戻し（実DB。`ApprovalRepository::apply_cancel`・取消フィルタ）：有給のフラグと自動割り当てを戻す・残業は自分の分だけ引く・遅刻のメモは自分の行だけ消す／提出済みの月度・決裁後の書き換えは取り消させない／途中の失敗で全部戻る |
 | `receipt_rules_test.php` | 5m-1 経費精算の領収書の判定（`ReceiptRules`）：ファイルの名前・保存先の形（../ を通さない）・形式は中身で判定・大きさの上限・表示するファイル名・開いてよい人 |
+| `expense_claim_calculator_test.php` | 5m-2 事業別経費の記録（`ExpenseClaimCalculator`）：対象は経費精算・出張手当だけ・月度を決める日（発生日／対象期間の終了日）・読めない入力は止める・元に戻す記録 |
+| `db/expense_claim_linkage_test.php` | 5m-2 決裁完了で事業別経費に記録・管理者取消で「取消」の印（実DB。`ExpenseClaimLinkage`）：締め日で月度が変わる・失敗したら行も残らない・取消は行を消さず is_cancelled = 1・取消済みの行なら止める |
 | `db/approval_receipt_test.php` | 5m-1 経費精算の領収書（実DB。`ApprovalService`・`ReceiptStore`）：アップロードした本人だけが付けられる・付けたら使い回せない・差し替え・再提出では付いているものを使える・上限の設定 |
