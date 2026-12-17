@@ -17,6 +17,7 @@ if (!defined('ABSPATH')) {
  * nonce（wp_rest）は REST 基盤が検証する。
  *
  * 5f-1：POST approval/drafts（下書きの新規保存）・POST approval/drafts/{id}（更新）・DELETE approval/drafts/{id}（削除）。
+ * 5f-2：POST approval/submit（新しく提出）・POST approval/drafts/{id}/submit（下書きを提出）。
  */
 final class RestController
 {
@@ -25,6 +26,7 @@ final class RestController
     private const STATUS_MAP = [
         'validation'     => 400,
         'invalid_status' => 409,
+        'route'          => 409,
         'not_found'      => 404,
         'forbidden'      => 403,
         'db_error'       => 500,
@@ -40,6 +42,16 @@ final class RestController
         register_rest_route(self::NAMESPACE, '/approval/drafts', [
             'methods'             => 'POST',
             'callback'            => [self::class, 'handle_save_draft'],
+            'permission_callback' => [self::class, 'can_use'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/approval/submit', [
+            'methods'             => 'POST',
+            'callback'            => [self::class, 'handle_submit'],
+            'permission_callback' => [self::class, 'can_use'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/approval/drafts/(?P<id>\d+)/submit', [
+            'methods'             => 'POST',
+            'callback'            => [self::class, 'handle_submit'],
             'permission_callback' => [self::class, 'can_use'],
         ]);
         register_rest_route(self::NAMESPACE, '/approval/drafts/(?P<id>\d+)', [
@@ -70,6 +82,23 @@ final class RestController
         $id = $request->get_param('id');
 
         $result = ApprovalService::save_draft(
+            get_current_user_id(),
+            (int) ($p['approval_type_id'] ?? 0),
+            $fields,
+            $id !== null ? (int) $id : null
+        );
+        return is_wp_error($result) ? self::error($result) : new \WP_REST_Response(['ok' => true, 'id' => $result['id']], 200);
+    }
+
+    /** 提出（id があればその下書きを提出）。本文は下書き保存と同じ。 */
+    public static function handle_submit(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $p = $request->get_json_params();
+        $p = is_array($p) ? $p : [];
+        $fields = isset($p['fields']) && is_array($p['fields']) ? $p['fields'] : [];
+        $id = $request->get_param('id');
+
+        $result = ApprovalService::submit(
             get_current_user_id(),
             (int) ($p['approval_type_id'] ?? 0),
             $fields,

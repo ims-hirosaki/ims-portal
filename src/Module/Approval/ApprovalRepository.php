@@ -97,6 +97,68 @@ final class ApprovalRepository
     }
 
     /**
+     * 提出する（05 §5.1.1「提出する」）。申請・入力項目・提出時点の承認ルートを1つのトランザクションで書く。
+     * $id が null なら新しく作って提出、あれば本人の下書きを提出に切り替える（下書きのままのときだけ）。
+     *
+     * @param array<string, string> $meta 入力項目（「_」で始まるキーは無視）
+     * @param string $route_snapshot ApprovalRouteResolver::encode_snapshot() の結果（'_route_snapshot' に入れる）
+     * @return int|null 申請ID（失敗時・下書きでなくなっていたときは null）
+     */
+    public static function submit(?int $id, int $user_id, int $type_id, array $meta, string $route_snapshot, int $total_steps): ?int
+    {
+        global $wpdb;
+        $a = Schema::approvals_table();
+        $m = Schema::meta_table();
+        $wpdb->query('START TRANSACTION');
+
+        if ($id === null) {
+            $ok = $wpdb->insert($a, [
+                'user_id'          => $user_id,
+                'approval_type_id' => $type_id,
+                'status'           => ApprovalStateMachine::PENDING,
+                'current_step'     => 1,
+                'total_steps'      => $total_steps,
+                'submitted_at'     => current_time('mysql'),
+            ]) !== false;
+            $id = $ok ? (int) $wpdb->insert_id : 0;
+            $ok = $ok && $id > 0;
+        } else {
+            // 行をロックして、本人の下書きのままか確かめる（二重提出・別画面での提出を防ぐ）
+            $row = $wpdb->get_row($wpdb->prepare("SELECT status, user_id FROM {$a} WHERE id = %d FOR UPDATE", $id), ARRAY_A);
+            $ok = is_array($row)
+                && (string) $row['status'] === ApprovalStateMachine::DRAFT
+                && (int) $row['user_id'] === $user_id
+                && $wpdb->query($wpdb->prepare(
+                    "UPDATE {$a} SET approval_type_id = %d, status = %s, current_step = 1, total_steps = %d, submitted_at = %s, updated_at = NOW() WHERE id = %d",
+                    $type_id,
+                    ApprovalStateMachine::PENDING,
+                    $total_steps,
+                    current_time('mysql'),
+                    $id
+                )) !== false
+                && $wpdb->query($wpdb->prepare("DELETE FROM {$m} WHERE approval_id = %d AND (meta_key NOT LIKE %s OR meta_key = %s)", $id, '\\_%', '_route_snapshot')) !== false;
+        }
+
+        $ok = $ok
+            && self::insert_meta($id, $meta)
+            && $wpdb->insert($m, ['approval_id' => $id, 'meta_key' => '_route_snapshot', 'meta_value' => $route_snapshot]) !== false;
+        $wpdb->query($ok ? 'COMMIT' : 'ROLLBACK');
+        return $ok ? $id : null;
+    }
+
+    /** 提出時点の承認ルート（'_route_snapshot'）。無ければ null。 */
+    public static function route_snapshot(int $approval_id): ?array
+    {
+        global $wpdb;
+        $json = $wpdb->get_var($wpdb->prepare(
+            'SELECT meta_value FROM ' . Schema::meta_table() . ' WHERE approval_id = %d AND meta_key = %s ORDER BY id DESC LIMIT 1',
+            $approval_id,
+            '_route_snapshot'
+        ));
+        return ApprovalRouteResolver::decode_snapshot(is_string($json) ? $json : null);
+    }
+
+    /**
      * 一度も提出していない本人の下書きを消す（申請と入力項目）。
      */
     public static function delete_draft(int $id, int $user_id): bool

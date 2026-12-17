@@ -64,3 +64,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/approval_type_repository_test.php` | 5e 申請種別の保存・追加（実DB。`TypeRepository`）：並び順・名前・有効/無効、追加は末尾に custom_N、失敗時は元のまま |
 | `approval_form_definition_test.php` | 5f-1 申請種別ごとの入力項目と入力チェック（`ApprovalFormDefinition`）：前後1年・半日/時間休は1日・日をまたぐ残業・金額・下書きは形式だけ |
 | `db/approval_draft_test.php` | 5f-1 下書きの保存・更新・削除（実DB。`ApprovalService`・`ApprovalRepository`）：本人だけ・下書きだけ・システムの記録は消さない・紐付けられる出張申請 |
+| `db/approval_submit_test.php` | 5f-2 提出（実DB。`ApprovalService::submit`・`ApprovalRepository::submit`）：必須チェック・提出時点の承認者の固定・本人のステップは飛ばす・下書きだけ・本人だけ・失敗時は何も残さない |

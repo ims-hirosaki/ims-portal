@@ -6,7 +6,6 @@ namespace IMS\Module\Approval;
 
 use IMS\Core\Layout;
 use IMS\Module\Attendance\BusinessRepository;
-use IMS\Support\UserRepository;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -95,8 +94,15 @@ final class ApprovalPage
         }
         $current_type = $draft !== null ? (int) $draft['approval_type_id'] : 0;
         $saved = isset($_GET['saved']);
+        $submitted = isset($_GET['submitted']) ? ApprovalRepository::find_owned((int) $_GET['submitted'], $user_id) : null;
         ?>
-        <?php if ($saved && $draft !== null) : ?>
+        <?php if ($submitted !== null && (string) $submitted['status'] === ApprovalStateMachine::PENDING) : ?>
+            <?php $first = ApprovalRouteResolver::approver_at(ApprovalRepository::route_snapshot((int) $submitted['id']) ?? [], 1); ?>
+            <?php $first_user = $first !== null ? get_userdata($first) : false; ?>
+            <div class="ap-notice is-success" role="status">
+                提出しました。<?php echo $first_user ? esc_html((string) $first_user->display_name) . ' さんの確認を待っています。' : ''; ?>
+            </div>
+        <?php elseif ($saved && $draft !== null) : ?>
             <div class="ap-notice is-success" role="status">下書きを保存しました。</div>
         <?php elseif ($draft_id > 0 && $draft === null) : ?>
             <div class="ap-notice is-error" role="alert">その下書きは開けません（提出済みか、削除されています）。</div>
@@ -155,15 +161,17 @@ final class ApprovalPage
             <?php endforeach; ?>
 
             <?php foreach ($types as $t) : ?>
-                <section class="ap-route" data-type="<?php echo esc_attr((string) $t['id']); ?>" hidden>
+                <?php $route = ApprovalService::resolve_route($user_id, $t['id']); ?>
+                <section class="ap-route" data-type="<?php echo esc_attr((string) $t['id']); ?>" data-route-ok="<?php echo $route['ok'] ? '1' : '0'; ?>" hidden>
                     <h2 class="ap-route-title">承認ルート</h2>
-                    <?php self::render_route_preview($user_id, $t['id']); ?>
+                    <?php self::render_route_preview($route); ?>
                 </section>
             <?php endforeach; ?>
 
             <div class="ap-actions" hidden>
-                <button type="submit" class="ap-btn ap-btn-primary" id="ap-save-draft">下書き保存</button>
-                <span class="ap-actions-note">「提出する」ボタンは準備中です。いまは下書きとして保存できます。</span>
+                <button type="submit" class="ap-btn ap-btn-primary" id="ap-submit" data-action="submit">提出する</button>
+                <button type="submit" class="ap-btn" id="ap-save-draft" data-action="draft">下書き保存</button>
+                <span class="ap-actions-note" id="ap-submit-blocked" hidden>承認ルートが決まらないため提出できません。下書きとして保存はできます。</span>
             </div>
         </form>
         <?php
@@ -281,15 +289,9 @@ final class ApprovalPage
     }
 
     /** 承認ルートのプレビュー（§5.1.1。提出したときと同じ判定 ApprovalRouteResolver で求める）。 */
-    private static function render_route_preview(int $user_id, int $type_id): void
+    /** @param array{ok:bool, steps?:array, message?:string} $result ApprovalService::resolve_route() の結果 */
+    private static function render_route_preview(array $result): void
     {
-        $result = ApprovalRouteResolver::resolve(
-            RouteRepository::route_for_type($type_id),
-            $user_id,
-            UserRepository::get_first_approver_id($user_id),
-            UserRepository::get_final_approver_id($user_id),
-            [self::class, 'is_available_approver']
-        );
         if (!$result['ok']) {
             echo '<p class="ap-route-error">' . esc_html($result['message']) . '</p>';
             return;
@@ -317,11 +319,5 @@ final class ApprovalPage
         </ol>
         <p class="ap-route-note">🔒 提出した時点のルートで固定されます。承認者を変えたいときは、人事に連絡してください。</p>
         <?php
-    }
-
-    /** 承認者として使えるユーザーか（存在して、在籍している）。提出時の判定（5f-2）でも使う。 */
-    public static function is_available_approver(int $user_id): bool
-    {
-        return get_userdata($user_id) !== false && !UserRepository::is_retired($user_id);
     }
 }

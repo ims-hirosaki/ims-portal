@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace IMS\Module\Approval;
 
 use IMS\Module\Attendance\BusinessRepository;
+use IMS\Support\UserRepository;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -15,6 +16,7 @@ if (!defined('ABSPATH')) {
  * ApprovalRouteResolver）に任せる。
  *
  * 5f-1：下書きの保存（新規・更新）と削除。下書き保存は入力の形式だけを見る（必須は提出 5f-2 で見る）。
+ * 5f-2：提出。必須まで含めて入力を見て、提出時点の承認者を決めて固定し（'_route_snapshot'）、審査中にする。
  */
 final class ApprovalService
 {
@@ -57,12 +59,7 @@ final class ApprovalService
      */
     public static function save_draft(int $user_id, int $type_id, array $input, ?int $approval_id)
     {
-        $type = null;
-        foreach (self::selectable_types() as $t) {
-            if ($t['id'] === $type_id) {
-                $type = $t;
-            }
-        }
+        $type = self::selectable_type($type_id);
         if ($type === null) {
             return new \WP_Error('validation', 'この申請の種類は現在申請できません。');
         }
@@ -104,5 +101,105 @@ final class ApprovalService
         return ApprovalRepository::delete_draft($approval_id, $user_id)
             ? true
             : new \WP_Error('db_error', '削除に失敗しました。もう一度お試しください。');
+    }
+
+    /**
+     * 提出する。$approval_id が null なら新しく作って提出、あれば本人の下書きを提出する。
+     *
+     * 差し戻された申請の再提出は申請履歴（5g）で扱うため、ここでは下書きだけを受け付ける。
+     * 第1ステップの承認者へのお知らせ（§4.3）は 5i で `ims_approval_submitted` に接続する。
+     *
+     * @param array<string, mixed> $input
+     * @return array{id:int}|\WP_Error
+     */
+    public static function submit(int $user_id, int $type_id, array $input, ?int $approval_id)
+    {
+        $type = self::selectable_type($type_id);
+        if ($type === null) {
+            return new \WP_Error('validation', 'この申請の種類は現在申請できません。');
+        }
+
+        $current = ['status' => ApprovalStateMachine::DRAFT, 'current_step' => 1, 'total_steps' => 1, 'applicant_id' => $user_id];
+        if ($approval_id !== null) {
+            $row = ApprovalRepository::find_owned($approval_id, $user_id);
+            if ($row === null) {
+                return new \WP_Error('not_found', '申請が見つかりません。');
+            }
+            if ((string) $row['status'] !== ApprovalStateMachine::DRAFT) {
+                return new \WP_Error('invalid_status', 'この申請はすでに提出されています。');
+            }
+            $current['status'] = (string) $row['status'];
+        }
+        $decision = ApprovalStateMachine::decide(ApprovalStateMachine::SUBMIT, $current, $user_id, null, false);
+        if (!$decision['ok']) {
+            return new \WP_Error($decision['code'] === 'forbidden' ? 'forbidden' : 'invalid_status', $decision['message']);
+        }
+
+        $result = ApprovalFormDefinition::validate($type['form_key'], $input, true, self::form_context($user_id));
+        if (!$result['ok']) {
+            return new \WP_Error('validation', '入力内容を確認してください。', ['errors' => $result['errors']]);
+        }
+
+        $route = self::resolve_route($user_id, $type_id);
+        if (!$route['ok']) {
+            return new \WP_Error('route', $route['message']);
+        }
+
+        $id = ApprovalRepository::submit(
+            $approval_id,
+            $user_id,
+            $type_id,
+            $result['meta'],
+            ApprovalRouteResolver::encode_snapshot($route['steps']),
+            $route['total_steps']
+        );
+        if ($id === null) {
+            $now = $approval_id !== null ? ApprovalRepository::find_owned($approval_id, $user_id) : null;
+            return $now !== null && (string) $now['status'] !== ApprovalStateMachine::DRAFT
+                ? new \WP_Error('invalid_status', 'この申請はすでに提出されています。')
+                : new \WP_Error('db_error', '提出に失敗しました。もう一度お試しください。');
+        }
+
+        /**
+         * 提出された（審査中になった）。
+         *
+         * @param int $id 申請ID
+         * @param int $first_approver_id 第1ステップの承認者
+         */
+        do_action('ims_approval_submitted', $id, (int) ApprovalRouteResolver::approver_at($route['steps'], 1));
+        return ['id' => $id];
+    }
+
+    /**
+     * いまのルート設定と申請者の承認者設定から、提出したときの承認者の並びを決める（画面のプレビューと共通）。
+     *
+     * @return array{ok:true, steps:array, total_steps:int}|array{ok:false, code:string, message:string, step:?int}
+     */
+    public static function resolve_route(int $user_id, int $type_id): array
+    {
+        return ApprovalRouteResolver::resolve(
+            RouteRepository::route_for_type($type_id),
+            $user_id,
+            UserRepository::get_first_approver_id($user_id),
+            UserRepository::get_final_approver_id($user_id),
+            [self::class, 'is_available_approver']
+        );
+    }
+
+    /** 承認者として使えるユーザーか（存在して、在籍している）。 */
+    public static function is_available_approver(int $user_id): bool
+    {
+        return get_userdata($user_id) !== false && !UserRepository::is_retired($user_id);
+    }
+
+    /** @return array{id:int, type_code:string, type_name:string, form_key:string}|null */
+    private static function selectable_type(int $type_id): ?array
+    {
+        foreach (self::selectable_types() as $t) {
+            if ($t['id'] === $type_id) {
+                return $t;
+            }
+        }
+        return null;
     }
 }

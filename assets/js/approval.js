@@ -1,9 +1,11 @@
 /**
- * 申請・承認画面（05 §5.1.1。5f-1）の新規申請タブ。
+ * 申請・承認画面（05 §5.1.1。5f-1・5f-2）の新規申請タブ。
  * ・「申請の種類」でフォームを切り替える（ページの再読み込みなし。§3.1）。入力があれば確認し、入力は消す。
  * ・有給の区分で、時間休の時間帯・終了日の表示を切り替える（半日・時間休は1日だけ）。
  * ・残業の終了時刻が開始時刻より前なら「翌日」と添える。
  * ・「下書き保存」は REST（ims/v1/approval/drafts）へ送り、成功したら下書きを開き直す。
+ * ・「提出する」は確認のうえ REST（ims/v1/approval/submit、下書きなら approval/drafts/{id}/submit）へ送る。
+ *   承認ルートが決まらない種類では押せないようにする（最終判断はサーバー）。
  * ・下書きの削除。
  * 入力チェックの正本はサーバー（ApprovalFormDefinition）。ここでは表示を整えるだけ。
  */
@@ -39,6 +41,10 @@
         syncOvernight(fs);
       }
       actions.hidden = !fs;
+      var route = form.querySelector('.ap-route[data-type="' + typeId + '"]');
+      var routeOk = !!route && route.dataset.routeOk === '1';
+      document.getElementById('ap-submit').disabled = !routeOk;
+      document.getElementById('ap-submit-blocked').hidden = routeOk || !fs;
     }
 
     function hasInput(fs) {
@@ -130,28 +136,42 @@
       });
       if (!first) {
         var top = form.querySelector('[data-error-for="_form"]');
-        top.textContent = message || '保存できませんでした。';
+        top.textContent = message || '送信できませんでした。';
         top.hidden = false;
         first = top;
       }
       first.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
+    // 入力欄で Enter を押しても送らない（先頭の「提出する」が押された扱いになるのを防ぐ）
+    form.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); }
+    });
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var fs = fieldsetFor(select.value);
       if (!fs) { return; }
+      var isSubmit = e.submitter ? e.submitter.dataset.action === 'submit' : false;
+      if (isSubmit && !window.confirm('この内容で提出します。提出したあとは、取り下げるまで内容を変えられません。よろしいですか？')) {
+        return;
+      }
       clearErrors();
-      var button = document.getElementById('ap-save-draft');
-      button.disabled = true;
+      var buttons = actions.querySelectorAll('button');
+      var routeDisabled = document.getElementById('ap-submit').disabled;
+      buttons.forEach(function (b) { b.disabled = true; });
       var id = form.dataset.draftId;
-      request('POST', 'approval/drafts' + (id ? '/' + id : ''), {
+      var path = isSubmit
+        ? (id ? 'approval/drafts/' + id + '/submit' : 'approval/submit')
+        : 'approval/drafts' + (id ? '/' + id : '');
+      request('POST', path, {
         approval_type_id: parseInt(select.value, 10),
         fields: collect(fs)
       }).then(function (res) {
-        window.location.href = withArgs(imsApproval.pageUrl, { draft: res.id, saved: 1 });
+        window.location.href = withArgs(imsApproval.pageUrl, isSubmit ? { submitted: res.id } : { draft: res.id, saved: 1 });
       }).catch(function (err) {
-        button.disabled = false;
+        buttons.forEach(function (b) { b.disabled = false; });
+        document.getElementById('ap-submit').disabled = routeDisabled;
         showErrors(err.errors, err.message);
       });
     });
