@@ -507,6 +507,17 @@ final class ApprovalRepository
         return is_array($row) ? $row : null;
     }
 
+    /** 本人の申請のうち、そのステータスのものの件数（ダッシュボードの「差し戻し」。5o-1）。 */
+    public static function count_own_by_status(int $user_id, string $status): int
+    {
+        global $wpdb;
+        return (int) $wpdb->get_var($wpdb->prepare(
+            'SELECT COUNT(*) FROM ' . Schema::approvals_table() . ' WHERE user_id = %d AND status = %s',
+            $user_id,
+            $status
+        ));
+    }
+
     /** 差し戻し中で、いちばん新しい差し戻しがその人によるものの件数（§5.2.1「差し戻し中（自分起因）」）。 */
     public static function count_rejected_by(int $user_id): int
     {

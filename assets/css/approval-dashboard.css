@@ -1,0 +1,53 @@
+/**
+ * ダッシュボード（/portal/）の「申請・承認」ステータスカード（5o-1。00 §3.2.2）。
+ * ポータル共通の portal.css は変更しない。打刻の「本日の勤務状況」カード（timecard-dashboard.css）と同じ形にそろえる。
+ */
+.ap-status-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+/*
+ * 打刻の「本日の勤務状況」の行（.tc-status-row）のすぐ後ろに続くときは、§3.2.2 の「横並びのカード群」に見えるよう
+ * 2つの行を横に並べる（コアに行の入れ物が無いため。各モジュールが自分の行を出す作り）。スマートフォンでは縦に積む。
+ */
+@media (min-width: 641px) {
+  .tc-status-row:has(+ .ap-status-row),
+  .tc-status-row + .ap-status-row {
+    display: inline-grid;
+    grid-template-columns: minmax(240px, 280px);
+    vertical-align: top;
+  }
+  .tc-status-row:has(+ .ap-status-row) { margin-right: 12px; }
+}
+
+.ap-status-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-sm);
+  padding: 16px 18px;
+  text-decoration: none;
+  color: var(--ink);
+  transition: box-shadow .2s ease, transform .2s ease;
+}
+.ap-status-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+.ap-status-card.is-warning { border-left-color: var(--gold); }
+.ap-status-card.is-danger { border-left-color: var(--vermillion); }
+.ap-status-card-label { font-size: 11.5px; color: var(--sub); }
+.ap-status-card-empty { font-size: 13px; color: var(--ink-soft); }
+.ap-status-card-lines { display: flex; flex-direction: column; gap: 2px; }
+.ap-status-card-line { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; color: var(--ink-soft); }
+.ap-status-card-num { font-family: var(--f-display); font-size: 20px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ap-status-card-num small { font-size: 12px; margin-left: 2px; font-weight: 500; }
+.ap-status-card-line.is-warning .ap-status-card-num { color: var(--gold); }
+.ap-status-card-line.is-danger .ap-status-card-num { color: var(--vermillion); }
+
+@media (max-width: 640px) {
+  .ap-status-row { grid-template-columns: 1fr; }
+}
