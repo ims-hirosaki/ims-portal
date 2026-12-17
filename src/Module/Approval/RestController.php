@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+namespace IMS\Module\Approval;
+
+use IMS\Support\Capabilities;
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+/**
+ * 05 の書き込みAPI（REST）。このクラスの責務は HTTP の入出力だけ。業務判断は ApprovalService に置く。
+ *
+ * 認証：`ims_use_portal` を要求する。申請者はリクエストではなくログインセッションから取る（他人の申請は操作できない）。
+ * nonce（wp_rest）は REST 基盤が検証する。
+ *
+ * 5f-1：POST approval/drafts（下書きの新規保存）・POST approval/drafts/{id}（更新）・DELETE approval/drafts/{id}（削除）。
+ */
+final class RestController
+{
+    private const NAMESPACE = 'ims/v1';
+
+    private const STATUS_MAP = [
+        'validation'     => 400,
+        'invalid_status' => 409,
+        'not_found'      => 404,
+        'forbidden'      => 403,
+        'db_error'       => 500,
+    ];
+
+    public static function init(): void
+    {
+        add_action('rest_api_init', [self::class, 'register_routes']);
+    }
+
+    public static function register_routes(): void
+    {
+        register_rest_route(self::NAMESPACE, '/approval/drafts', [
+            'methods'             => 'POST',
+            'callback'            => [self::class, 'handle_save_draft'],
+            'permission_callback' => [self::class, 'can_use'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/approval/drafts/(?P<id>\d+)', [
+            [
+                'methods'             => 'POST',
+                'callback'            => [self::class, 'handle_save_draft'],
+                'permission_callback' => [self::class, 'can_use'],
+            ],
+            [
+                'methods'             => 'DELETE',
+                'callback'            => [self::class, 'handle_delete_draft'],
+                'permission_callback' => [self::class, 'can_use'],
+            ],
+        ]);
+    }
+
+    public static function can_use(): bool
+    {
+        return Capabilities::can_use_portal();
+    }
+
+    /** 下書きの保存（id があれば更新）。本文：{approval_type_id, fields:{項目名: 値}} */
+    public static function handle_save_draft(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $p = $request->get_json_params();
+        $p = is_array($p) ? $p : [];
+        $fields = isset($p['fields']) && is_array($p['fields']) ? $p['fields'] : [];
+        $id = $request->get_param('id');
+
+        $result = ApprovalService::save_draft(
+            get_current_user_id(),
+            (int) ($p['approval_type_id'] ?? 0),
+            $fields,
+            $id !== null ? (int) $id : null
+        );
+        return is_wp_error($result) ? self::error($result) : new \WP_REST_Response(['ok' => true, 'id' => $result['id']], 200);
+    }
+
+    public static function handle_delete_draft(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $result = ApprovalService::delete_draft(get_current_user_id(), (int) $request->get_param('id'));
+        return is_wp_error($result) ? self::error($result) : new \WP_REST_Response(['ok' => true], 200);
+    }
+
+    private static function error(\WP_Error $e): \WP_REST_Response
+    {
+        $code = (string) $e->get_error_code();
+        $data = $e->get_error_data();
+        return new \WP_REST_Response([
+            'ok'      => false,
+            'code'    => $code,
+            'message' => $e->get_error_message(),
+            'errors'  => is_array($data) && isset($data['errors']) ? $data['errors'] : (object) [],
+        ], self::STATUS_MAP[$code] ?? 400);
+    }
+}

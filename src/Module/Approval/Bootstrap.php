@@ -17,6 +17,8 @@ if (!defined('ABSPATH')) {
  *     どちらも純粋関数で、まだどこからも呼ばれない（5f 以降の画面・処理が使う）。
  * 5d：「社員管理 > 承認ルート設定」画面（AdminRoutesPage・RouteEditCalculator・RouteRepository。administrator のみ）。
  * 5e：「ポータル設定 > 稟議の設定」画面の「申請の種類」ブロック（AdminSettingsPage・TypeEditCalculator・TypeRepository。人事以上）。
+ * 5f-1：スタッフの申請画面 /portal/approval/ の新規申請タブ（ApprovalPage）と下書きの保存・削除
+ *     （ApprovalFormDefinition・ApprovalService・ApprovalRepository・RestController）。
  *
  * ims-portal.php の boot() から Bootstrap::init() を呼ぶ。
  */
@@ -26,6 +28,8 @@ final class Bootstrap
     {
         add_filter('ims_register_schema', [Schema::class, 'contribute']);
         add_action('ims_seed_initial_data', [Seeder::class, 'seed_types']);
+        ApprovalPage::init();   // /portal/approval/（5f-1）。ポータル画面なので is_admin() の外
+        RestController::init(); // 下書きの保存・削除（5f-1）。rest_api_init は管理画面でも走るので is_admin() の外
 
         if (is_admin()) {
             AdminRoutesPage::init(); // 社員管理 > 承認ルート設定（5d）

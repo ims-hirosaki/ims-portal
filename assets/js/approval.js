@@ -1,0 +1,207 @@
+/**
+ * 申請・承認画面（05 §5.1.1。5f-1）の新規申請タブ。
+ * ・「申請の種類」でフォームを切り替える（ページの再読み込みなし。§3.1）。入力があれば確認し、入力は消す。
+ * ・有給の区分で、時間休の時間帯・終了日の表示を切り替える（半日・時間休は1日だけ）。
+ * ・残業の終了時刻が開始時刻より前なら「翌日」と添える。
+ * ・「下書き保存」は REST（ims/v1/approval/drafts）へ送り、成功したら下書きを開き直す。
+ * ・下書きの削除。
+ * 入力チェックの正本はサーバー（ApprovalFormDefinition）。ここでは表示を整えるだけ。
+ */
+(function () {
+  'use strict';
+
+  document.addEventListener('DOMContentLoaded', function () {
+    if (typeof imsPortal === 'undefined') {
+      return;
+    }
+    initDraftDelete();
+
+    var form = document.getElementById('ap-form');
+    if (!form) {
+      return;
+    }
+    var select = document.getElementById('ap-type');
+    var actions = form.querySelector('.ap-actions');
+    var lastType = select.value;
+
+    function fieldsetFor(typeId) {
+      var opt = select.querySelector('option[value="' + typeId + '"]');
+      return opt && opt.dataset.form ? form.querySelector('.ap-fields[data-form="' + opt.dataset.form + '"]') : null;
+    }
+
+    function show(typeId) {
+      form.querySelectorAll('.ap-fields').forEach(function (fs) { fs.hidden = true; });
+      form.querySelectorAll('.ap-route').forEach(function (r) { r.hidden = r.dataset.type !== typeId; });
+      var fs = fieldsetFor(typeId);
+      if (fs) {
+        fs.hidden = false;
+        syncLeave(fs);
+        syncOvernight(fs);
+      }
+      actions.hidden = !fs;
+    }
+
+    function hasInput(fs) {
+      if (!fs) { return false; }
+      return Array.prototype.some.call(fs.querySelectorAll('input, textarea, select'), function (el) {
+        return el.type === 'radio' ? el.checked : el.value.trim() !== '';
+      });
+    }
+
+    function clear(fs) {
+      if (!fs) { return; }
+      fs.querySelectorAll('input, textarea, select').forEach(function (el) {
+        if (el.type === 'radio') { el.checked = false; } else { el.value = ''; }
+      });
+      clearErrors();
+    }
+
+    select.addEventListener('change', function () {
+      var prev = fieldsetFor(lastType);
+      if (hasInput(prev) && !window.confirm('入力中の内容はクリアされます。よろしいですか？')) {
+        select.value = lastType;
+        return;
+      }
+      clear(prev);
+      lastType = select.value;
+      show(select.value);
+    });
+
+    // 有給の区分：時間休なら時間帯を出す。全日以外は終了日を隠す（開始日と同じ日にする）。
+    function syncLeave(fs) {
+      if (fs.dataset.form !== 'paid_leave') { return; }
+      var checked = fs.querySelector('input[name="leave_type"]:checked');
+      var type = checked ? checked.value : '';
+      fs.querySelectorAll('[data-show-when]').forEach(function (el) {
+        var when = el.dataset.showWhen;
+        el.hidden = when === 'hourly' ? type !== 'hourly' : (type !== '' && type !== 'full');
+      });
+    }
+
+    function syncOvernight(fs) {
+      if (fs.dataset.form !== 'overtime') { return; }
+      var s = fs.querySelector('[name="overtime_start_time"]').value;
+      var e = fs.querySelector('[name="overtime_end_time"]').value;
+      var hint = fs.querySelector('[data-overnight]');
+      if (hint) { hint.hidden = !(s && e && e < s); }
+    }
+
+    form.addEventListener('change', function (e) {
+      var fs = e.target.closest('.ap-fields');
+      if (!fs) { return; }
+      syncLeave(fs);
+      syncOvernight(fs);
+    });
+
+    function collect(fs) {
+      var fields = {};
+      fs.querySelectorAll('input, textarea, select').forEach(function (el) {
+        if (el.type === 'radio') {
+          if (el.checked) { fields[el.name] = el.value; } else if (!(el.name in fields)) { fields[el.name] = ''; }
+        } else {
+          fields[el.name] = el.value;
+        }
+      });
+      if (fs.dataset.form === 'paid_leave' && fields.leave_type && fields.leave_type !== 'full') {
+        fields.leave_end_date = fields.leave_start_date; // 半日・時間休は1日だけ
+      }
+      return fields;
+    }
+
+    function clearErrors() {
+      form.querySelectorAll('.ap-error').forEach(function (p) { p.hidden = true; p.textContent = ''; });
+      form.querySelectorAll('.has-error').forEach(function (el) { el.classList.remove('has-error'); });
+    }
+
+    function showErrors(errors, message) {
+      var fs = fieldsetFor(select.value);
+      var first = null;
+      Object.keys(errors || {}).forEach(function (name) {
+        var p = (fs && fs.querySelector('[data-error-for="' + name + '"]')) || form.querySelector('[data-error-for="_form"]');
+        if (!p) { return; }
+        p.textContent = errors[name];
+        p.hidden = false;
+        var field = p.closest('.ap-field');
+        if (field) {
+          field.classList.add('has-error');
+          if (field.hidden) { field.hidden = false; }
+        }
+        first = first || p;
+      });
+      if (!first) {
+        var top = form.querySelector('[data-error-for="_form"]');
+        top.textContent = message || '保存できませんでした。';
+        top.hidden = false;
+        first = top;
+      }
+      first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fs = fieldsetFor(select.value);
+      if (!fs) { return; }
+      clearErrors();
+      var button = document.getElementById('ap-save-draft');
+      button.disabled = true;
+      var id = form.dataset.draftId;
+      request('POST', 'approval/drafts' + (id ? '/' + id : ''), {
+        approval_type_id: parseInt(select.value, 10),
+        fields: collect(fs)
+      }).then(function (res) {
+        window.location.href = withArgs(imsApproval.pageUrl, { draft: res.id, saved: 1 });
+      }).catch(function (err) {
+        button.disabled = false;
+        showErrors(err.errors, err.message);
+      });
+    });
+
+    if (select.value) {
+      show(select.value);
+    }
+  });
+
+  function initDraftDelete() {
+    document.querySelectorAll('.ap-draft-delete').forEach(function (button) {
+      button.addEventListener('click', function () {
+        if (!window.confirm('この下書きを削除します。元に戻せません。よろしいですか？')) {
+          return;
+        }
+        button.disabled = true;
+        request('DELETE', 'approval/drafts/' + button.dataset.id).then(function () {
+          var form = document.getElementById('ap-form');
+          if (form && form.dataset.draftId === button.dataset.id) {
+            window.location.href = imsApproval.pageUrl;
+          } else {
+            window.location.reload();
+          }
+        }).catch(function (err) {
+          button.disabled = false;
+          window.alert(err.message || '削除できませんでした。');
+        });
+      });
+    });
+  }
+
+  function withArgs(url, args) {
+    var u = new URL(url, window.location.href);
+    Object.keys(args).forEach(function (k) { u.searchParams.set(k, args[k]); });
+    return u.toString();
+  }
+
+  function request(method, path, body) {
+    return fetch(imsPortal.restUrl + path, {
+      method: method,
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': imsPortal.nonce },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok || !data.ok) {
+          throw { message: data.message || '通信に失敗しました。時間をおいてもう一度お試しください。', errors: data.errors || {} };
+        }
+        return data;
+      });
+    });
+  }
+})();
