@@ -39,6 +39,7 @@ class SubmitTestWpdb extends MiniWpdb {
   }
 }
 $wpdb = new SubmitTestWpdb;
+require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
 foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalFormDefinition', 'ApprovalRepository', 'ApprovalService'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalService as S;
 use IMS\Module\Approval\ApprovalRepository as R;

@@ -3,7 +3,7 @@
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 define('IMS_SMOKE_ROOT', dirname(__DIR__, 2));
 define('ABSPATH', '/');
-foreach (['Attendance/AttendanceFlagCalculator', 'Attendance/HolidayCalendar', 'Approval/ApprovalStateMachine', 'Approval/PaidLeaveCheck'] as $c) { require IMS_SMOKE_ROOT . "/src/Module/$c.php"; }
+foreach (['Attendance/AttendanceFlagCalculator', 'Attendance/HolidayCalendar', 'Approval/ApprovalStateMachine', 'Approval/ApprovalTypeCatalog', 'Approval/PaidLeaveCheck'] as $c) { require IMS_SMOKE_ROOT . "/src/Module/$c.php"; }
 use IMS\Module\Approval\PaidLeaveCheck as P;
 $f = 0; function t($n, $a, $e) { global $f; if ($a === $e) { echo "OK  $n\n"; } else { $f++; echo "NG  $n: " . var_export($a, true) . ' != ' . var_export($e, true) . "\n"; } }
 
@@ -39,5 +39,17 @@ t('別のフラグ：なし・空は除き日付順', P::flag_conflicts(['2026-1
   [['date' => '2026-12-23', 'flag' => 'paid_leave'], ['date' => '2026-12-25', 'flag' => 'holiday_work']]);
 t('別のフラグ：なしなら null', P::flag_conflict_message([]), null);
 t('別のフラグのメッセージ', P::flag_conflict_message([['date' => '2026-12-25', 'flag' => 'holiday_work']]),
-  '対象日の勤怠に、すでに次の記録があります：12月25日（金） 休日出勤。このままでは勤怠に反映できないため、差し戻して勤怠を確認してもらってください。');
+  '対象日の勤怠に、すでに次の記録があります：12月25日（金） 休日出勤。');
+// ── 5j-3 決裁完了の連動 ──
+t('区分→勤怠フラグ', [P::target_flag('full'), P::target_flag('half_am'), P::target_flag('half_pm'), P::target_flag('hourly'), P::target_flag('x')], ['paid_leave', 'half_day_am', 'half_day_pm', 'hourly_leave', null]);
+t('時間休の分', [P::hourly_minutes('hourly', '1.5'), P::hourly_minutes('hourly', '2'), P::hourly_minutes('hourly', '0'), P::hourly_minutes('hourly', 'x'), P::hourly_minutes('full', '2')], [90, 120, null, null, null]);
+t('承認待ち画面の案内（画面が参照する定数）', P::REVIEW_GUIDANCE, 'このままでは決裁しても勤怠に反映できません。差し戻して、申請者に確認してもらってください。');
+t('止める理由が無ければ null', P::confirm_block_message([]), null);
+t('決裁を止めるメッセージ', P::confirm_block_message(['A。', 'B。']), 'この申請は勤怠に反映できないため、決裁できません。A。 B。 差し戻して、申請者に確認してもらってください。');
+$snap = json_decode(P::rollback_snapshot('hourly_leave', 90, ['2026-12-25' => ['attendance_flag' => 'none', 'hourly_leave_minutes' => null], '2026-12-24' => null, '2026-12-26' => ['attendance_flag' => 'hourly_leave', 'hourly_leave_minutes' => '60']]), true);
+t('元に戻す記録', $snap, ['version' => 1, 'type' => 'paid_leave', 'applied_flag' => 'hourly_leave', 'applied_minutes' => 90, 'days' => [
+  ['date' => '2026-12-24', 'existed' => false, 'flag' => 'none', 'hourly_leave_minutes' => null],
+  ['date' => '2026-12-25', 'existed' => true, 'flag' => 'none', 'hourly_leave_minutes' => null],
+  ['date' => '2026-12-26', 'existed' => true, 'flag' => 'hourly_leave', 'hourly_leave_minutes' => 60],
+]]);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

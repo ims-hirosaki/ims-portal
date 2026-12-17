@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace IMS\Module\Approval;
 
+use IMS\Support\DbTransaction;
+
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -438,6 +440,7 @@ final class ApprovalRepository
      *
      * 決裁完了（confirmed）になるときは、同じトランザクションの中で `ims_approval_confirm_linkage` フィルタを呼ぶ
      * （§4.1 の他モジュールへの連動。5j・5k で接続する）。true 以外が返れば全体を取り消す。
+     * 連動先の処理が自分でトランザクションを張っても途中で確定しないよう、DbTransaction を使う（5j-3）。
      *
      * @return true|\WP_Error
      */
@@ -445,10 +448,10 @@ final class ApprovalRepository
     {
         global $wpdb;
         $a = Schema::approvals_table();
-        $wpdb->query('START TRANSACTION');
+        DbTransaction::begin();
         $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$a} WHERE id = %d FOR UPDATE", $id), ARRAY_A);
         if (!is_array($row) || (string) $row['status'] !== ApprovalStateMachine::PENDING || (int) $row['current_step'] !== $expected_step) {
-            $wpdb->query('ROLLBACK');
+            DbTransaction::rollback();
             return new \WP_Error('invalid_status', 'この申請はすでに状態が変わっています。画面を開き直してください。');
         }
         $now = current_time('mysql');
@@ -458,7 +461,7 @@ final class ApprovalRepository
         ) !== false
             && self::insert_log($id, $expected_step, $actor_id, $log_action, $comment);
         if (!$ok) {
-            $wpdb->query('ROLLBACK');
+            DbTransaction::rollback();
             return new \WP_Error('db_error', '保存に失敗しました。もう一度お試しください。');
         }
         if ($new_status === ApprovalStateMachine::CONFIRMED) {
@@ -470,12 +473,28 @@ final class ApprovalRepository
              */
             $linked = apply_filters('ims_approval_confirm_linkage', true, $row);
             if ($linked !== true) {
-                $wpdb->query('ROLLBACK');
+                DbTransaction::rollback();
                 return $linked instanceof \WP_Error ? $linked : new \WP_Error('linkage_failed', '決裁に伴う処理に失敗したため、承認を取り消しました。管理者に連絡してください。');
             }
         }
-        $wpdb->query('COMMIT');
+        if (!DbTransaction::commit()) {
+            return new \WP_Error('linkage_failed', '決裁に伴う処理に失敗したため、承認を取り消しました。管理者に連絡してください。');
+        }
         return true;
+    }
+
+    /**
+     * 決裁完了の連動で書き換える前の値（'_rollback_snapshot'。§4.1。5l の取消で使う）を保存する。古いものは置き換える。
+     * apply_decision のトランザクションの中で呼ぶ。
+     */
+    public static function save_rollback_snapshot(int $approval_id, string $json): bool
+    {
+        global $wpdb;
+        $m = Schema::meta_table();
+        if ($wpdb->query($wpdb->prepare("DELETE FROM {$m} WHERE approval_id = %d AND meta_key = '_rollback_snapshot'", $approval_id)) === false) {
+            return false;
+        }
+        return $wpdb->insert($m, ['approval_id' => $approval_id, 'meta_key' => '_rollback_snapshot', 'meta_value' => $json]) !== false;
     }
 
     /** 承認ログを1行書く（§6.5。削除しない）。時刻はサイトの時刻。 */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IMS\Module\Approval;
 
+use IMS\Module\Attendance\AttendanceFlagService;
 use IMS\Module\Attendance\DailyAttendanceRepository;
 use IMS\Module\Attendance\HolidayCalendar;
 use IMS\Module\Attendance\HolidaySettings;
@@ -21,6 +22,9 @@ if (!defined('ABSPATH')) {
  * ・ims_approval_submit_check（05 の提出）… 法定休日を含む申請・勤怠を提出済みの月度の申請を受け付けない。
  * ・ims_monthly_summary_submit_check（03 の勤怠提出）… 承認待ちの有給申請がある月度は提出させない。
  * ・承認待ちの詳細画面 … review_notes() で、法定休日・提出済みの月度・対象日の別の勤怠フラグを注意として出す。
+ * ・ims_approval_confirm_linkage（05 の決裁完了・5j-3）… 上の3つにあたれば決裁させない。あたらなければ対象日の勤怠フラグを
+ *   有給・半日休・時間休に書き換え、書き換える前の値を '_rollback_snapshot' に残す（5l の取消で元に戻す）。
+ *   決裁と同じトランザクションの中で動き、1日でも失敗したら全体を戻す。
  * 03 の作りは変えない（03 にもとからある提出チェックの受け口を使う）。
  */
 final class PaidLeaveGuard
@@ -29,6 +33,7 @@ final class PaidLeaveGuard
     {
         add_filter('ims_approval_submit_check', [self::class, 'filter_approval_submit'], 10, 4);
         add_filter('ims_monthly_summary_submit_check', [self::class, 'filter_monthly_submit'], 20, 3);
+        add_filter('ims_approval_confirm_linkage', [self::class, 'filter_confirm_linkage'], 10, 2);
     }
 
     /**
@@ -68,6 +73,61 @@ final class PaidLeaveGuard
         $period  = SalaryCycleSettings::period_for_year_month($year_month);
         $message = PaidLeaveCheck::pending_leave_message(ApprovalRepository::open_leaves_for_user($user_id), $period['start'], $period['end']);
         return $message === null ? $result : new \WP_Error('pending_paid_leave', $message);
+    }
+
+    /**
+     * 05 の決裁完了時（ApprovalRepository::apply_decision のトランザクションの中）。有給休暇の申請だけを扱う。
+     *
+     * @param true|\WP_Error       $result   他の連動の結果（true 以外ならそのまま返す）
+     * @param array<string, mixed> $approval 決裁直前の wp_approvals の行
+     * @return true|\WP_Error
+     */
+    public static function filter_confirm_linkage($result, array $approval)
+    {
+        if ($result !== true) {
+            return $result;
+        }
+        $id  = (int) ($approval['id'] ?? 0);
+        $row = ApprovalRepository::find_with_type($id);
+        if ($row === null || (string) $row['type_code'] !== ApprovalTypeCatalog::PAID_LEAVE) {
+            return true;
+        }
+
+        $user_id = (int) $approval['user_id'];
+        $input   = ApprovalRepository::input_meta($id);
+        $type    = (string) ($input['leave_type'] ?? '');
+        $start   = (string) ($input['leave_start_date'] ?? '');
+        $end     = (string) ($input['leave_end_date'] ?? $start);
+        $flag    = PaidLeaveCheck::target_flag($type);
+        $minutes = PaidLeaveCheck::hourly_minutes($type, (string) ($input['leave_hours'] ?? ''));
+        $dates   = PaidLeaveCheck::dates_between($start, $end);
+        if ($flag === null || $dates === [] || ($type === 'hourly' && $minutes === null)) {
+            return new \WP_Error('linkage_failed', '申請内容（区分・期間）が読み取れないため、勤怠に反映できません。管理者に連絡してください。');
+        }
+
+        $message = PaidLeaveCheck::confirm_block_message(array_values(array_filter([
+            PaidLeaveCheck::legal_holiday_message(self::legal_dates($start, $end)),
+            PaidLeaveCheck::locked_month_message(self::locked_months($user_id, $start, $end)),
+            PaidLeaveCheck::flag_conflict_message(PaidLeaveCheck::flag_conflicts(DailyAttendanceRepository::flags_in_range($user_id, $start, $end))),
+        ])));
+        if ($message !== null) {
+            return new \WP_Error('linkage_blocked', $message);
+        }
+
+        $previous = [];
+        foreach ($dates as $date) {
+            $previous[$date] = DailyAttendanceRepository::find($user_id, $date);
+        }
+        foreach ($dates as $date) {
+            $set = AttendanceFlagService::set_flag($user_id, $date, $flag, $minutes);
+            if (is_wp_error($set)) {
+                return new \WP_Error('linkage_failed', PaidLeaveCheck::date_label($date) . 'の勤怠に反映できませんでした（' . $set->get_error_message() . '）。承認は取り消しました。');
+            }
+        }
+        if (!ApprovalRepository::save_rollback_snapshot($id, PaidLeaveCheck::rollback_snapshot($flag, $minutes, $previous))) {
+            return new \WP_Error('linkage_failed', '決裁に伴う処理に失敗したため、承認を取り消しました。管理者に連絡してください。');
+        }
+        return true;
     }
 
     /**

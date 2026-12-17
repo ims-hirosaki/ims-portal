@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace IMS\Module\Attendance;
 
+use IMS\Support\DbTransaction;
+
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -49,10 +51,10 @@ final class ProjectHourRepository
         global $wpdb;
         $table = self::table();
 
-        $wpdb->query('START TRANSACTION');
+        DbTransaction::begin(); // 稟議の決裁完了の中から呼ばれても途中で確定しない（5j-3）
 
         if ($wpdb->delete($table, ['user_id' => $user_id, 'work_date' => $work_date]) === false) {
-            $wpdb->query('ROLLBACK');
+            DbTransaction::rollback();
             return false;
         }
 
@@ -70,12 +72,11 @@ final class ProjectHourRepository
                 'is_auto_assigned' => !empty($row['is_auto_assigned']) ? 1 : 0,
             ]);
             if (!$ok) {
-                $wpdb->query('ROLLBACK');
+                DbTransaction::rollback();
                 return false;
             }
         }
 
-        $wpdb->query('COMMIT');
-        return true;
+        return DbTransaction::commit();
     }
 }

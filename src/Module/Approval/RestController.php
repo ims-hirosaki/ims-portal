@@ -33,6 +33,7 @@ final class RestController
         'forbidden'      => 403,
         'db_error'       => 500,
         'linkage_failed' => 500,
+        'linkage_blocked' => 409, // 5j-3：決裁完了の連動先の都合で決裁できない（有給の対象日に別の勤怠フラグ等）
     ];
 
     public static function init(): void

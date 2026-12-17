@@ -25,6 +25,9 @@ final class PaidLeaveCheck
     /** 1件の申請で見る最大の日数（不正な長い期間で処理が重くならないように）。 */
     public const MAX_DAYS = 366;
 
+    /** 承認待ちの詳細画面の注意の最後に添える案内（5j-3）。 */
+    public const REVIEW_GUIDANCE = 'このままでは決裁しても勤怠に反映できません。差し戻して、申請者に確認してもらってください。';
+
     /**
      * 期間（両端を含む）の日付の一覧。不正・逆順・長すぎる期間は空配列。
      *
@@ -147,8 +150,70 @@ final class PaidLeaveCheck
             static fn (array $c): string => self::date_label($c['date']) . ' ' . AttendanceFlagCalculator::label($c['flag']),
             $conflicts
         );
-        return '対象日の勤怠に、すでに次の記録があります：' . implode('、', $items)
-            . '。このままでは勤怠に反映できないため、差し戻して勤怠を確認してもらってください。';
+        return '対象日の勤怠に、すでに次の記録があります：' . implode('、', $items) . '。';
+    }
+
+    /**
+     * 有給の区分 → 勤怠フラグ（5j-3）。知らない区分は null。
+     */
+    public static function target_flag(string $leave_type): ?string
+    {
+        return [
+            'full'    => AttendanceFlagCalculator::PAID_LEAVE,
+            'half_am' => AttendanceFlagCalculator::HALF_DAY_AM,
+            'half_pm' => AttendanceFlagCalculator::HALF_DAY_PM,
+            'hourly'  => AttendanceFlagCalculator::HOURLY_LEAVE,
+        ][$leave_type] ?? null;
+    }
+
+    /** 時間休の時間数（'1.5' 等）→ 分。時間休以外・0以下・不正は null。 */
+    public static function hourly_minutes(string $leave_type, string $leave_hours): ?int
+    {
+        if ($leave_type !== 'hourly' || !is_numeric($leave_hours)) {
+            return null;
+        }
+        $minutes = (int) round((float) $leave_hours * 60);
+        return $minutes > 0 ? $minutes : null;
+    }
+
+    /**
+     * 決裁完了を止めるときのメッセージ（承認者向け）。止める理由が無ければ null。
+     *
+     * @param array<int, string> $reasons legal_holiday_message() などの結果（null は除いて渡す）
+     */
+    public static function confirm_block_message(array $reasons): ?string
+    {
+        if ($reasons === []) {
+            return null;
+        }
+        return 'この申請は勤怠に反映できないため、決裁できません。' . implode(' ', $reasons)
+            . ' 差し戻して、申請者に確認してもらってください。';
+    }
+
+    /**
+     * 決裁を取り消したときに勤怠を元に戻すための記録（'_rollback_snapshot'。05 §4.1・§4.2。5l で使う）。
+     *
+     * @param array<string, array<string, mixed>|null> $previous_by_date 'Y-m-d' => 書き換える前の wp_daily_attendance の行（無ければ null）
+     */
+    public static function rollback_snapshot(string $applied_flag, ?int $applied_minutes, array $previous_by_date): string
+    {
+        ksort($previous_by_date);
+        $days = [];
+        foreach ($previous_by_date as $date => $row) {
+            $days[] = [
+                'date'                 => (string) $date,
+                'existed'              => $row !== null,
+                'flag'                 => $row !== null ? (string) $row['attendance_flag'] : AttendanceFlagCalculator::NONE,
+                'hourly_leave_minutes' => ($row !== null && $row['hourly_leave_minutes'] !== null) ? (int) $row['hourly_leave_minutes'] : null,
+            ];
+        }
+        return (string) json_encode([
+            'version'              => 1,
+            'type'                 => ApprovalTypeCatalog::PAID_LEAVE,
+            'applied_flag'         => $applied_flag,
+            'applied_minutes'      => $applied_minutes,
+            'days'                 => $days,
+        ], JSON_UNESCAPED_UNICODE);
     }
 
     private static function parse(string $date): ?\DateTimeImmutable

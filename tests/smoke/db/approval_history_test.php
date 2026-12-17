@@ -33,6 +33,7 @@ class HistTestWpdb extends MiniWpdb {
   function insert($t, $d) { if ($this->fail_log && $t === 'wp_approval_logs') return false; $r = parent::insert($t, $d); $this->insert_id = (int) $this->get_var('SELECT LAST_INSERT_ID()'); return $r; }
 }
 $wpdb = new HistTestWpdb;
+require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
 foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalFormDefinition', 'ApprovalRepository', 'ApprovalService'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalService as S;
 use IMS\Module\Approval\ApprovalRepository as R;

@@ -160,6 +160,7 @@ final class ApprovalReviewView
                         <?php foreach ($notes as $note) : ?>
                             <p><?php echo esc_html($note); ?></p>
                         <?php endforeach; ?>
+                        <p><?php echo esc_html(PaidLeaveCheck::REVIEW_GUIDANCE); ?></p>
                     </div>
                 <?php endif; ?>
 
