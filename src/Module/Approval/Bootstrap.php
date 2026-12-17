@@ -15,6 +15,7 @@ if (!defined('ABSPATH')) {
  *     申請種別の初期6種別の登録（ApprovalTypeCatalog・Seeder）。画面・API はまだ無い。
  * 5c：承認者の並びの決定（ApprovalRouteResolver）とステータス遷移・操作の権限の判定（ApprovalStateMachine）。
  *     どちらも純粋関数で、まだどこからも呼ばれない（5f 以降の画面・処理が使う）。
+ * 5d：「社員管理 > 承認ルート設定」画面（AdminRoutesPage・RouteEditCalculator・RouteRepository。administrator のみ）。
  *
  * ims-portal.php の boot() から Bootstrap::init() を呼ぶ。
  */
@@ -24,5 +25,9 @@ final class Bootstrap
     {
         add_filter('ims_register_schema', [Schema::class, 'contribute']);
         add_action('ims_seed_initial_data', [Seeder::class, 'seed_types']);
+
+        if (is_admin()) {
+            AdminRoutesPage::init(); // 社員管理 > 承認ルート設定（5d）
+        }
     }
 }

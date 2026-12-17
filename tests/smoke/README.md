@@ -52,9 +52,11 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/schema_v14_test.php` | 4r DB_VERSION 14（実DB）：列の追加（snapshot_travel・commute_leg）が通り、旧テーブルへの追加でも既存の行が残る |
 | `db/travel_snapshot_test.php` | 4s 事業別集計のスナップショット（実DB）：最終承認で固定・確定後は固定値・取り消しで空に戻る（03の最終承認・取り消しまで通す） |
 | `db/commute_split_test.php` | 4t 往路・復路の事業分割（実DB）：分ける・やめる・事業の選択・同期（0円処理・削除）・提出チェック・ロック |
-| `admin_page_callbacks_test.php` | 4u 実機で見つけた不具合の回帰：メニューの画面は WordPress が空文字の引数つきで呼ぶ（型エラーにならない） |
+| `admin_page_callbacks_test.php` | 4u 実機で見つけた不具合の回帰：メニューの画面は WordPress が空文字の引数つきで呼ぶ（型エラーにならない。5d の承認ルート設定も対象） |
 | `travel_print_access_test.php` | 4v 実機で見つけた不具合の回帰：approver が交通費の印刷（1人分）を開ける（wp-admin の限定開放） |
 | `approval_type_catalog_test.php` | 5b 申請種別の初期6種別と、初期登録で足りない分の判定（`ApprovalTypeCatalog`） |
 | `db/approval_schema_test.php` | 5b DB_VERSION 15（実DB）：05 の5表の型・キー、初期6種別の登録がべき等で人事の変更を上書きしない（`Schema`・`Seeder`） |
 | `approval_route_resolver_test.php` | 5c 提出時点の承認者の並び（`ApprovalRouteResolver`）：未設定・退職・ルート無しは提出させない、本人のステップは飛ばす、記録の読み戻し |
 | `approval_state_machine_test.php` | 5c 稟議のステータス遷移と操作の権限（`ApprovalStateMachine`）：現在の承認者だけ・自己承認不可・コメント必須・取り下げ・管理者取消 |
+| `approval_route_edit_test.php` | 5d 承認ルート設定の入力チェック（`RouteEditCalculator`）：番号の振り直し・指名の必須・指名できない人・上限 |
+| `db/approval_route_repository_test.php` | 5d 承認ルートの保存（実DB。`RouteRepository`）：入れ直し・有効/無効・他の種別に触れない・失敗時は元のまま |
