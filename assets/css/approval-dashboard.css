@@ -90,3 +90,19 @@
   .ap-widget-type { grid-column: 1; grid-row: 2; }
   .ap-widget-date { grid-column: 2; grid-row: 2; }
 }
+
+/* 有給で通勤交通費を0円にしたお知らせ（5o-3。04 §3.1） */
+.ap-zero-notices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.ap-zero-notice {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; background: var(--moss-tint, #E7EEE3); border: 1px solid var(--moss); border-radius: var(--r-md);
+}
+.ap-zero-notice-text { margin: 0; font-size: 14px; color: var(--ink); }
+.ap-zero-notice-actions { display: flex; gap: 12px; align-items: center; font-size: 13px; }
+.ap-zero-notice-actions a { color: var(--indigo); }
+.ap-zero-notice-close {
+  padding: 4px 12px; border: 1px solid var(--moss); border-radius: var(--r-sm); background: var(--surface-raised);
+  color: var(--ink); font: inherit; font-size: 13px; cursor: pointer;
+}
+.ap-zero-notice-close:hover { background: var(--surface); }
+.ap-zero-notice-close:disabled { opacity: .6; cursor: default; }

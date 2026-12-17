@@ -99,6 +99,10 @@ final class CommuteService
                     return self::RESULT_FAILED;
                 }
                 $result = self::RESULT_UPDATED;
+                if (($update['amount'] ?? null) === 0 && (int) $rec['amount'] > 0) {
+                    // 金額の入っていた通勤を0円にした（有給・振替休）。05 がスタッフへのお知らせに使う（04 §3.1。5o-3）。
+                    do_action('ims_travel_commute_zeroed', $user_id, $work_date, (int) $rec['amount']);
+                }
             }
             return $result;
         }

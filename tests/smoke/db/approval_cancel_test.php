@@ -65,7 +65,7 @@ $wpdb = new CancelWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
 foreach (['Attendance/Schema', 'Attendance/AttendanceFlagCalculator', 'Attendance/DailyAttendanceRepository', 'Attendance/HolidayCalendar', 'Attendance/HolidaySettings',
           'Approval/Schema', 'Approval/ApprovalTypeCatalog', 'Approval/ApprovalStateMachine', 'Approval/ApprovalFormDefinition', 'Approval/ApprovalRepository',
-          'Approval/PaidLeaveCheck', 'Approval/PaidLeaveGuard', 'Approval/AttendanceRecordCalculator', 'Approval/AttendanceRecordLinkage'] as $c) require IMS_SMOKE_ROOT . "/src/Module/$c.php";
+          'Approval/PaidLeaveCheck', 'Approval/PaidLeaveTravelNoticeCalculator', 'Approval/PaidLeaveTravelNotice', 'Approval/PaidLeaveGuard', 'Approval/AttendanceRecordCalculator', 'Approval/AttendanceRecordLinkage'] as $c) require IMS_SMOKE_ROOT . "/src/Module/$c.php";
 use IMS\Module\Approval\ApprovalRepository as R;
 use IMS\Module\Attendance\AttendanceFlagService as AFS;
 use IMS\Module\Attendance\HolidaySettings;

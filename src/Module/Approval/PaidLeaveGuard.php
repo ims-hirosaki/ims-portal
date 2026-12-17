@@ -121,11 +121,16 @@ final class PaidLeaveGuard
         foreach ($dates as $date) {
             $previous[$date] = DailyAttendanceRepository::find($user_id, $date);
         }
-        foreach ($dates as $date) {
-            $set = AttendanceFlagService::set_flag($user_id, $date, $flag, $minutes);
-            if (is_wp_error($set)) {
-                return new \WP_Error('linkage_failed', PaidLeaveCheck::date_label($date) . 'の勤怠に反映できませんでした（' . $set->get_error_message() . '）。承認は取り消しました。');
+        PaidLeaveTravelNotice::begin($id, $user_id); // 04 が通勤交通費を0円にした日を集める（5o-3。決裁が確定したらお知らせにする）
+        try {
+            foreach ($dates as $date) {
+                $set = AttendanceFlagService::set_flag($user_id, $date, $flag, $minutes);
+                if (is_wp_error($set)) {
+                    return new \WP_Error('linkage_failed', PaidLeaveCheck::date_label($date) . 'の勤怠に反映できませんでした（' . $set->get_error_message() . '）。承認は取り消しました。');
+                }
             }
+        } finally {
+            PaidLeaveTravelNotice::end();
         }
         if (!ApprovalRepository::save_rollback_snapshot($id, PaidLeaveCheck::rollback_snapshot($flag, $minutes, $previous))) {
             return new \WP_Error('linkage_failed', '決裁に伴う処理に失敗したため、承認を取り消しました。管理者に連絡してください。');
