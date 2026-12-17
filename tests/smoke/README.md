@@ -31,6 +31,7 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `confirmation_cancel_settings_test.php` / `db/confirmation_cancel_test.php` / `db/confirmation_cancel_ui_test.php` | 3n 確定の取り消し |
 | `rejection_comment_test.php` | 4al 差し戻し理由は差し戻し中だけ表示（`MonthlySummaryCalculator::visible_rejection_comment()`・`status_summary()`） |
 | `admin_access_policy_test.php` | 3p-1 wp-admin の限定開放（`AdminAccessPolicy`） |
+| `admin_menu_cleaner_test.php` | 5r wp-admin の業務に関係ないメニューを隠す（`AdminMenuCleaner`） |
 | `travel_expense_calculator_test.php` | 4a 交通費・車両借り上げの金額計算（`ExpenseCalculator`） |
 | `travel_calc_settings_test.php` | 4b 距離の丸め設定の保存（`CalcSettings`） |
 | `gasoline_price_calculator_test.php` | 4c ガソリン単価変更の入力チェックと再計算の計画（`GasolinePriceCalculator`） |
