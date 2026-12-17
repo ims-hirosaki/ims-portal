@@ -28,16 +28,18 @@ final class ApprovalService
     public const COMMENT_MAX = 2000;
 
     /**
-     * 入力チェックに渡す情報（今日・選べる事業・紐付けられる出張申請）。
+     * 入力チェックに渡す情報（今日・選べる事業・紐付けられる出張申請・付けられる領収書）。
+     * 領収書は経費精算のときだけ読む（5m-1。ReceiptStore）。$approval_id は本人のものと確かめてから渡す。
      *
-     * @return array{today:string, business_ids:int[], trip_ids:int[]}
+     * @return array{today:string, business_ids:int[], trip_ids:int[], receipts:array<string, array{path:string, name:string, mime:string}>}
      */
-    public static function form_context(int $user_id): array
+    public static function form_context(int $user_id, string $form_key = '', ?int $approval_id = null): array
     {
         return [
             'today'        => current_time('Y-m-d'),
             'business_ids' => array_map(static fn(array $b): int => (int) $b['business_id'], BusinessRepository::all(false)),
             'trip_ids'     => array_column(ApprovalRepository::linkable_trips($user_id), 'id'),
+            'receipts'     => $form_key === ApprovalTypeCatalog::EXPENSE ? ReceiptStore::available($user_id, $approval_id) : [],
         ];
     }
 
@@ -81,18 +83,24 @@ final class ApprovalService
             }
         }
 
-        $result = ApprovalFormDefinition::validate($type['form_key'], $input, false, self::form_context($user_id));
+        $result = ApprovalFormDefinition::validate($type['form_key'], $input, false, self::form_context($user_id, $type['form_key'], $approval_id));
         if (!$result['ok']) {
             return new \WP_Error('validation', '入力内容を確認してください。', ['errors' => $result['errors']]);
         }
 
         if ($approval_id === null) {
             $id = ApprovalRepository::create_draft($user_id, $type_id, $result['meta']);
-            return $id !== null ? ['id' => $id] : new \WP_Error('db_error', '保存に失敗しました。もう一度お試しください。');
+            if ($id === null) {
+                return new \WP_Error('db_error', '保存に失敗しました。もう一度お試しください。');
+            }
+            self::mark_receipt_attached($user_id, $result['meta']);
+            return ['id' => $id];
         }
-        return ApprovalRepository::update_draft($approval_id, $type_id, $result['meta'])
-            ? ['id' => $approval_id]
-            : new \WP_Error('db_error', '保存に失敗しました。もう一度お試しください。');
+        if (!ApprovalRepository::update_draft($approval_id, $type_id, $result['meta'])) {
+            return new \WP_Error('db_error', '保存に失敗しました。もう一度お試しください。');
+        }
+        self::mark_receipt_attached($user_id, $result['meta']);
+        return ['id' => $approval_id];
     }
 
     /** @return true|\WP_Error */
@@ -146,7 +154,7 @@ final class ApprovalService
             return new \WP_Error($decision['code'] === 'forbidden' ? 'forbidden' : 'invalid_status', $decision['message']);
         }
 
-        $result = ApprovalFormDefinition::validate($type['form_key'], $input, true, self::form_context($user_id));
+        $result = ApprovalFormDefinition::validate($type['form_key'], $input, true, self::form_context($user_id, $type['form_key'], $approval_id));
         if (!$result['ok']) {
             return new \WP_Error('validation', '入力内容を確認してください。', ['errors' => $result['errors']]);
         }
@@ -183,6 +191,8 @@ final class ApprovalService
                 ? new \WP_Error('invalid_status', 'この申請はすでに提出されています。')
                 : new \WP_Error('db_error', '提出に失敗しました。もう一度お試しください。');
         }
+
+        self::mark_receipt_attached($user_id, $result['meta']);
 
         /**
          * 提出された（審査中になった）。
@@ -342,6 +352,14 @@ final class ApprovalService
          */
         do_action('ims_approval_cancelled', $approval_id, $actor_id);
         return true;
+    }
+
+    /** 申請に付けた領収書を「アップロードしただけ」の一覧から外す（5m-1。使い回しを防ぎ、自動で消されないようにする）。 */
+    private static function mark_receipt_attached(int $user_id, array $meta): void
+    {
+        if (isset($meta['receipt_file'])) {
+            ReceiptStore::mark_attached($user_id, (string) $meta['receipt_file']);
+        }
     }
 
     /**

@@ -17,7 +17,8 @@ if (!defined('ABSPATH')) {
  *
  * 要件定義書との違い：
  * ・URL は §5.2 の /portal/approval/review/ ではなく /portal/approval/?tab=review（ポータルの URL は1階層までのため。コアを変えない）。
- * ・残業の打刻乖離ボックス（§5.2.2）は 5n、添付ファイル（領収書）のプレビューは 5m で足す。
+ * ・残業の打刻乖離ボックス（§5.2.2）は 5n で足す。
+ * ・領収書（5m-1）：画像は申請内容の下にそのまま出す。PDF は「開く」のリンクだけ（画面の中に埋め込まない）。
  */
 final class ApprovalReviewView
 {
@@ -165,7 +166,8 @@ final class ApprovalReviewView
                 <?php endif; ?>
 
                 <h2 class="ap-hist-h">申請内容</h2>
-                <?php ApprovalViewParts::fields(ApprovalHistoryPresenter::fields($form_key, $input, ApprovalViewParts::business_names(), $year)); ?>
+                <?php ApprovalViewParts::fields(ApprovalHistoryPresenter::fields($form_key, $input, ApprovalViewParts::business_names(), $year), ApprovalPage::receipt_url($id)); ?>
+                <?php ApprovalViewParts::receipt_preview($input, ApprovalPage::receipt_url($id)); ?>
 
                 <h2 class="ap-hist-h">承認ルート</h2>
                 <?php ApprovalViewParts::progress(ApprovalHistoryPresenter::route_progress((array) $steps, $status, $step), $applicant, $user_id); ?>

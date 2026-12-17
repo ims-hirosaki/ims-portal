@@ -26,7 +26,9 @@ if (!defined('ABSPATH')) {
  * 要件定義書から補ったこと：
  * ・有給の時間休は取得時間帯（§5.1.1）を leave_time_start / leave_time_end に保存し、leave_hours（§6.4）はそこから計算する。
  * ・有給の取得理由は任意（年次有給休暇は理由を求められないため）。他の種別の理由・目的・内容は必須。
- * ・経費精算（expense）は領収書のアップロードが必要なため、5m まで申請画面に出さない（ここにも定義しない）。
+ * ・経費精算（expense。5m-1）：領収書は1ファイル・必須（2026-12-17 ユーザー確認済み）。金額は1円以上。
+ *   領収書は先にアップロードしておき（ReceiptStore）、ここでは token（receipt_file）を受け取る。
+ *   本人が使える token かは ctx['receipts'] で見て、元のファイル名・保存先・形式を申請に入れる。
  */
 final class ApprovalFormDefinition
 {
@@ -50,6 +52,7 @@ final class ApprovalFormDefinition
 
     /**
      * 種別ごとの項目。type: date / time / text（1行）/ textarea / amount（円・整数）/ choice / business / trip（紐付け出張申請）
+     *                   / receipt（領収書。5m-1）
      *
      * @return array<string, array<string, array{label:string, type:string, required:bool, choices?:array<string,string>}>>
      */
@@ -69,6 +72,14 @@ final class ApprovalFormDefinition
                 'late_early_type' => ['label' => '種別', 'type' => 'choice', 'required' => true, 'choices' => self::LATE_EARLY_TYPES],
                 'expected_time'   => ['label' => '予定時刻', 'type' => 'time', 'required' => true],
                 'reason'          => ['label' => '理由', 'type' => 'textarea', 'required' => true],
+            ],
+            ApprovalTypeCatalog::EXPENSE => [
+                'expense_date' => ['label' => '発生日', 'type' => 'date', 'required' => true],
+                'payee'        => ['label' => '支払先', 'type' => 'text', 'required' => true],
+                'amount'       => ['label' => '金額（円）', 'type' => 'amount', 'required' => true],
+                'receipt_file' => ['label' => '領収書', 'type' => 'receipt', 'required' => true],
+                'business_id'  => ['label' => '紐付け事業', 'type' => 'business', 'required' => true],
+                'purpose'      => ['label' => '目的', 'type' => 'textarea', 'required' => true],
             ],
             ApprovalTypeCatalog::OVERTIME => [
                 'target_date'         => ['label' => '対象日', 'type' => 'date', 'required' => true],
@@ -100,13 +111,10 @@ final class ApprovalFormDefinition
     }
 
     /**
-     * 申請画面で使うフォームのキー。初期の種別は type_code、追加した種別は CUSTOM。経費精算は null（5m まで出さない）。
+     * 申請画面で使うフォームのキー。初期の種別は type_code、追加した種別は CUSTOM。
      */
     public static function form_key(string $type_code): ?string
     {
-        if ($type_code === ApprovalTypeCatalog::EXPENSE) {
-            return null;
-        }
         if (!ApprovalTypeCatalog::is_builtin($type_code)) {
             return self::CUSTOM;
         }
@@ -117,8 +125,9 @@ final class ApprovalFormDefinition
      * 入力チェックと整形。
      *
      * @param array<string, mixed> $input 画面から送られた値（項目名 => 値）
-     * @param array{today:string, business_ids:int[], trip_ids:int[]} $ctx
+     * @param array{today:string, business_ids:int[], trip_ids:int[], receipts?:array<string, array{path:string, name:string, mime:string}>} $ctx
      *        today：今日（Y-m-d）。business_ids：選べる事業。trip_ids：紐付けられる本人の出張申請。
+     *        receipts：付けられる領収書（token => 保存先・元のファイル名・形式。ReceiptStore::available）。
      * @return array{ok:true, meta:array<string, string>}|array{ok:false, errors:array<string, string>}
      */
     public static function validate(string $form_key, array $input, bool $strict, array $ctx): array
@@ -168,6 +177,14 @@ final class ApprovalFormDefinition
             }
         }
 
+        // 経費精算の領収書：元のファイル名・保存先・形式も申請に入れる（画面の表示とファイルを渡すときに使う）。
+        if (isset($meta['receipt_file'])) {
+            $r = $ctx['receipts'][$meta['receipt_file']];
+            $meta['receipt_name'] = (string) $r['name'];
+            $meta['receipt_path'] = (string) $r['path'];
+            $meta['receipt_mime'] = (string) $r['mime'];
+        }
+
         return ['ok' => true, 'meta' => $meta];
     }
 
@@ -215,6 +232,9 @@ final class ApprovalFormDefinition
                 return ctype_digit($value) && in_array((int) $value, $ctx['business_ids'], true) ? null : "{$label}を選んでください。";
             case 'trip':
                 return ctype_digit($value) && in_array((int) $value, $ctx['trip_ids'], true) ? null : "{$label}は、ご自身の出張申請から選んでください。";
+            case 'receipt':
+                return ReceiptRules::is_token($value) && isset($ctx['receipts'][$value]) && ReceiptRules::is_path((string) $ctx['receipts'][$value]['path'])
+                    ? null : "{$label}のファイルが見つかりません。もう一度添付してください。";
         }
         return null;
     }
@@ -251,6 +271,10 @@ final class ApprovalFormDefinition
                     $e['leave_time_end'] = '取得時間帯の終了は、開始より後の時刻にしてください。';
                 }
             }
+        }
+
+        if ($form_key === ApprovalTypeCatalog::EXPENSE && isset($m['amount']) && (int) $m['amount'] < 1) {
+            $e['amount'] = '金額は1円以上で入力してください。';
         }
 
         if ($form_key === ApprovalTypeCatalog::OVERTIME && isset($m['overtime_start_time'], $m['overtime_end_time']) && $m['overtime_start_time'] === $m['overtime_end_time']) {
@@ -299,6 +323,9 @@ final class ApprovalFormDefinition
     private static function required_message(array $def): string
     {
         $label = $def['label'];
+        if ($def['type'] === 'receipt') {
+            return "{$label}のファイルを添付してください。";
+        }
         return in_array($def['type'], ['choice', 'business', 'trip'], true) ? "{$label}を選んでください。" : "{$label}を入力してください。";
     }
 }

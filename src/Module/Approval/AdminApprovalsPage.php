@@ -265,7 +265,8 @@ final class AdminApprovalsPage
             <?php ApprovalViewParts::decision_alert($status, ApprovalHistoryPresenter::last_decision($logs, $status), false); ?>
 
             <h2 class="ap-hist-h">申請内容</h2>
-            <?php ApprovalViewParts::fields(ApprovalHistoryPresenter::fields($form_key, $detail['input'], ApprovalViewParts::business_names(), $year)); ?>
+            <?php ApprovalViewParts::fields(ApprovalHistoryPresenter::fields($form_key, $detail['input'], ApprovalViewParts::business_names(), $year), ApprovalPage::receipt_url($id)); ?>
+            <?php ApprovalViewParts::receipt_preview($detail['input'], ApprovalPage::receipt_url($id)); ?>
 
             <h2 class="ap-hist-h">承認ルート</h2>
             <?php ApprovalViewParts::progress(ApprovalHistoryPresenter::route_progress((array) $detail['steps'], $status, (int) $row['current_step']), $applicant); ?>

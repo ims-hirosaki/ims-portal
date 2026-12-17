@@ -15,7 +15,7 @@ if (!defined('ABSPATH')) {
  * ・PRIMARY KEY の後は半角スペース2つ、INDEX ではなく KEY、型は小文字、1カラム1行。
  * ・`type_code ... UNIQUE` は `UNIQUE KEY type_code (type_code)` に書き換えた（dbDelta は列定義の中の UNIQUE を扱えない）。
  *
- * §6.6 wp_expense_claims は、経費精算・出張手当のスライス（5m）で追加する（列名 year_month が MySQL の予約語のため、そこで相談する）。
+ * §6.6 wp_expense_claims は 5m-2 で追加する（列名 year_month が MySQL の予約語のため、そこで相談する）。
  *
  * 承認ログ（wp_approval_logs）と申請（wp_approvals・wp_approval_meta）は監査証跡として物理削除しない（§6.5・§8.4）。
  */

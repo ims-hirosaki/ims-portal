@@ -6,6 +6,7 @@ define('IMS_SMOKE_ROOT', dirname(__DIR__, 2));
 define('ABSPATH', '/');
 require IMS_SMOKE_ROOT . '/src/Module/Approval/ApprovalTypeCatalog.php';
 require IMS_SMOKE_ROOT . '/src/Module/Approval/ApprovalFormDefinition.php';
+require IMS_SMOKE_ROOT . '/src/Module/Approval/ReceiptRules.php';
 use IMS\Module\Approval\ApprovalFormDefinition as D;
 $f = 0; function t($n, $a, $e) { global $f; if ($a === $e) { echo "OK  $n\n"; } else { $f++; echo "NG  $n: " . var_export($a, true) . ' != ' . var_export($e, true) . "\n"; } }
 
@@ -14,9 +15,25 @@ $v = fn(string $k, array $in, bool $strict = true) => D::validate($k, $in, $stri
 $err = fn(array $r) => $r['ok'] ? [] : $r['errors'];
 
 // フォームのキー
-t('初期の種別は type_code・追加した種別は custom・経費精算は出さない', [D::form_key('paid_leave'), D::form_key('custom_3'), D::form_key('expense')], ['paid_leave', 'custom', null]);
-t('定義のあるフォーム', array_keys(D::definitions()), ['paid_leave', 'late_early', 'overtime', 'business_trip', 'trip_allowance', 'custom']);
-t('定義の無いフォームは申請できない', $err($v('expense', [])), ['_form' => 'この申請の種類は、申請画面から申請できません。']);
+t('初期の種別は type_code・追加した種別は custom（経費精算も 5m-1 から）', [D::form_key('paid_leave'), D::form_key('custom_3'), D::form_key('expense')], ['paid_leave', 'custom', 'expense']);
+t('定義のあるフォーム', array_keys(D::definitions()), ['paid_leave', 'late_early', 'expense', 'overtime', 'business_trip', 'trip_allowance', 'custom']);
+t('定義の無いフォームは申請できない', $err($v('unknown', [])), ['_form' => 'この申請の種類は、申請画面から申請できません。']);
+
+// 5m-1 経費精算（領収書は1ファイル・必須）
+$tok = str_repeat('c3', 16);
+$ectx = $ctx + ['receipts' => [$tok => ['path' => "2026/12/$tok.pdf", 'name' => '領収書.pdf', 'mime' => 'application/pdf']]];
+$ev = fn(array $in, bool $strict = true) => D::validate('expense', $in, $strict, $ectx);
+$exp = ['expense_date' => '2026-12-10', 'payee' => '弘前文具店', 'amount' => '3,300', 'receipt_file' => $tok, 'business_id' => '2', 'purpose' => '会議用の文具'];
+t('経費：受け付けて、領収書の名前・保存先・形式も入れる', $ev($exp), ['ok' => true, 'meta' => ['expense_date' => '2026-12-10', 'payee' => '弘前文具店', 'amount' => '3300', 'receipt_file' => $tok, 'business_id' => '2', 'purpose' => '会議用の文具',
+  'receipt_name' => '領収書.pdf', 'receipt_path' => "2026/12/$tok.pdf", 'receipt_mime' => 'application/pdf']]);
+t('経費：画面から送られた名前・保存先は使わない', $ev($exp + ['receipt_name' => 'x.php', 'receipt_path' => '../../wp-config.php'])['meta']['receipt_path'], "2026/12/$tok.pdf");
+t('経費：提出では領収書が必須', $err($ev(['receipt_file' => ''] + $exp))['receipt_file'], '領収書のファイルを添付してください。');
+t('経費：下書きなら領収書なしで保存できる', $ev(['receipt_file' => '', 'purpose' => ''] + $exp, false)['ok'], true);
+t('経費：知らない token・他人の token は不可', [$err($ev(['receipt_file' => str_repeat('d', 32)] + $exp))['receipt_file'], $err($ev(['receipt_file' => '../x'] + $exp))['receipt_file']],
+  ['領収書のファイルが見つかりません。もう一度添付してください。', '領収書のファイルが見つかりません。もう一度添付してください。']);
+t('経費：付けられる領収書の情報が無いとき（ctx に receipts なし）も不可', isset($err(D::validate('expense', $exp, true, $ctx))['receipt_file']), true);
+t('経費：金額は1円以上', $err($ev(['amount' => '0'] + $exp)), ['amount' => '金額は1円以上で入力してください。']);
+t('経費：必須の項目', array_keys($err($ev([]))), ['expense_date', 'payee', 'amount', 'receipt_file', 'business_id', 'purpose']);
 
 // 有給
 $pl = ['leave_type' => 'full', 'leave_start_date' => '2026-12-24', 'leave_end_date' => '2026-12-25', 'reason' => ''];

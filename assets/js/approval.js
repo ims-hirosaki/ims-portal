@@ -10,6 +10,8 @@
  * ・差し戻しの再提出（?resubmit=ID。approval/applications/{id}/submit）。種類は変えられない。
  * ・申請履歴の「取り下げる」（理由は任意。approval/applications/{id}/withdraw）。
  * ・承認待ちの決裁（承認・差し戻し・却下。approval/applications/{id}/decide）。差し戻し・却下はコメント必須。
+ * ・経費精算の領収書（5m-1）：ファイルを選ぶかドラッグするとすぐ REST（approval/receipts）へ送り、返ってきた
+ *   token を隠し項目（receipt_file）に入れる。形式・大きさは先にここでも見る（正本はサーバー）。
  * 入力チェックの正本はサーバー（ApprovalFormDefinition）。ここでは表示を整えるだけ。
  */
 (function () {
@@ -62,8 +64,10 @@
     function clear(fs) {
       if (!fs) { return; }
       fs.querySelectorAll('input, textarea, select').forEach(function (el) {
+        if (!el.name) { return; } // 領収書のファイル選択欄（中身は token で送る）
         if (el.type === 'radio') { el.checked = false; } else { el.value = ''; }
       });
+      fs.querySelectorAll('[data-receipt]').forEach(resetReceipt);
       clearErrors();
     }
 
@@ -186,10 +190,96 @@
       });
     });
 
+    form.querySelectorAll('[data-receipt]').forEach(function (box) { initReceipt(box, showReceiptError); });
+
+    function showReceiptError(box, message) {
+      var p = box.querySelector('.ap-error');
+      p.textContent = message;
+      p.hidden = !message;
+      box.classList.toggle('has-error', !!message);
+    }
+
     if (select.value) {
       show(select.value);
     }
   });
+
+  var RECEIPT_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
+
+  function initReceipt(box, showError) {
+    var input = box.querySelector('.ap-receipt-input');
+    var drop = box.querySelector('[data-receipt-drop]');
+
+    function upload(file) {
+      if (!file) { return; }
+      showError(box, '');
+      if (file.type && RECEIPT_TYPES.indexOf(file.type) === -1) {
+        showError(box, '領収書は JPEG・PNG・PDF のファイルにしてください。');
+        return;
+      }
+      if (imsApproval.receiptMaxBytes && file.size > imsApproval.receiptMaxBytes) {
+        showError(box, 'ファイルが大きすぎます。' + imsApproval.receiptMaxLabel + 'までのファイルにしてください。');
+        return;
+      }
+      var status = box.querySelector('[data-receipt-status]');
+      status.textContent = '「' + file.name + '」を送っています…';
+      status.hidden = false;
+      box.classList.add('is-uploading');
+      var body = new FormData();
+      body.append('file', file);
+      fetch(imsPortal.restUrl + 'approval/receipts', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-WP-Nonce': imsPortal.nonce },
+        body: body
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          if (!r.ok || !data.ok) {
+            throw { message: (data.errors && data.errors.receipt_file) || data.message || 'ファイルを送れませんでした。もう一度お試しください。' };
+          }
+          return data;
+        });
+      }).then(function (data) {
+        box.querySelector('input[type="hidden"]').value = data.token;
+        box.querySelector('[data-receipt-name]').textContent = data.name + '（' + data.size_label + '）';
+        box.querySelector('[data-receipt-current]').hidden = false;
+        var saved = box.querySelector('[data-receipt-saved-link]');
+        if (saved) { saved.remove(); } // 保存済みのファイルとは別物になったので「開く」は消す
+        box.querySelector('[data-receipt-pick-label]').textContent = '別のファイルに差し替える';
+      }).catch(function (err) {
+        showError(box, err.message);
+      }).then(function () {
+        status.hidden = true;
+        box.classList.remove('is-uploading');
+        input.value = '';
+      });
+    }
+
+    input.addEventListener('change', function () { upload(input.files[0]); });
+    ['dragenter', 'dragover'].forEach(function (name) {
+      drop.addEventListener(name, function (e) { e.preventDefault(); drop.classList.add('is-dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(function (name) {
+      drop.addEventListener(name, function (e) { e.preventDefault(); drop.classList.remove('is-dragover'); });
+    });
+    drop.addEventListener('drop', function (e) {
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length > 1) {
+        showError(box, '領収書は1つだけ添付できます。何枚もあるときは、1つの PDF にまとめてください。');
+        return;
+      }
+      upload(files && files[0]);
+    });
+  }
+
+  function resetReceipt(box) {
+    box.querySelector('input[type="hidden"]').value = '';
+    box.querySelector('[data-receipt-current]').hidden = true;
+    box.querySelector('[data-receipt-name]').textContent = '';
+    var saved = box.querySelector('[data-receipt-saved-link]');
+    if (saved) { saved.remove(); }
+    box.querySelector('[data-receipt-pick-label]').textContent = 'ファイルを選ぶ';
+  }
 
   function initDraftDelete() {
     document.querySelectorAll('.ap-draft-delete').forEach(function (button) {

@@ -31,6 +31,9 @@ if (!defined('ABSPATH')) {
  *
  * 5h：「承認待ち」タブ（?tab=review。§5.2 の②③画面。中身は ApprovalReviewView）。承認者のロールを持つ人と、
  *     いま自分の承認待ちがある人にだけ出す。タブには自分の承認待ちの件数を出す。
+ *
+ * 5m-1：経費精算の領収書。フォームでファイルを選ぶ（ドラッグ＆ドロップも可）とすぐアップロードする（REST approval/receipts）。
+ *       ファイルは `?receipt=<申請ID>` を通してだけ渡す（ReceiptStore::serve。画面の描画より先に処理する）。
  */
 final class ApprovalPage
 {
@@ -43,6 +46,22 @@ final class ApprovalPage
             $router_class::register(self::SLUG, self::class);
         });
         add_action('wp_enqueue_scripts', [self::class, 'enqueue'], 20);
+        // ログインの確認（AuthGuard・優先度5）のあと、画面を描く（Router・優先度10）より前
+        add_action('template_redirect', [self::class, 'maybe_serve_receipt'], 8);
+    }
+
+    /** 領収書を開くリンク（5m-1）。 */
+    public static function receipt_url(int $approval_id): string
+    {
+        return self::url(['receipt' => $approval_id]);
+    }
+
+    public static function maybe_serve_receipt(): void
+    {
+        if (get_query_var('ims_portal_page') !== self::SLUG || !isset($_GET['receipt'])) {
+            return;
+        }
+        ReceiptStore::serve((int) $_GET['receipt'], get_current_user_id());
     }
 
     public static function url(array $args = []): string
@@ -58,7 +77,9 @@ final class ApprovalPage
         wp_enqueue_style('ims-approval', IMS_PORTAL_URL . 'assets/css/approval.css', ['ims-portal-layout'], IMS_PORTAL_VERSION);
         wp_enqueue_script('ims-approval', IMS_PORTAL_URL . 'assets/js/approval.js', ['ims-portal-js'], IMS_PORTAL_VERSION, true);
         wp_localize_script('ims-approval', 'imsApproval', [
-            'pageUrl' => self::url(),
+            'pageUrl'         => self::url(),
+            'receiptMaxBytes' => ReceiptStore::max_bytes(),
+            'receiptMaxLabel' => ReceiptRules::size_label(ReceiptStore::max_bytes()),
         ]);
     }
 
@@ -204,7 +225,12 @@ final class ApprovalPage
                 <fieldset class="ap-fields" data-form="<?php echo esc_attr($form_key); ?>" hidden>
                     <legend class="screen-reader-text">入力項目</legend>
                     <?php foreach ($fields as $name => $def) : ?>
-                        <?php self::render_field($form_key, $name, $def, $current_type > 0 && self::form_of($types, $current_type) === $form_key ? ($values[$name] ?? '') : '', $trips, $businesses); ?>
+                        <?php $mine = $current_type > 0 && self::form_of($types, $current_type) === $form_key; ?>
+                        <?php if ($def['type'] === 'receipt') : ?>
+                            <?php self::render_receipt_field($form_key, $name, $def, $mine ? $values : [], $mine ? (int) ($draft['id'] ?? $resubmit['id'] ?? 0) : 0); ?>
+                        <?php else : ?>
+                            <?php self::render_field($form_key, $name, $def, $mine ? ($values[$name] ?? '') : '', $trips, $businesses); ?>
+                        <?php endif; ?>
                     <?php endforeach; ?>
                     <?php self::render_effects($form_key); ?>
                 </fieldset>
@@ -300,6 +326,46 @@ final class ApprovalPage
         <?php
     }
 
+    /**
+     * 領収書の欄（5m-1。§5.1.1「ドラッグ&ドロップ対応のアップロードゾーン」）。選んだらすぐアップロードし、
+     * 返ってきた token を隠し項目に入れる（下書き保存・提出のときに一緒に送る）。
+     *
+     * @param array{label:string, required:bool} $def
+     * @param array<string, string> $values 開いている下書き・再提出の申請の入力（無ければ空）
+     */
+    private static function render_receipt_field(string $form_key, string $name, array $def, array $values, int $approval_id): void
+    {
+        $id      = "ap-{$form_key}-{$name}";
+        $token   = (string) ($values[$name] ?? '');
+        $current = $token !== '' ? (string) ($values['receipt_name'] ?? '領収書') : '';
+        $limit   = ReceiptRules::size_label(ReceiptStore::max_bytes());
+        ?>
+        <div class="ap-field ap-field-receipt" data-receipt>
+            <span class="ap-label" id="<?php echo esc_attr($id); ?>-label"><?php echo esc_html($def['label']); ?><?php echo $def['required'] ? ' <span class="ap-req">必須</span>' : ''; ?></span>
+            <input type="hidden" name="<?php echo esc_attr($name); ?>" value="<?php echo esc_attr($token); ?>">
+            <div class="ap-receipt-drop" data-receipt-drop>
+                <p class="ap-receipt-current" data-receipt-current<?php echo $current === '' ? ' hidden' : ''; ?>>
+                    <span class="ap-receipt-icon" aria-hidden="true">📎</span>
+                    <span data-receipt-name><?php echo esc_html($current); ?></span>
+                    <?php if ($current !== '' && $approval_id > 0) : ?>
+                        <a href="<?php echo esc_url(self::receipt_url($approval_id)); ?>" target="_blank" rel="noopener" data-receipt-saved-link>開く</a>
+                    <?php endif; ?>
+                </p>
+                <p class="ap-receipt-status" data-receipt-status aria-live="polite" hidden></p>
+                <p class="ap-receipt-prompt">
+                    ここにファイルをドラッグするか、
+                    <label class="ap-btn ap-btn-small ap-receipt-pick">
+                        <span data-receipt-pick-label><?php echo $current === '' ? 'ファイルを選ぶ' : '別のファイルに差し替える'; ?></span>
+                        <input type="file" id="<?php echo esc_attr($id); ?>" class="ap-receipt-input" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" aria-labelledby="<?php echo esc_attr($id); ?>-label">
+                    </label>
+                </p>
+            </div>
+            <span class="ap-hint">JPEG・PNG・PDF のファイルを1つ（<?php echo esc_html($limit); ?>まで）。領収書が何枚もあるときは、1つの PDF にまとめてください。</span>
+            <p class="ap-error" data-error-for="<?php echo esc_attr($name); ?>" hidden></p>
+        </div>
+        <?php
+    }
+
     /** @param array{id:int, status:string, trip_start_date:string, trip_end_date:string, destination:string} $tr */
     private static function trip_label(array $tr): string
     {
@@ -320,6 +386,7 @@ final class ApprovalPage
         $items = [
             ApprovalTypeCatalog::PAID_LEAVE     => ['勤務表のその日が有給になります', "所定労働時間が「{$leave_business}」に自動で割り当てられます", 'その日の通勤の交通費が0円になります'],
             ApprovalTypeCatalog::LATE_EARLY     => ['勤務表のその日の備考に、遅刻・早退の記録が入ります'],
+            ApprovalTypeCatalog::EXPENSE        => ['選んだ事業の経費として、月ごとの集計に入ります', '領収書は承認する人が確認できます（申請した本人・承認する人・人事だけが開けます）'],
             ApprovalTypeCatalog::OVERTIME       => ['実際の労働時間は、打刻の記録が正となります', '予定の終了時刻と実際の退勤打刻が一定時間以上ずれると、申請者と承認者に自動でお知らせが届きます'],
             ApprovalTypeCatalog::BUSINESS_TRIP  => ['承認の記録として残ります（勤務表などには反映されません）'],
             ApprovalTypeCatalog::TRIP_ALLOWANCE => ['選んだ事業の経費として、月ごとの集計に入ります'],
@@ -422,7 +489,7 @@ final class ApprovalPage
                             <?php ApprovalViewParts::decision_alert($status, $decision, true); ?>
 
                             <h3 class="ap-hist-h">申請内容</h3>
-                            <?php ApprovalViewParts::fields(ApprovalHistoryPresenter::fields($form_key, $input, $businesses, $year)); ?>
+                            <?php ApprovalViewParts::fields(ApprovalHistoryPresenter::fields($form_key, $input, $businesses, $year), self::receipt_url($id)); ?>
 
                             <?php if ($steps !== null) : ?>
                                 <h3 class="ap-hist-h">承認ルート</h3>

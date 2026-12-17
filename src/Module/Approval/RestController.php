@@ -20,6 +20,7 @@ if (!defined('ABSPATH')) {
  * 5f-2：POST approval/submit（新しく提出）・POST approval/drafts/{id}/submit（下書きを提出）。
  * 5h ：POST approval/applications/{id}/decide（承認者の決裁。本文 {action: approve|reject|dismiss, comment, step}）。
  * 5g ：POST approval/applications/{id}/submit（差し戻しの再提出）・POST approval/applications/{id}/withdraw（取り下げ）。
+ * 5m-1：POST approval/receipts（経費精算の領収書のアップロード。multipart の file。返す token を申請の receipt_file に入れる）。
  */
 final class RestController
 {
@@ -71,6 +72,11 @@ final class RestController
         register_rest_route(self::NAMESPACE, '/approval/applications/(?P<id>\d+)/decide', [
             'methods'             => 'POST',
             'callback'            => [self::class, 'handle_decide'],
+            'permission_callback' => [self::class, 'can_use'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/approval/receipts', [
+            'methods'             => 'POST',
+            'callback'            => [self::class, 'handle_upload_receipt'],
             'permission_callback' => [self::class, 'can_use'],
         ]);
         register_rest_route(self::NAMESPACE, '/approval/drafts/(?P<id>\d+)', [
@@ -147,6 +153,15 @@ final class RestController
             isset($p['comment']) && is_string($p['comment']) ? $p['comment'] : '',
             (int) ($p['step'] ?? 0)
         );
+        return is_wp_error($result) ? self::error($result) : new \WP_REST_Response(['ok' => true] + $result, 200);
+    }
+
+    /** 領収書のアップロード（5m-1）。保存して token を返す（申請にはまだ付けない）。 */
+    public static function handle_upload_receipt(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $files = $request->get_file_params();
+        $file  = isset($files['file']) && is_array($files['file']) ? $files['file'] : ['error' => 4];
+        $result = ReceiptStore::upload(get_current_user_id(), $file);
         return is_wp_error($result) ? self::error($result) : new \WP_REST_Response(['ok' => true] + $result, 200);
     }
 

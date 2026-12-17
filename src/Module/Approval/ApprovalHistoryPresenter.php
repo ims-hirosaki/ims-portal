@@ -71,6 +71,8 @@ final class ApprovalHistoryPresenter
                 return self::join([$d('target_date'), self::time_range($in['overtime_start_time'] ?? '', $in['overtime_end_time'] ?? '')]);
             case ApprovalTypeCatalog::BUSINESS_TRIP:
                 return self::join([$range('trip_start_date', 'trip_end_date'), $in['destination'] ?? '']);
+            case ApprovalTypeCatalog::EXPENSE:
+                return self::join([$d('expense_date'), (string) ($in['payee'] ?? ''), self::yen($in['amount'] ?? '')]);
             case ApprovalTypeCatalog::TRIP_ALLOWANCE:
                 return self::join([$range('period_start', 'period_end'), self::yen($in['allowance_amount'] ?? '')]);
             default:
@@ -87,7 +89,7 @@ final class ApprovalHistoryPresenter
      *
      * @param array<string, string> $in
      * @param array<int, string> $business_names 事業ID => 事業名
-     * @return array<int, array{label:string, value:string}>
+     * @return array<int, array{label:string, value:string, receipt?:bool}> receipt は領収書の行（5m-1）
      */
     public static function fields(?string $form_key, array $in, array $business_names, string $this_year): array
     {
@@ -114,6 +116,9 @@ final class ApprovalHistoryPresenter
                 case 'trip':
                     $v = "出張申請 No.{$v}";
                     break;
+                case 'receipt': // token ではなく元のファイル名を出す。リンクは画面側（ApprovalViewParts::fields）で付ける
+                    $out[] = ['label' => self::plain_label($def['label']), 'value' => ($in['receipt_name'] ?? '') !== '' ? (string) $in['receipt_name'] : '領収書', 'receipt' => true];
+                    continue 2;
             }
             $out[] = ['label' => self::plain_label($def['label']), 'value' => $v];
             if ($name === 'leave_time_end' && ($in['leave_hours'] ?? '') !== '') {

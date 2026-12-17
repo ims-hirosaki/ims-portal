@@ -22,6 +22,7 @@ namespace IMS\Support {
 namespace {
 // 5f-2 提出（実DB。5g で提出ログ。ApprovalService::submit・ApprovalRepository::submit）：必須チェック・承認者の固定・下書きだけ・本人だけ・失敗時は何も残さない
 class WP_Error { private $c; private $m; private $d; function __construct($c = '', $m = '', $d = null) { $this->c = $c; $this->m = $m; $this->d = $d; } function get_error_code() { return $this->c; } function get_error_message() { return $this->m; } function get_error_data() { return $this->d; } }
+function get_user_meta($u, $k, $s = false) { return ''; }
 function is_wp_error($x) { return $x instanceof WP_Error; }
 function current_time($f) { return $f === 'Y-m-d' ? '2026-12-17' : '2026-12-17 10:00:00'; }
 function get_userdata($id) { return in_array($id, [10, 20, 30, 40], true) ? (object) ['ID' => $id] : false; }
@@ -40,7 +41,7 @@ class SubmitTestWpdb extends MiniWpdb {
 }
 $wpdb = new SubmitTestWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
-foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalFormDefinition', 'ApprovalRepository', 'ApprovalService'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
+foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalFormDefinition', 'ApprovalRepository', 'ApprovalService', 'ReceiptRules', 'ReceiptStore'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalService as S;
 use IMS\Module\Approval\ApprovalRepository as R;
 use IMS\Module\Approval\RouteRepository;
@@ -119,7 +120,7 @@ t('本人のステップを飛ばして総ステップ1', [(int) R::find($r['id'
 t('第1ステップの承認者は飛ばした次の人', end($GLOBALS['fired']), ['ims_approval_submitted', $r['id'], 30]);
 
 // 種類
-t('経費精算は提出できない（5m まで）', S::submit(10, $ids['expense'], [], null)->get_error_code(), 'validation');
+t('経費精算は領収書が無いと提出できない（5m-1）', S::submit(10, $ids['expense'], [], null)->get_error_data()['errors']['receipt_file'] ?? null, '領収書のファイルを添付してください。');
 $wpdb->query("UPDATE wp_approval_types SET is_active = 0 WHERE id = {$ids['paid_leave']}");
 t('使わない種類は提出できない', S::submit(10, $ids['paid_leave'], $leave, null)->get_error_code(), 'validation');
 $wpdb->query("UPDATE wp_approval_types SET is_active = 1 WHERE id = {$ids['paid_leave']}");

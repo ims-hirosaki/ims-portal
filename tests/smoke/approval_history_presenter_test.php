@@ -27,6 +27,14 @@ t('入力内容：金額・事業名・出張申請', P::fields('trip_allowance'
   ['label' => '紐付ける出張申請', 'value' => '出張申請 No.5'], ['label' => '手当金額（円）', 'value' => '12,000円'], ['label' => '紐付け事業', 'value' => '氷河期支援']]);
 t('入力内容：（円・任意）は（円）に', P::fields('custom', ['amount' => '100'], [], '2026'), [['label' => '金額（円）', 'value' => '100円']]);
 t('入力内容：消えた事業', P::fields('trip_allowance', ['business_id' => '9'], [], '2026'), [['label' => '紐付け事業', 'value' => '（削除された事業 No.9）']]);
+// 5m-1 経費精算
+$tok = str_repeat('e5', 16);
+$exp = ['expense_date' => '2026-12-10', 'payee' => '弘前文具店', 'amount' => '3300', 'receipt_file' => $tok, 'receipt_name' => '1月分.pdf', 'receipt_path' => "2026/12/$tok.pdf", 'receipt_mime' => 'application/pdf', 'business_id' => '2', 'purpose' => '文具'];
+t('経費の要約', P::summary('expense', $exp, '2026'), '12月10日 弘前文具店 3,300円');
+t('経費の入力内容：領収書は元のファイル名（token・保存先は出さない）', P::fields('expense', $exp, [2 => '氷河期支援'], '2026'), [
+  ['label' => '発生日', 'value' => '12月10日'], ['label' => '支払先', 'value' => '弘前文具店'], ['label' => '金額（円）', 'value' => '3,300円'],
+  ['label' => '領収書', 'value' => '1月分.pdf', 'receipt' => true], ['label' => '紐付け事業', 'value' => '氷河期支援'], ['label' => '目的', 'value' => '文具']]);
+t('経費の入力内容：領収書なし（下書き）なら行を出さない', count(P::fields('expense', ['receipt_file' => ''] + $exp, [], '2026')), 5);
 t('入力内容：定義の無い種類はそのまま', P::fields(null, ['memo' => 'x', 'empty' => ''], [], '2026'), [['label' => 'memo', 'value' => 'x']]);
 
 // 承認ルートの進み具合（2番目は本人のため省略。実ステップは3つ）

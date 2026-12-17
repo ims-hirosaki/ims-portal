@@ -14,7 +14,8 @@ if (!defined('ABSPATH')) {
  * 「ポータル設定 > 稟議の設定」画面（05 §5.5。⑥画面）。
  *
  * §5.5 は4ブロック（申請種別の管理・通知設定・領収書ファイルの保存先・カレンダー同期設定）を1画面に集約する。
- * 5e で「申請の種類」ブロック、5i で「通知の設定」ブロックを置いた。保存先は 5m、カレンダーは 06 で同じ画面に足す。
+ * 5e で「申請の種類」ブロック、5i で「通知の設定」ブロック、5m-1 で「領収書ファイルの保存」ブロックを置いた。
+ * カレンダーと、領収書の Google ドライブへの保存は 06 で同じ画面に足す。
  *
  * 申請の種類：一覧（ドラッグで並べ替え・名前の変更・使う/使わない）と「＋ 種類を追加」（§2.1）。
  * 種別は削除しない（過去の申請が参照するため）。
@@ -33,6 +34,7 @@ final class AdminSettingsPage
     private const NONCE_NOTIFY = 'ims_save_approval_notify';
     private const NONCE_TEST   = 'ims_test_approval_notify';
     private const NOTIFY_CAP   = 'ims_manage_system';
+    private const NONCE_FILES  = 'ims_save_approval_files';
 
     public static function init(): void
     {
@@ -42,6 +44,7 @@ final class AdminSettingsPage
         add_action('admin_post_' . self::NONCE_ADD, [self::class, 'handle_add']);
         add_action('admin_post_' . self::NONCE_NOTIFY, [self::class, 'handle_save_notify']);
         add_action('admin_post_' . self::NONCE_TEST, [self::class, 'handle_test_notify']);
+        add_action('admin_post_' . self::NONCE_FILES, [self::class, 'handle_save_files']);
     }
 
     public static function register_menu(): void
@@ -147,6 +150,19 @@ final class AdminSettingsPage
         self::back('test_ng', $result->get_error_message(), 'notify');
     }
 
+    /** 領収書ファイルの上限の保存（5m-1）。 */
+    public static function handle_save_files(): void
+    {
+        self::guard();
+        check_admin_referer(self::NONCE_FILES);
+        $mb = ReceiptRules::normalize_max_mb(wp_unslash($_POST['max_mb'] ?? ''));
+        if ($mb === null) {
+            self::back('error', '1ファイルの上限は 1〜' . ReceiptRules::MAX_MB_LIMIT . ' の数字（MB）で入力してください。', 'files');
+        }
+        ReceiptStore::save_max_mb($mb);
+        self::back('files_saved', null, 'files');
+    }
+
     private static function saved_global(): string
     {
         $enc = ApprovalNotifySettings::raw()['global'];
@@ -174,6 +190,8 @@ final class AdminSettingsPage
                 <div class="notice notice-success is-dismissible"><p>申請の種類を保存しました。</p></div>
             <?php elseif ($notice === 'added') : ?>
                 <div class="notice notice-success is-dismissible"><p>申請の種類を追加しました。<?php echo $can_routes ? '承認ルート設定で、だれが承認するかを決めてください。' : 'だれが承認するかは、システム管理者に承認ルートの設定を依頼してください。'; ?></p></div>
+            <?php elseif ($notice === 'files_saved') : ?>
+                <div class="notice notice-success is-dismissible"><p>領収書ファイルの設定を保存しました。</p></div>
             <?php elseif ($notice === 'notify_saved') : ?>
                 <div class="notice notice-success is-dismissible"><p>通知の設定を保存しました。</p></div>
             <?php elseif ($notice === 'test_ok') : ?>
@@ -248,6 +266,7 @@ final class AdminSettingsPage
             </section>
 
             <?php self::render_notify_block($types); ?>
+            <?php self::render_files_block(); ?>
         </div>
         <?php
     }
@@ -326,6 +345,42 @@ final class AdminSettingsPage
                 <input type="hidden" name="action" value="<?php echo esc_attr(self::NONCE_TEST); ?>">
                 <input type="hidden" name="test_url" value="">
                 <input type="hidden" name="test_type" value="0">
+            </form>
+        </section>
+        <?php
+    }
+
+    /** 領収書ファイルの保存（§2.4。5m-1：サーバー内に保存。Google ドライブは 06 で足す）。 */
+    private static function render_files_block(): void
+    {
+        $server = (int) wp_max_upload_size();
+        ?>
+        <section class="ims-ap-block" id="files">
+            <h2>領収書ファイルの保存</h2>
+            <p class="ims-note">
+                経費精算の申請で添付する領収書の設定です。添付できるのは JPEG・PNG・PDF のファイル1つです。<br>
+                領収書はこのサイトのサーバーの中に保存し、申請した本人・承認する人・人事管理担当者だけが開けます。<br>
+                Google ドライブへの保存は、Google との連携を設定したあとに選べるようになります。
+            </p>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <?php wp_nonce_field(self::NONCE_FILES); ?>
+                <input type="hidden" name="action" value="<?php echo esc_attr(self::NONCE_FILES); ?>">
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row">保存先</th>
+                        <td>このサイトのサーバー</td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="ims-ap-max-mb">1ファイルの上限</label></th>
+                        <td>
+                            <input type="number" id="ims-ap-max-mb" name="max_mb" min="1" max="<?php echo esc_attr((string) ReceiptRules::MAX_MB_LIMIT); ?>" step="1" class="small-text" value="<?php echo esc_attr((string) ReceiptStore::max_mb()); ?>"> MB
+                            <?php if ($server > 0 && $server < ReceiptStore::max_mb() * 1048576) : ?>
+                                <p class="ims-ap-warn">このサーバーが受け取れるのは <?php echo esc_html(ReceiptRules::size_label($server)); ?> までのため、実際の上限は <?php echo esc_html(ReceiptRules::size_label($server)); ?> になります。広げるにはサーバーの設定の変更が必要です。</p>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                </table>
+                <?php submit_button('領収書ファイルの設定を保存'); ?>
             </form>
         </section>
         <?php

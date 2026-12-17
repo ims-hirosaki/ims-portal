@@ -63,12 +63,30 @@ final class ApprovalViewParts
     }
 
     /** @param array<int, array{label:string, value:string}> $fields ApprovalHistoryPresenter::fields() */
-    public static function fields(array $fields): void
+    /** 領収書のプレビュー（§5.2.2。5m-1）。画像だけ画面に出し、PDF は申請内容のリンクから開く。 */
+    public static function receipt_preview(array $input, string $receipt_url): void
+    {
+        if (!in_array((string) ($input['receipt_mime'] ?? ''), ['image/jpeg', 'image/png'], true) || ($input['receipt_file'] ?? '') === '') {
+            return;
+        }
+        ?>
+        <figure class="ap-receipt-preview">
+            <a href="<?php echo esc_url($receipt_url); ?>" target="_blank" rel="noopener"><img src="<?php echo esc_url($receipt_url); ?>" alt="領収書の画像" loading="lazy"></a>
+            <figcaption>領収書（クリックで大きく表示）</figcaption>
+        </figure>
+        <?php
+    }
+
+    public static function fields(array $fields, string $receipt_url = ''): void
     {
         ?>
         <dl class="ap-hist-fields">
             <?php foreach ($fields as $fd) : ?>
-                <div><dt><?php echo esc_html($fd['label']); ?></dt><dd><?php echo nl2br(esc_html($fd['value'])); ?></dd></div>
+                <?php if (!empty($fd['receipt']) && $receipt_url !== '') : /* 5m-1：領収書は別タブで開く（権限は開くときに確かめる） */ ?>
+                    <div><dt><?php echo esc_html($fd['label']); ?></dt><dd><a class="ap-receipt-link" href="<?php echo esc_url($receipt_url); ?>" target="_blank" rel="noopener"><?php echo esc_html($fd['value']); ?>（開く）</a></dd></div>
+                <?php else : ?>
+                    <div><dt><?php echo esc_html($fd['label']); ?></dt><dd><?php echo nl2br(esc_html($fd['value'])); ?></dd></div>
+                <?php endif; ?>
             <?php endforeach; ?>
         </dl>
         <?php

@@ -62,8 +62,8 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/approval_route_repository_test.php` | 5d 承認ルートの保存（実DB。`RouteRepository`）：入れ直し・有効/無効・他の種別に触れない・失敗時は元のまま |
 | `approval_type_edit_test.php` | 5e 申請種別の管理の入力チェック（`TypeEditCalculator`）と追加した種別のコード（`ApprovalTypeCatalog::next_custom_code()`） |
 | `db/approval_type_repository_test.php` | 5e 申請種別の保存・追加（実DB。`TypeRepository`）：並び順・名前・有効/無効、追加は末尾に custom_N、失敗時は元のまま |
-| `approval_form_definition_test.php` | 5f-1 申請種別ごとの入力項目と入力チェック（`ApprovalFormDefinition`）：前後1年・半日/時間休は1日・日をまたぐ残業・金額・下書きは形式だけ |
-| `approval_history_presenter_test.php` | 5g 申請履歴の表示（`ApprovalHistoryPresenter`）：要約・入力内容・承認ルートの進み具合・ログの表示名（再提出）・件数バッジ |
+| `approval_form_definition_test.php` | 5f-1 申請種別ごとの入力項目と入力チェック（`ApprovalFormDefinition`）：前後1年・半日/時間休は1日・日をまたぐ残業・金額・下書きは形式だけ・5m-1 経費精算（領収書は必須・画面から送られた保存先は使わない） |
+| `approval_history_presenter_test.php` | 5g 申請履歴の表示（`ApprovalHistoryPresenter`）：要約・入力内容・承認ルートの進み具合・ログの表示名（再提出）・件数バッジ・5m-1 経費精算の要約と領収書の行 |
 | `approval_review_calculator_test.php` | 5h 承認者向け画面の判定（`ApprovalReviewCalculator`）：承認待ちの絞り込み・詳細を見てよい人・承認後に誰へ回るか |
 | `approval_notification_test.php` | 5i 通知の判定（`ApprovalNotifySettings`・`ApprovalNotificationBuilder`）：通知先の選び方・URL の検証・保存内容・本文（5l-3 管理者取消を含む） |
 | `db/approval_draft_test.php` | 5f-1 下書きの保存・更新・削除（実DB。`ApprovalService`・`ApprovalRepository`）：本人だけ・下書きだけ・システムの記録は消さない・紐付けられる出張申請 |
@@ -81,3 +81,5 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `approval_admin_presenter_test.php` | 5l-1 稟議管理画面の表示（`ApprovalAdminPresenter`）：フィルタの整え方・今月の範囲・勤怠への反映内容の文・5l-2 取消で戻す内容 |
 | `db/approval_admin_search_test.php` | 5l-1 稟議管理画面の一覧・サマリー（実DB。`ApprovalRepository::admin_search`・`admin_summary`）：下書きは出さない・種類／ステータス／申請者／対象期間で絞る・ページ送り |
 | `db/approval_cancel_test.php` | 5l-2 管理者取消と勤怠の巻き戻し（実DB。`ApprovalRepository::apply_cancel`・取消フィルタ）：有給のフラグと自動割り当てを戻す・残業は自分の分だけ引く・遅刻のメモは自分の行だけ消す／提出済みの月度・決裁後の書き換えは取り消させない／途中の失敗で全部戻る |
+| `receipt_rules_test.php` | 5m-1 経費精算の領収書の判定（`ReceiptRules`）：ファイルの名前・保存先の形（../ を通さない）・形式は中身で判定・大きさの上限・表示するファイル名・開いてよい人 |
+| `db/approval_receipt_test.php` | 5m-1 経費精算の領収書（実DB。`ApprovalService`・`ReceiptStore`）：アップロードした本人だけが付けられる・付けたら使い回せない・差し替え・再提出では付いているものを使える・上限の設定 |

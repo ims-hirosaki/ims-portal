@@ -11,6 +11,7 @@ namespace IMS\Module\Attendance {
 namespace {
 // 5f-1 下書きの保存・更新・削除（実DB。ApprovalService・ApprovalRepository）：本人だけ・下書きだけ・システムの記録は消さない・無効な種別は不可
 class WP_Error { private $c; private $m; private $d; function __construct($c = '', $m = '', $d = null) { $this->c = $c; $this->m = $m; $this->d = $d; } function get_error_code() { return $this->c; } function get_error_message() { return $this->m; } function get_error_data() { return $this->d; } }
+function get_user_meta($u, $k, $s = false) { return ''; }
 function is_wp_error($x) { return $x instanceof WP_Error; }
 function current_time($f) { return $f === 'Y-m-d' ? '2026-12-17' : '2026-12-17 10:00:00'; }
 require __DIR__ . '/miniwpdb.php';
@@ -18,7 +19,7 @@ mysqli_report(MYSQLI_REPORT_OFF);
 class DraftTestWpdb extends MiniWpdb { public $insert_id = 0; function insert($t, $d) { $r = parent::insert($t, $d); $this->insert_id = (int) $this->get_var('SELECT LAST_INSERT_ID()'); return $r; } }
 $wpdb = new DraftTestWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
-foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalFormDefinition', 'ApprovalRepository', 'ApprovalService'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
+foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalFormDefinition', 'ApprovalRepository', 'ApprovalService', 'ReceiptRules', 'ReceiptStore'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalService as S;
 use IMS\Module\Approval\ApprovalRepository as R;
 use IMS\Module\Approval\Seeder;
@@ -30,8 +31,8 @@ $wpdb->insert('wp_approval_types', ['type_code' => 'custom_1', 'type_name' => '�
 $custom = (int) $wpdb->insert_id;
 
 // 選べる種類
-t('選べる種類：経費精算は出さない・追加した種類は共通フォーム', array_map(fn($t) => $t['type_code'] . ':' . $t['form_key'], S::selectable_types()),
-  ['paid_leave:paid_leave', 'late_early:late_early', 'overtime:overtime', 'business_trip:business_trip', 'trip_allowance:trip_allowance', 'custom_1:custom']);
+t('選べる種類：経費精算も出す（5m-1）・追加した種類は共通フォーム', array_map(fn($t) => $t['type_code'] . ':' . $t['form_key'], S::selectable_types()),
+  ['paid_leave:paid_leave', 'late_early:late_early', 'expense:expense', 'overtime:overtime', 'business_trip:business_trip', 'trip_allowance:trip_allowance', 'custom_1:custom']);
 
 // 新規保存
 $r = S::save_draft(10, $ids['paid_leave'], ['leave_type' => 'full', 'leave_start_date' => '2026-12-24'], null);
@@ -57,7 +58,8 @@ t('形式が違えば保存しない（項目ごとのエラー）', [$e->get_er
 t('保存していない', (int) $wpdb->get_var('SELECT COUNT(*) FROM wp_approvals'), 1);
 
 // 種類
-t('経費精算は保存できない（5m まで）', S::save_draft(10, $ids['expense'], [], null)->get_error_code(), 'validation');
+$ex = S::save_draft(10, $ids['expense'], ['payee' => '弘前文具店'], null);
+t('経費精算も下書き保存できる（5m-1。領収書は提出のときに必須）', is_array($ex) && S::delete_draft(10, $ex['id']) === true, true);
 $wpdb->query("UPDATE wp_approval_types SET is_active = 0 WHERE id = {$ids['overtime']}");
 t('使わない種類は保存できない', S::save_draft(10, $ids['overtime'], [], null)->get_error_code(), 'validation');
 t('存在しない種類', S::save_draft(10, 99999, [], null)->get_error_code(), 'validation');
@@ -95,7 +97,7 @@ $wpdb->insert('wp_approvals', ['user_id' => 10, 'approval_type_id' => $ids['busi
 $wpdb->insert('wp_approvals', ['user_id' => 11, 'approval_type_id' => $ids['business_trip'], 'status' => 'confirmed']);
 $trips = R::linkable_trips(10);
 t('紐付けられるのは本人の審査中・決裁完了の出張申請だけ', [array_column($trips, 'id'), $trips[0]['destination'], $trips[0]['trip_start_date'], $trips[0]['trip_end_date']], [[$t1], '東京', '2027-01-10', '']);
-t('入力チェックの情報にも入る', S::form_context(10), ['today' => '2026-12-17', 'business_ids' => [1, 2], 'trip_ids' => [$t1]]);
+t('入力チェックの情報にも入る（領収書は経費精算のときだけ読む）', S::form_context(10), ['today' => '2026-12-17', 'business_ids' => [1, 2], 'trip_ids' => [$t1], 'receipts' => []]);
 
 foreach (['wp_approval_types', 'wp_approvals', 'wp_approval_meta'] as $tb) $wpdb->query("DELETE FROM $tb");
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);
