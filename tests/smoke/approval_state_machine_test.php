@@ -13,8 +13,8 @@ $res = fn(array $r) => $r['ok'] ? [$r['status'], $r['current_step'], $r['log_act
 // 申請者 10・承認者 20（ステップ1）→ 30（ステップ2）・人事 90
 
 // 提出
-t('下書きを本人が提出 → 審査中・ステップ1', $res(S::decide('submit', $ap('draft'), 10, null, false)), ['pending', 1, null]);
-t('差し戻しを再提出 → ステップ1からやり直し', $res(S::decide('submit', $ap('rejected', 2), 10, null, false)), ['pending', 1, null]);
+t('下書きを本人が提出 → 審査中・ステップ1', $res(S::decide('submit', $ap('draft'), 10, null, false)), ['pending', 1, 'submitted']);
+t('差し戻しを再提出 → ステップ1からやり直し', $res(S::decide('submit', $ap('rejected', 2), 10, null, false)), ['pending', 1, 'submitted']);
 t('他人は提出できない（人事でも）', $res(S::decide('submit', $ap('draft'), 90, null, true)), 'forbidden');
 foreach (['pending', 'confirmed', 'dismissed', 'withdrawn', 'cancelled'] as $st) {
     t("$st からは提出できない", $res(S::decide('submit', $ap($st), 10, null, false)), 'invalid_status');

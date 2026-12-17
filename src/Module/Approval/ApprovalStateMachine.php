@@ -98,8 +98,8 @@ final class ApprovalStateMachine
                 if (!self::is_editable($status)) {
                     return self::deny('invalid_status', 'この申請は現在提出できる状態ではありません。');
                 }
-                // 承認ログ（§6.5）の操作の種類に「提出」は無いため、ログは書かない（提出日時は wp_approvals.submitted_at）。
-                return self::allow(self::PENDING, 1, null);
+                // 提出・再提出もログに残す（'submitted'。5g で §6.5 に追加）
+                return self::allow(self::PENDING, 1, 'submitted');
 
             case self::APPROVE:
             case self::REJECT:

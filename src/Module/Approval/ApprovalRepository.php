@@ -102,12 +102,12 @@ final class ApprovalRepository
     }
 
     /**
-     * 提出する（05 §5.1.1「提出する」）。申請・入力項目・提出時点の承認ルートを1つのトランザクションで書く。
-     * $id が null なら新しく作って提出、あれば本人の下書きを提出に切り替える（下書きのままのときだけ）。
+     * 提出する（05 §5.1.1「提出する」・§3.2 再提出）。申請・入力項目・提出時点の承認ルート・提出ログを1つのトランザクションで書く。
+     * $id が null なら新しく作って提出、あれば本人の下書き・差し戻しの申請を提出に切り替える（ステップ1から）。
      *
      * @param array<string, string> $meta 入力項目（「_」で始まるキーは無視）
      * @param string $route_snapshot ApprovalRouteResolver::encode_snapshot() の結果（'_route_snapshot' に入れる）
-     * @return int|null 申請ID（失敗時・下書きでなくなっていたときは null）
+     * @return int|null 申請ID（失敗時・提出できる状態でなくなっていたときは null）
      */
     public static function submit(?int $id, int $user_id, int $type_id, array $meta, string $route_snapshot, int $total_steps): ?int
     {
@@ -130,10 +130,10 @@ final class ApprovalRepository
             $id = $ok ? (int) $wpdb->insert_id : 0;
             $ok = $ok && $id > 0;
         } else {
-            // 行をロックして、本人の下書きのままか確かめる（二重提出・別画面での提出を防ぐ）
+            // 行をロックして、本人の下書き・差し戻しのままか確かめる（二重提出・別画面での提出を防ぐ）
             $row = $wpdb->get_row($wpdb->prepare("SELECT status, user_id FROM {$a} WHERE id = %d FOR UPDATE", $id), ARRAY_A);
             $ok = is_array($row)
-                && (string) $row['status'] === ApprovalStateMachine::DRAFT
+                && ApprovalStateMachine::is_editable((string) $row['status'])
                 && (int) $row['user_id'] === $user_id
                 && $wpdb->query($wpdb->prepare(
                     "UPDATE {$a} SET approval_type_id = %d, status = %s, current_step = 1, total_steps = %d, submitted_at = %s, updated_at = %s WHERE id = %d",
@@ -149,9 +149,117 @@ final class ApprovalRepository
 
         $ok = $ok
             && self::insert_meta($id, $meta)
-            && $wpdb->insert($m, ['approval_id' => $id, 'meta_key' => '_route_snapshot', 'meta_value' => $route_snapshot]) !== false;
+            && $wpdb->insert($m, ['approval_id' => $id, 'meta_key' => '_route_snapshot', 'meta_value' => $route_snapshot]) !== false
+            && self::insert_log($id, 0, $user_id, 'submitted', null);
         $wpdb->query($ok ? 'COMMIT' : 'ROLLBACK');
         return $ok ? $id : null;
+    }
+
+    /**
+     * 本人が取り下げる（§3.2）。審査中・差し戻しのときだけ。ステータスとログを1つのトランザクションで書く。
+     */
+    public static function withdraw(int $id, int $user_id, ?string $comment): bool
+    {
+        global $wpdb;
+        $a = Schema::approvals_table();
+        $wpdb->query('START TRANSACTION');
+        $row = $wpdb->get_row($wpdb->prepare("SELECT status, user_id, current_step FROM {$a} WHERE id = %d FOR UPDATE", $id), ARRAY_A);
+        $ok = is_array($row)
+            && (int) $row['user_id'] === $user_id
+            && in_array((string) $row['status'], [ApprovalStateMachine::PENDING, ApprovalStateMachine::REJECTED], true)
+            && $wpdb->query($wpdb->prepare(
+                "UPDATE {$a} SET status = %s, updated_at = %s WHERE id = %d",
+                ApprovalStateMachine::WITHDRAWN,
+                current_time('mysql'),
+                $id
+            )) !== false
+            && self::insert_log($id, (int) $row['current_step'], $user_id, 'withdrawn', $comment);
+        $wpdb->query($ok ? 'COMMIT' : 'ROLLBACK');
+        return $ok;
+    }
+
+    /**
+     * 本人の提出済みの申請（下書き以外。新しく提出した順）。
+     *
+     * @return array<int, array<string, mixed>> wp_approvals の列＋type_name・type_code
+     */
+    public static function history_for_user(int $user_id): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT a.*, t.type_name, t.type_code FROM ' . Schema::approvals_table() . ' a'
+            . ' JOIN ' . Schema::types_table() . ' t ON t.id = a.approval_type_id'
+            . ' WHERE a.user_id = %d AND a.status <> %s ORDER BY a.submitted_at DESC, a.id DESC',
+            $user_id,
+            ApprovalStateMachine::DRAFT
+        ), ARRAY_A);
+        return is_array($rows) ? $rows : [];
+    }
+
+    /**
+     * 複数の申請の入力項目と承認ルートの記録をまとめて読む。
+     *
+     * @param int[] $ids
+     * @return array<int, array{input:array<string,string>, steps:?array}>
+     */
+    public static function details_for(array $ids): array
+    {
+        global $wpdb;
+        $out = [];
+        foreach ($ids as $id) {
+            $out[(int) $id] = ['input' => [], 'steps' => null];
+        }
+        if ($out === []) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($out), '%d'));
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT approval_id, meta_key, meta_value FROM ' . Schema::meta_table() . " WHERE approval_id IN ({$in}) ORDER BY id",
+            ...array_keys($out)
+        ), ARRAY_A);
+        foreach (is_array($rows) ? $rows : [] as $r) {
+            $aid = (int) $r['approval_id'];
+            $key = (string) $r['meta_key'];
+            if ($key === '_route_snapshot') {
+                $out[$aid]['steps'] = ApprovalRouteResolver::decode_snapshot((string) $r['meta_value']);
+            } elseif (!str_starts_with($key, '_')) {
+                $out[$aid]['input'][$key] = (string) $r['meta_value'];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * 複数の申請の承認ログ（古い順）。
+     *
+     * @param int[] $ids
+     * @return array<int, array<int, array{step_order:int, approver_id:int, action:string, comment:?string, acted_at:string}>>
+     */
+    public static function logs_for(array $ids): array
+    {
+        global $wpdb;
+        $out = [];
+        foreach ($ids as $id) {
+            $out[(int) $id] = [];
+        }
+        if ($out === []) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($out), '%d'));
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT approval_id, step_order, approver_id, action, comment, acted_at FROM ' . Schema::logs_table() . " WHERE approval_id IN ({$in}) ORDER BY acted_at, id",
+            ...array_keys($out)
+        ), ARRAY_A);
+        foreach (is_array($rows) ? $rows : [] as $r) {
+            $out[(int) $r['approval_id']][] = [
+                'step_order'  => (int) $r['step_order'],
+                'approver_id' => (int) $r['approver_id'],
+                'action'      => (string) $r['action'],
+                'comment'     => $r['comment'] !== null ? (string) $r['comment'] : null,
+                'acted_at'    => (string) $r['acted_at'],
+            ];
+        }
+        return $out;
     }
 
     /** 提出時点の承認ルート（'_route_snapshot'）。無ければ null。 */
@@ -237,6 +345,20 @@ final class ApprovalRepository
             'trip_end_date'   => (string) ($r['trip_end_date'] ?? ''),
             'destination'     => (string) ($r['destination'] ?? ''),
         ], is_array($rows) ? $rows : []);
+    }
+
+    /** 承認ログを1行書く（§6.5。削除しない）。時刻はサイトの時刻。 */
+    private static function insert_log(int $approval_id, int $step_order, int $actor_id, string $action, ?string $comment): bool
+    {
+        global $wpdb;
+        return $wpdb->insert(Schema::logs_table(), [
+            'approval_id' => $approval_id,
+            'step_order'  => $step_order,
+            'approver_id' => $actor_id,
+            'action'      => $action,
+            'comment'     => $comment,
+            'acted_at'    => current_time('mysql'),
+        ]) !== false;
     }
 
     /** @param array<string, string> $meta */

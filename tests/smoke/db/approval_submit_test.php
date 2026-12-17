@@ -20,7 +20,7 @@ namespace IMS\Support {
   }
 }
 namespace {
-// 5f-2 提出（実DB。ApprovalService::submit・ApprovalRepository::submit）：必須チェック・承認者の固定・下書きだけ・本人だけ・失敗時は何も残さない
+// 5f-2 提出（実DB。5g で提出ログ。ApprovalService::submit・ApprovalRepository::submit）：必須チェック・承認者の固定・下書きだけ・本人だけ・失敗時は何も残さない
 class WP_Error { private $c; private $m; private $d; function __construct($c = '', $m = '', $d = null) { $this->c = $c; $this->m = $m; $this->d = $d; } function get_error_code() { return $this->c; } function get_error_message() { return $this->m; } function get_error_data() { return $this->d; } }
 function is_wp_error($x) { return $x instanceof WP_Error; }
 function current_time($f) { return $f === 'Y-m-d' ? '2026-12-17' : '2026-12-17 10:00:00'; }
@@ -62,7 +62,7 @@ t('更新日時もサイトの時刻', $row['updated_at'], '2026-12-17 10:00:00'
 t('入力項目が保存される', R::input_meta($id), $leave);
 t('提出時点の承認者が固定される', array_map(fn($s) => [$s['type'], $s['approver_id'], $s['skipped']], R::route_snapshot($id)), [['first_approver', 20, false], ['final_approver', 30, false]]);
 t('第1ステップの承認者を添えて知らせる（5i で通知に接続）', $GLOBALS['fired'], [['ims_approval_submitted', $id, 20]]);
-t('承認ログには書かない（ログの種類に「提出」が無い）', cnt('SELECT COUNT(*) FROM wp_approval_logs'), 0);
+t('承認ログに「提出」を書く（ステップ0・操作者は申請者・サイトの時刻）', $wpdb->get_row("SELECT step_order, approver_id, action, comment, acted_at FROM wp_approval_logs WHERE approval_id = $id", ARRAY_A), ['step_order' => '0', 'approver_id' => '10', 'action' => 'submitted', 'comment' => null, 'acted_at' => '2026-12-17 10:00:00']);
 
 // 提出後に 01 の設定が変わっても、固定した承認者は変わらない
 U::$first[10] = 40;
@@ -120,6 +120,7 @@ $before = [cnt('SELECT COUNT(*) FROM wp_approvals'), cnt('SELECT COUNT(*) FROM w
 $wpdb->fail_meta = true;
 t('新規提出の途中で失敗すると db_error', S::submit(10, $ids['paid_leave'], $leave, null)->get_error_code(), 'db_error');
 t('申請も入力項目も残らない', [cnt('SELECT COUNT(*) FROM wp_approvals'), cnt('SELECT COUNT(*) FROM wp_approval_meta')], $before);
+t('失敗した提出のログも残らない', cnt("SELECT COUNT(*) FROM wp_approval_logs WHERE approval_id NOT IN (SELECT id FROM wp_approvals)"), 0);
 $d3 = (function () use ($ids) { global $wpdb; $wpdb->fail_meta = false; $x = S::save_draft(10, $ids['paid_leave'], ['reason' => '元の内容'], null)['id']; $wpdb->fail_meta = true; return $x; })();
 t('下書きの提出の途中で失敗すると db_error', S::submit(10, $ids['paid_leave'], $leave, $d3)->get_error_code(), 'db_error');
 t('下書きは元のまま', [R::find($d3)['status'], R::input_meta($d3)], ['draft', ['reason' => '元の内容']]);

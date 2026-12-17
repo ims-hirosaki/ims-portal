@@ -17,9 +17,12 @@ if (!defined('ABSPATH')) {
  *
  * 5f-1：下書きの保存（新規・更新）と削除。下書き保存は入力の形式だけを見る（必須は提出 5f-2 で見る）。
  * 5f-2：提出。必須まで含めて入力を見て、提出時点の承認者を決めて固定し（'_route_snapshot'）、審査中にする。
+ * 5g ：差し戻された申請の再提出（種類は変えられない。承認者は再提出の時点で決め直す）と取り下げ。
  */
 final class ApprovalService
 {
+    public const COMMENT_MAX = 2000;
+
     /**
      * 入力チェックに渡す情報（今日・選べる事業・紐付けられる出張申請）。
      *
@@ -104,9 +107,10 @@ final class ApprovalService
     }
 
     /**
-     * 提出する。$approval_id が null なら新しく作って提出、あれば本人の下書きを提出する。
+     * 提出する。$approval_id が null なら新しく作って提出、あれば本人の下書き・差し戻しの申請を提出する。
      *
-     * 差し戻された申請の再提出は申請履歴（5g）で扱うため、ここでは下書きだけを受け付ける。
+     * 差し戻しの再提出（§3.2）：ステップ1からやり直す。種類は変えられない。承認者は再提出した時点で決め直す
+     * （提出のたびに「その時点のルート」で固定する。§8.2）。
      * 第1ステップの承認者へのお知らせ（§4.3）は 5i で `ims_approval_submitted` に接続する。
      *
      * @param array<string, mixed> $input
@@ -125,8 +129,11 @@ final class ApprovalService
             if ($row === null) {
                 return new \WP_Error('not_found', '申請が見つかりません。');
             }
-            if ((string) $row['status'] !== ApprovalStateMachine::DRAFT) {
+            if (!ApprovalStateMachine::is_editable((string) $row['status'])) {
                 return new \WP_Error('invalid_status', 'この申請はすでに提出されています。');
+            }
+            if ((string) $row['status'] === ApprovalStateMachine::REJECTED && (int) $row['approval_type_id'] !== $type_id) {
+                return new \WP_Error('validation', '再提出では申請の種類を変えられません。');
             }
             $current['status'] = (string) $row['status'];
         }
@@ -155,7 +162,7 @@ final class ApprovalService
         );
         if ($id === null) {
             $now = $approval_id !== null ? ApprovalRepository::find_owned($approval_id, $user_id) : null;
-            return $now !== null && (string) $now['status'] !== ApprovalStateMachine::DRAFT
+            return $now !== null && !ApprovalStateMachine::is_editable((string) $now['status'])
                 ? new \WP_Error('invalid_status', 'この申請はすでに提出されています。')
                 : new \WP_Error('db_error', '提出に失敗しました。もう一度お試しください。');
         }
@@ -168,6 +175,40 @@ final class ApprovalService
          */
         do_action('ims_approval_submitted', $id, (int) ApprovalRouteResolver::approver_at($route['steps'], 1));
         return ['id' => $id];
+    }
+
+    /**
+     * 本人が取り下げる（§3.2）。審査中・差し戻しのときだけ。コメントは任意。
+     *
+     * @return true|\WP_Error
+     */
+    public static function withdraw(int $user_id, int $approval_id, string $comment)
+    {
+        $row = ApprovalRepository::find_owned($approval_id, $user_id);
+        if ($row === null || (string) $row['status'] === ApprovalStateMachine::DRAFT) {
+            return new \WP_Error('not_found', '申請が見つかりません。');
+        }
+        $decision = ApprovalStateMachine::decide(ApprovalStateMachine::WITHDRAW, [
+            'status'       => (string) $row['status'],
+            'current_step' => (int) $row['current_step'],
+            'total_steps'  => (int) $row['total_steps'],
+            'applicant_id' => (int) $row['user_id'],
+        ], $user_id, null, false, $comment);
+        if (!$decision['ok']) {
+            return new \WP_Error($decision['code'] === 'forbidden' ? 'forbidden' : 'invalid_status', $decision['message']);
+        }
+        $comment = trim($comment);
+        if (mb_strlen($comment) > self::COMMENT_MAX) {
+            return new \WP_Error('validation', 'コメントは' . self::COMMENT_MAX . '文字以内で入力してください。', ['errors' => ['comment' => 'コメントは' . self::COMMENT_MAX . '文字以内で入力してください。']]);
+        }
+        $ok = ApprovalRepository::withdraw($approval_id, $user_id, ApprovalStateMachine::is_blank($comment) ? null : $comment);
+        if (!$ok) {
+            $now = ApprovalRepository::find_owned($approval_id, $user_id);
+            return $now !== null && !in_array((string) $now['status'], [ApprovalStateMachine::PENDING, ApprovalStateMachine::REJECTED], true)
+                ? new \WP_Error('invalid_status', 'この申請はすでに状態が変わったため、取り下げできません。画面を開き直してください。')
+                : new \WP_Error('db_error', '取り下げに失敗しました。もう一度お試しください。');
+        }
+        return true;
     }
 
     /**

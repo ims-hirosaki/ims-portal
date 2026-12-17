@@ -26,7 +26,7 @@ t('type_code は一意キー', $keys('wp_approval_types')['type_code'] ?? null, 
 t('status の選択肢（§6.3）', $col('wp_approvals', 'status')['Type'], "enum('draft','pending','confirmed','rejected','dismissed','withdrawn','cancelled')");
 t('status の既定は draft', $col('wp_approvals', 'status')['Default'], 'draft');
 t('承認者の指定方法（§6.2）', $col('wp_approval_routes', 'approver_type')['Type'], "enum('specific_user','first_approver','final_approver')");
-t('ログの操作（§6.5）', $col('wp_approval_logs', 'action')['Type'], "enum('step_approved','final_approved','rejected','dismissed','withdrawn','cancelled')");
+t('ログの操作（§6.5＋提出）', $col('wp_approval_logs', 'action')['Type'], "enum('submitted','step_approved','final_approved','rejected','dismissed','withdrawn','cancelled')");
 t('meta_value は longtext・NULL可', [$col('wp_approval_meta', 'meta_value')['Type'], $col('wp_approval_meta', 'meta_value')['Null']], ['longtext', 'YES']);
 t('申請者は bigint unsigned', $col('wp_approvals', 'user_id')['Type'], 'bigint(20) unsigned');
 t('索引 idx_user_status', $keys('wp_approvals')['idx_user_status'] ?? null, ['user_id', 'status']);

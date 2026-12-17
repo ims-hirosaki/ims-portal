@@ -86,12 +86,14 @@ final class Schema
 ) {$charset};";
 
         // 承認ログ（監査証跡。§6.5）。削除しない。
+        // 'submitted'（提出・再提出）は §6.5 に無いが、§5.1.2 の「誰がいつ提出したか」を再提出の分まで残すために足した
+        // （5g。2026-12-17 ユーザー確認済み）。提出の行の step_order は 0、approver_id は申請者。
         $ddls[] = "CREATE TABLE {$p}approval_logs (
   id int(11) NOT NULL AUTO_INCREMENT,
   approval_id int(11) NOT NULL,
   step_order int(11) NOT NULL,
   approver_id bigint(20) unsigned NOT NULL,
-  action enum('step_approved','final_approved','rejected','dismissed','withdrawn','cancelled') NOT NULL,
+  action enum('submitted','step_approved','final_approved','rejected','dismissed','withdrawn','cancelled') NOT NULL,
   comment text DEFAULT NULL,
   acted_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY  (id),

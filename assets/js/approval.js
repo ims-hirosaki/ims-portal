@@ -1,5 +1,5 @@
 /**
- * 申請・承認画面（05 §5.1.1。5f-1・5f-2）の新規申請タブ。
+ * 申請・承認画面（05 §5.1。5f-1・5f-2・5g）。
  * ・「申請の種類」でフォームを切り替える（ページの再読み込みなし。§3.1）。入力があれば確認し、入力は消す。
  * ・有給の区分で、時間休の時間帯・終了日の表示を切り替える（半日・時間休は1日だけ）。
  * ・残業の終了時刻が開始時刻より前なら「翌日」と添える。
@@ -7,6 +7,8 @@
  * ・「提出する」は確認のうえ REST（ims/v1/approval/submit、下書きなら approval/drafts/{id}/submit）へ送る。
  *   承認ルートが決まらない種類では押せないようにする（最終判断はサーバー）。
  * ・下書きの削除。
+ * ・差し戻しの再提出（?resubmit=ID。approval/applications/{id}/submit）。種類は変えられない。
+ * ・申請履歴の「取り下げる」（理由は任意。approval/applications/{id}/withdraw）。
  * 入力チェックの正本はサーバー（ApprovalFormDefinition）。ここでは表示を整えるだけ。
  */
 (function () {
@@ -17,6 +19,7 @@
       return;
     }
     initDraftDelete();
+    initWithdraw();
 
     var form = document.getElementById('ap-form');
     if (!form) {
@@ -153,7 +156,12 @@
       var fs = fieldsetFor(select.value);
       if (!fs) { return; }
       var isSubmit = e.submitter ? e.submitter.dataset.action === 'submit' : false;
-      if (isSubmit && !window.confirm('この内容で提出します。提出したあとは、取り下げるまで内容を変えられません。よろしいですか？')) {
+      var resubmitId = form.dataset.resubmitId;
+      if (!isSubmit && resubmitId) { return; }
+      var question = resubmitId
+        ? 'この内容で再提出します。承認は最初のステップからやり直しになります。よろしいですか？'
+        : 'この内容で提出します。提出したあとは、取り下げるまで内容を変えられません。よろしいですか？';
+      if (isSubmit && !window.confirm(question)) {
         return;
       }
       clearErrors();
@@ -162,7 +170,7 @@
       buttons.forEach(function (b) { b.disabled = true; });
       var id = form.dataset.draftId;
       var path = isSubmit
-        ? (id ? 'approval/drafts/' + id + '/submit' : 'approval/submit')
+        ? (resubmitId ? 'approval/applications/' + resubmitId + '/submit' : (id ? 'approval/drafts/' + id + '/submit' : 'approval/submit'))
         : 'approval/drafts' + (id ? '/' + id : '');
       request('POST', path, {
         approval_type_id: parseInt(select.value, 10),
@@ -198,6 +206,40 @@
         }).catch(function (err) {
           button.disabled = false;
           window.alert(err.message || '削除できませんでした。');
+        });
+      });
+    });
+  }
+
+  function initWithdraw() {
+    document.querySelectorAll('.ap-withdraw-open').forEach(function (button) {
+      var panel = document.getElementById(button.getAttribute('aria-controls'));
+      if (!panel) { return; }
+      button.setAttribute('aria-expanded', 'false');
+      button.addEventListener('click', function () {
+        panel.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+        panel.querySelector('textarea').focus();
+      });
+      panel.querySelector('.ap-withdraw-cancel').addEventListener('click', function () {
+        panel.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
+        button.focus();
+      });
+      panel.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var submit = panel.querySelector('button[type="submit"]');
+        var error = panel.querySelector('[data-error-for="comment"]');
+        error.hidden = true;
+        submit.disabled = true;
+        request('POST', 'approval/applications/' + panel.dataset.id + '/withdraw', {
+          comment: panel.querySelector('textarea').value
+        }).then(function () {
+          window.location.href = withArgs(imsApproval.pageUrl, { tab: 'history', withdrawn: panel.dataset.id, open: panel.dataset.id });
+        }).catch(function (err) {
+          submit.disabled = false;
+          error.textContent = (err.errors && err.errors.comment) || err.message;
+          error.hidden = false;
         });
       });
     });

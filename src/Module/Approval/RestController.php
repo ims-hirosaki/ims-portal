@@ -18,6 +18,7 @@ if (!defined('ABSPATH')) {
  *
  * 5f-1：POST approval/drafts（下書きの新規保存）・POST approval/drafts/{id}（更新）・DELETE approval/drafts/{id}（削除）。
  * 5f-2：POST approval/submit（新しく提出）・POST approval/drafts/{id}/submit（下書きを提出）。
+ * 5g ：POST approval/applications/{id}/submit（差し戻しの再提出）・POST approval/applications/{id}/withdraw（取り下げ）。
  */
 final class RestController
 {
@@ -52,6 +53,16 @@ final class RestController
         register_rest_route(self::NAMESPACE, '/approval/drafts/(?P<id>\d+)/submit', [
             'methods'             => 'POST',
             'callback'            => [self::class, 'handle_submit'],
+            'permission_callback' => [self::class, 'can_use'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/approval/applications/(?P<id>\d+)/submit', [
+            'methods'             => 'POST',
+            'callback'            => [self::class, 'handle_submit'],
+            'permission_callback' => [self::class, 'can_use'],
+        ]);
+        register_rest_route(self::NAMESPACE, '/approval/applications/(?P<id>\d+)/withdraw', [
+            'methods'             => 'POST',
+            'callback'            => [self::class, 'handle_withdraw'],
             'permission_callback' => [self::class, 'can_use'],
         ]);
         register_rest_route(self::NAMESPACE, '/approval/drafts/(?P<id>\d+)', [
@@ -105,6 +116,15 @@ final class RestController
             $id !== null ? (int) $id : null
         );
         return is_wp_error($result) ? self::error($result) : new \WP_REST_Response(['ok' => true, 'id' => $result['id']], 200);
+    }
+
+    /** 取り下げ。本文：{comment}（任意） */
+    public static function handle_withdraw(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $p = $request->get_json_params();
+        $comment = is_array($p) && isset($p['comment']) && is_string($p['comment']) ? $p['comment'] : '';
+        $result = ApprovalService::withdraw(get_current_user_id(), (int) $request->get_param('id'), $comment);
+        return is_wp_error($result) ? self::error($result) : new \WP_REST_Response(['ok' => true], 200);
     }
 
     public static function handle_delete_draft(\WP_REST_Request $request): \WP_REST_Response
