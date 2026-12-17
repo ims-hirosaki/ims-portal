@@ -54,3 +54,5 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/commute_split_test.php` | 4t 往路・復路の事業分割（実DB）：分ける・やめる・事業の選択・同期（0円処理・削除）・提出チェック・ロック |
 | `admin_page_callbacks_test.php` | 4u 実機で見つけた不具合の回帰：メニューの画面は WordPress が空文字の引数つきで呼ぶ（型エラーにならない） |
 | `travel_print_access_test.php` | 4v 実機で見つけた不具合の回帰：approver が交通費の印刷（1人分）を開ける（wp-admin の限定開放） |
+| `approval_type_catalog_test.php` | 5b 申請種別の初期6種別と、初期登録で足りない分の判定（`ApprovalTypeCatalog`） |
+| `db/approval_schema_test.php` | 5b DB_VERSION 15（実DB）：05 の5表の型・キー、初期6種別の登録がべき等で人事の変更を上書きしない（`Schema`・`Seeder`） |

@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace IMS\Module\Approval;
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+/**
+ * 05_approval_workflow（稟議・承認フロー）モジュールのエントリポイント。
+ *
+ * 5b：テーブル（wp_approval_types・wp_approval_routes・wp_approvals・wp_approval_meta・wp_approval_logs）と、
+ *     申請種別の初期6種別の登録（ApprovalTypeCatalog・Seeder）。画面・API はまだ無い。
+ *
+ * ims-portal.php の boot() から Bootstrap::init() を呼ぶ。
+ */
+final class Bootstrap
+{
+    public static function init(): void
+    {
+        add_filter('ims_register_schema', [Schema::class, 'contribute']);
+        add_action('ims_seed_initial_data', [Seeder::class, 'seed_types']);
+    }
+}
