@@ -56,3 +56,5 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `travel_print_access_test.php` | 4v 実機で見つけた不具合の回帰：approver が交通費の印刷（1人分）を開ける（wp-admin の限定開放） |
 | `approval_type_catalog_test.php` | 5b 申請種別の初期6種別と、初期登録で足りない分の判定（`ApprovalTypeCatalog`） |
 | `db/approval_schema_test.php` | 5b DB_VERSION 15（実DB）：05 の5表の型・キー、初期6種別の登録がべき等で人事の変更を上書きしない（`Schema`・`Seeder`） |
+| `approval_route_resolver_test.php` | 5c 提出時点の承認者の並び（`ApprovalRouteResolver`）：未設定・退職・ルート無しは提出させない、本人のステップは飛ばす、記録の読み戻し |
+| `approval_state_machine_test.php` | 5c 稟議のステータス遷移と操作の権限（`ApprovalStateMachine`）：現在の承認者だけ・自己承認不可・コメント必須・取り下げ・管理者取消 |

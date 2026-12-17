@@ -13,6 +13,8 @@ if (!defined('ABSPATH')) {
  *
  * 5b：テーブル（wp_approval_types・wp_approval_routes・wp_approvals・wp_approval_meta・wp_approval_logs）と、
  *     申請種別の初期6種別の登録（ApprovalTypeCatalog・Seeder）。画面・API はまだ無い。
+ * 5c：承認者の並びの決定（ApprovalRouteResolver）とステータス遷移・操作の権限の判定（ApprovalStateMachine）。
+ *     どちらも純粋関数で、まだどこからも呼ばれない（5f 以降の画面・処理が使う）。
  *
  * ims-portal.php の boot() から Bootstrap::init() を呼ぶ。
  */
