@@ -65,12 +65,12 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `approval_form_definition_test.php` | 5f-1 申請種別ごとの入力項目と入力チェック（`ApprovalFormDefinition`）：前後1年・半日/時間休は1日・日をまたぐ残業・金額・下書きは形式だけ |
 | `approval_history_presenter_test.php` | 5g 申請履歴の表示（`ApprovalHistoryPresenter`）：要約・入力内容・承認ルートの進み具合・ログの表示名（再提出）・件数バッジ |
 | `approval_review_calculator_test.php` | 5h 承認者向け画面の判定（`ApprovalReviewCalculator`）：承認待ちの絞り込み・詳細を見てよい人・承認後に誰へ回るか |
-| `approval_notification_test.php` | 5i 通知の判定（`ApprovalNotifySettings`・`ApprovalNotificationBuilder`）：通知先の選び方・URL の検証・保存内容・本文 |
+| `approval_notification_test.php` | 5i 通知の判定（`ApprovalNotifySettings`・`ApprovalNotificationBuilder`）：通知先の選び方・URL の検証・保存内容・本文（5l-3 管理者取消を含む） |
 | `db/approval_draft_test.php` | 5f-1 下書きの保存・更新・削除（実DB。`ApprovalService`・`ApprovalRepository`）：本人だけ・下書きだけ・システムの記録は消さない・紐付けられる出張申請 |
 | `db/approval_submit_test.php` | 5f-2 提出（5g で提出ログ）（実DB。`ApprovalService::submit`・`ApprovalRepository::submit`）：必須チェック・提出時点の承認者の固定・本人のステップは飛ばす・下書きだけ・本人だけ・失敗時は何も残さない |
 | `db/approval_history_test.php` | 5g 申請履歴（実DB）：差し戻しの再提出（ステップ1から・承認者を決め直す・種類は変えない）・取り下げ（審査中・差し戻しだけ・ログと一緒に）・履歴の読み出し |
 | `db/approval_decide_test.php` | 5h 決裁（実DB。`ApprovalService::decide`・`ApprovalRepository::apply_decision`）：現在の承認者だけ・差し戻し／却下はコメント必須・同時操作の防止・決裁完了の連動が失敗したら全部戻す・件数 |
-| `db/approval_notifier_test.php` | 5i 通知（実DB・送信は差し替え）：提出・承認・決裁完了・差し戻し・却下の宛先とルーム／未設定なら送らない／送信で例外が起きても業務処理は止めない |
+| `db/approval_notifier_test.php` | 5i・5l-3 通知（実DB・送信は差し替え）：提出・承認・決裁完了・差し戻し・却下・管理者取消の宛先とルーム／未設定なら送らない／送信で例外が起きても業務処理は止めない |
 | `holiday_calendar_test.php` | 5j-1 休日の設定（`HolidayCalendar`・`HolidaySettings`）：法定休日・所定休日の判定、社員ごとの所定休日 |
 | `paid_leave_check_test.php` | 5j-2・5j-3 有給と勤怠の判定（`PaidLeaveCheck`）：法定休日・提出済みの月度・決裁前の有給・別の勤怠フラグのメッセージ、区分→勤怠フラグ、元に戻す記録、5l-2 取消の計画（決裁後の書き換えを見つける）とメッセージ |
 | `db/paid_leave_guard_test.php` | 5j-2 有給と勤怠の食い違いの防止（実DB。`PaidLeaveGuard`）：法定休日・提出済みの月度は申請不可／決裁前の有給・残業・遅刻早退がある月度は勤怠を提出不可（5k）／承認待ち画面の注意 |

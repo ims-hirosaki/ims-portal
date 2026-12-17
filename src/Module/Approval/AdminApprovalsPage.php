@@ -70,10 +70,11 @@ final class AdminApprovalsPage
         check_admin_referer(self::NONCE);
         $id      = (int) ($_POST['id'] ?? 0);
         $comment = sanitize_textarea_field(wp_unslash((string) ($_POST['comment'] ?? '')));
-        $result  = ApprovalService::cancel(get_current_user_id(), $id, $comment);
-        $notice  = is_wp_error($result)
+        $restored = ApprovalAdminPresenter::cancel_effects(ApprovalRepository::rollback_snapshot($id)) !== [];
+        $result   = ApprovalService::cancel(get_current_user_id(), $id, $comment);
+        $notice   = is_wp_error($result)
             ? ['ok' => false, 'message' => $result->get_error_message(), 'comment' => $comment]
-            : ['ok' => true, 'message' => '申請番号 ' . $id . ' を取り消しました。勤怠に反映していた内容は元に戻しました。'];
+            : ['ok' => true, 'message' => '申請番号 ' . $id . ' を取り消しました。' . ($restored ? '勤怠に反映していた内容は元に戻しました。' : '')];
         set_transient(self::NOTICE . get_current_user_id(), $notice, 5 * MINUTE_IN_SECONDS);
         wp_safe_redirect(self::url(['id' => $id]));
         exit;

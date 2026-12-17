@@ -15,6 +15,7 @@ namespace IMS\Support {
     public static function is_retired(int $u): bool { return false; }
   }
   final class Crypto { public static function decrypt(string $s): string { return substr($s, 4); } }
+  final class Capabilities { public static bool $masters = true; public static function can_manage_masters(): bool { return self::$masters; } }
 }
 namespace IMS\Support\Google {
   // 送信の代わりに記録する（本物は HTTP で送り、失敗時は WP-Cron で再送する）
@@ -29,7 +30,7 @@ namespace IMS\Module\Approval {
   function error_log($m) { $GLOBALS['logged'][] = $m; return true; }
 }
 namespace {
-// 5i 通知（実DB）：提出・承認・決裁完了・差し戻し・却下で、だれ宛てに・どのルームへ送るか／未設定なら送らない／送信で例外が起きても業務処理は止めない
+// 5i・5l-3 通知（実DB）：提出・承認・決裁完了・差し戻し・却下・管理者取消で、だれ宛てに・どのルームへ送るか／未設定なら送らない／送信で例外が起きても業務処理は止めない
 class WP_Error { private $c; private $m; private $d; function __construct($c = '', $m = '', $d = null) { $this->c = $c; $this->m = $m; $this->d = $d; } function get_error_code() { return $this->c; } function get_error_message() { return $this->m; } function get_error_data() { return $this->d; } }
 function is_wp_error($x) { return $x instanceof WP_Error; }
 function current_time($f) { return $f === 'Y-m-d' ? '2026-12-17' : ($f === 'Y' ? '2026' : '2026-12-17 10:00:00'); }
@@ -46,7 +47,7 @@ mysqli_report(MYSQLI_REPORT_OFF);
 class NotifyTestWpdb extends MiniWpdb { public $insert_id = 0; function insert($t, $d) { $r = parent::insert($t, $d); $this->insert_id = (int) $this->get_var('SELECT LAST_INSERT_ID()'); return $r; } }
 $wpdb = new NotifyTestWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
-foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalReviewCalculator', 'ApprovalFormDefinition', 'ApprovalHistoryPresenter', 'ApprovalRepository', 'ApprovalService', 'ApprovalNotifySettings', 'ApprovalNotificationBuilder', 'ApprovalViewParts', 'ApprovalPage', 'ApprovalNotifier'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
+foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalReviewCalculator', 'ApprovalFormDefinition', 'ApprovalHistoryPresenter', 'ApprovalRepository', 'ApprovalService', 'ApprovalNotifySettings', 'ApprovalNotificationBuilder', 'ApprovalViewParts', 'ApprovalPage', 'ApprovalAdminPresenter', 'ApprovalNotifier'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalService as S;
 use IMS\Module\Approval\ApprovalNotifier;
 use IMS\Module\Approval\RouteRepository;
@@ -81,6 +82,19 @@ t('途中の承認 → 次の承認者・ステップ2', [head($s[0][1]), str_co
 S::decide(30, $id, 'approve', '了解', 2);
 $s = sent();
 t('決裁完了 → 申請者・申請履歴へのリンク', [head($s[0][1]), last_line($s[0][1])], ['【稟議】弘前 一郎 さんへ：決裁完了', "詳しくはこちら：https://portal.example.jp/portal/approval/?tab=history&open=$id"]);
+
+// 5l-3 管理者取消 → 申請者
+\IMS\Support\Capabilities::$masters = false;
+t('取り消せない人の操作では送らない', [S::cancel(20, $id, 'x')->get_error_code(), sent()], ['forbidden', []]);
+\IMS\Support\Capabilities::$masters = true;
+t('理由なしでは取り消せず送らない', [S::cancel(30, $id, ' ')->get_error_code(), sent()], ['validation', []]);
+$wpdb->insert('wp_approval_meta', ['approval_id' => $id, 'meta_key' => '_rollback_snapshot', 'meta_value' => '{"version":1,"type":"paid_leave","applied_flag":"paid_leave","days":[]}']);
+t('取り消せる', S::cancel(30, $id, '二重申請のため'), true);
+$s = sent();
+t('管理者取消 → 申請者に1通（共通のルーム）', [count($s), $s[0][0], head($s[0][1])], [1, 'https://chat.googleapis.com/global', '【稟議】弘前 一郎 さんへ：管理者取消']);
+t('取消した人・理由・勤怠を戻したこと・申請履歴のリンク', [str_contains($s[0][1], '人事 さくら さんが取り消しました'), str_contains($s[0][1], '取消の理由：二重申請のため'), str_contains($s[0][1], '勤怠に反映した内容は、元に戻しています'), last_line($s[0][1])],
+  [true, true, true, "詳しくはこちら：https://portal.example.jp/portal/approval/?tab=history&open=$id"]);
+t('2回目は取り消せず送らない', [S::cancel(30, $id, 'x')->get_error_code(), sent()], ['invalid_status', []]);
 
 // 種類ごとのルーム・差し戻し・再提出・却下
 $le = ['target_date' => '2026-12-18', 'late_early_type' => 'late', 'expected_time' => '10:00', 'reason' => '通院'];

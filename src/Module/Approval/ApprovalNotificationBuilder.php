@@ -15,7 +15,7 @@ if (!defined('ABSPATH')) {
  * ルームの全員が読むので、本文には申請の理由などの自由記述は載せない（種類・対象日などの要約と URL だけ）。
  * 差し戻し・却下のコメントは、§4.3 のとおり載せる（長いものは切り詰める）。
  *
- * 残業乖離アラート（5n）と管理者取消（5l）の通知は、それぞれのスライスで足す。
+ * 管理者取消（5l-3）は申請者へ、取消の理由つきで送る。残業乖離アラート（5n）はそのスライスで足す。
  */
 final class ApprovalNotificationBuilder
 {
@@ -24,13 +24,14 @@ final class ApprovalNotificationBuilder
     public const FINAL_APPROVED = 'final_approved';
     public const REJECTED       = 'rejected';
     public const DISMISSED      = 'dismissed';
+    public const CANCELLED      = 'cancelled';
 
     private const COMMENT_MAX = 500;
 
     /**
      * @param array{
      *   recipient:string, applicant:string, type_name:string, summary:string, url:string,
-     *   actor?:string, comment?:?string, step?:int, total?:int, resubmit?:bool
+     *   actor?:string, comment?:?string, step?:int, total?:int, resubmit?:bool, restored?:bool
      * } $d
      */
     public static function build(string $event, array $d): string
@@ -81,13 +82,22 @@ final class ApprovalNotificationBuilder
                     "詳しくはこちら：{$d['url']}",
                 ];
                 break;
+            case self::CANCELLED:
+                $lines = [
+                    "【稟議】{$d['recipient']} さんへ：管理者取消",
+                    "決裁完了になっていた{$what}を {$actor} さんが取り消しました。",
+                    !empty($d['restored']) ? '決裁完了のときに勤怠に反映した内容は、元に戻しています。' : '',
+                    self::comment($d['comment'] ?? null, '取消の理由'),
+                    "詳しくはこちら：{$d['url']}",
+                ];
+                break;
             default:
                 return '';
         }
         return implode("\n", array_filter($lines, static fn(string $l): bool => $l !== ''));
     }
 
-    private static function comment(?string $comment): string
+    private static function comment(?string $comment, string $label = 'コメント'): string
     {
         $comment = trim((string) $comment);
         if ($comment === '') {
@@ -96,6 +106,6 @@ final class ApprovalNotificationBuilder
         if (mb_strlen($comment) > self::COMMENT_MAX) {
             $comment = mb_substr($comment, 0, self::COMMENT_MAX) . '…（続きは画面で確認してください）';
         }
-        return "コメント：{$comment}";
+        return "{$label}：{$comment}";
     }
 }

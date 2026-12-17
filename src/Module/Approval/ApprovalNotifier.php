@@ -11,9 +11,10 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * 稟議の Google Chat 通知（05 §4.3）。提出（ims_approval_submitted）と決裁（ims_approval_decided）につなぐ。
+ * 稟議の Google Chat 通知（05 §4.3）。提出（ims_approval_submitted）・決裁（ims_approval_decided）・
+ * 管理者取消（ims_approval_cancelled。5l-3）につなぐ。
  *
- * ・新規申請・再提出 → 第1ステップの承認者／途中の承認 → 次の承認者／決裁完了・差し戻し・却下 → 申請者。
+ * ・新規申請・再提出 → 第1ステップの承認者／途中の承認 → 次の承認者／決裁完了・差し戻し・却下・管理者取消 → 申請者。
  * ・送り先のルームは種類ごとの通知先、無ければ共通の通知先（ApprovalNotifySettings）。どちらも無ければ送らない。
  * ・ベストエフォート：送れなくても申請・決裁は終わっている。失敗時の再送（WP-Cron・最大3回）と記録は ChatNotifier。
  *   ここで例外が起きても画面の処理を止めないよう、まるごと受け止めて記録だけする。
@@ -27,6 +28,7 @@ final class ApprovalNotifier
         ChatNotifier::init(); // 再送のフック（打刻モジュールと同じもの。二重に登録しても1回になる）
         add_action('ims_approval_submitted', [self::class, 'on_submitted'], 10, 2);
         add_action('ims_approval_decided', [self::class, 'on_decided'], 10, 4);
+        add_action('ims_approval_cancelled', [self::class, 'on_cancelled'], 10, 2);
     }
 
     public static function on_submitted($approval_id, $first_approver_id): void
@@ -89,6 +91,32 @@ final class ApprovalNotifier
                 'url'       => $log_action === ApprovalNotificationBuilder::REJECTED
                     ? ApprovalPage::url(['resubmit' => $id])
                     : ApprovalPage::url(['tab' => 'history', 'open' => $id]),
+            ]);
+        });
+    }
+
+    /** 管理者取消 → 申請者（取消の理由と、勤怠を元に戻したかどうか）。 */
+    public static function on_cancelled($approval_id, $actor_id): void
+    {
+        self::safely(static function () use ($approval_id, $actor_id): void {
+            $id  = (int) $approval_id;
+            $row = ApprovalRepository::find_with_type($id);
+            if ($row === null || (string) $row['status'] !== ApprovalStateMachine::CANCELLED) {
+                return;
+            }
+            $comment = null;
+            foreach (array_reverse(ApprovalRepository::logs_for([$id])[$id] ?? []) as $l) {
+                if ($l['action'] === ApprovalNotificationBuilder::CANCELLED) {
+                    $comment = $l['comment'];
+                    break;
+                }
+            }
+            self::send($row, ApprovalNotificationBuilder::CANCELLED, [
+                'recipient' => ApprovalViewParts::user_name((int) $row['user_id']),
+                'actor'     => ApprovalViewParts::user_name((int) $actor_id),
+                'comment'   => $comment,
+                'restored'  => ApprovalAdminPresenter::cancel_effects(ApprovalRepository::rollback_snapshot($id)) !== [],
+                'url'       => ApprovalPage::url(['tab' => 'history', 'open' => $id]),
             ]);
         });
     }
