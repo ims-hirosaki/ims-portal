@@ -175,4 +175,14 @@ final class ApprovalAdminPresenter
         $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $v);
         return ($d !== false && $d->format('Y-m-d') === $v) ? $v : '';
     }
+
+    /**
+     * 一覧の「連携」に出す打刻とのずれの印（§5.3「⚠ 打刻乖離」。5n）。決裁完了の残業申請で、ずれがしきい値以上のときだけ。
+     *
+     * @param array{divergent:bool}|null $c OvertimeDivergence::for_rows() の1件
+     */
+    public static function divergence_label(?array $c, string $status): string
+    {
+        return $status === ApprovalStateMachine::CONFIRMED && !empty($c['divergent']) ? '⚠ 打刻とずれあり' : '';
+    }
 }

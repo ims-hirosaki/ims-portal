@@ -21,6 +21,8 @@
 .ims-approval-admin .ims-apadm-count { color: var(--sub); margin: 8px 0; }
 
 .ims-approval-admin .ims-apadm-table td { vertical-align: middle; }
+.ims-approval-admin .ims-apadm-link.is-alert { background: var(--vermillion-tint); border-color: var(--vermillion); color: var(--vermillion); font-weight: 700; }
+.ims-approval-admin .ims-apadm-link + .ims-apadm-link { margin-left: 4px; }
 .ims-approval-admin .ims-apadm-link { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--moss-tint); color: var(--ink); border: 1px solid var(--moss); white-space: nowrap; }
 .ims-approval-admin .ims-apadm-pager { display: flex; gap: 8px; }
 

@@ -120,6 +120,7 @@ final class AdminApprovalsPage
         $result   = ApprovalRepository::admin_search($f, ApprovalAdminPresenter::PER_PAGE, ($f['page'] - 1) * ApprovalAdminPresenter::PER_PAGE);
         $summary  = ApprovalRepository::admin_summary(...array_values(ApprovalAdminPresenter::month_range(current_time('Y-m-d'))));
         $details  = ApprovalRepository::details_for(array_map('intval', array_column($result['rows'], 'id')));
+        $diverge  = OvertimeDivergence::for_rows($result['rows'], $details); // 5n：残業申請と退勤打刻のずれ
         $year     = current_time('Y');
         $pages    = ApprovalAdminPresenter::total_pages($result['total']);
         $cards    = [
@@ -202,6 +203,7 @@ final class AdminApprovalsPage
                 $rid    = (int) $row['id'];
                 $status = (string) $row['status'];
                 $link   = ApprovalAdminPresenter::linkage_label((bool) (int) $row['has_snapshot'], $status, (string) $row['type_code']);
+                $alert  = ApprovalAdminPresenter::divergence_label($diverge[$rid] ?? null, $status);
                 ?>
                 <tr>
                     <td><a href="<?php echo esc_url(self::url(['id' => $rid])); ?>"><?php echo esc_html((string) $rid); ?></a></td>
@@ -210,7 +212,7 @@ final class AdminApprovalsPage
                     <td><a href="<?php echo esc_url(self::url(['id' => $rid])); ?>"><?php echo esc_html(ApprovalHistoryPresenter::summary(ApprovalFormDefinition::form_key((string) $row['type_code']), $details[$rid]['input'] ?? [], $year) ?: '（内容なし）'); ?></a></td>
                     <td><?php ApprovalViewParts::status_badge($status); ?></td>
                     <td><?php echo $status === ApprovalStateMachine::PENDING ? esc_html($row['current_step'] . ' / ' . $row['total_steps']) : '—'; ?></td>
-                    <td><?php if ($link !== '') : ?><span class="ims-apadm-link"><?php echo esc_html($link); ?></span><?php endif; ?></td>
+                    <td><?php if ($link !== '') : ?><span class="ims-apadm-link"><?php echo esc_html($link); ?></span><?php endif; ?><?php if ($alert !== '') : ?><span class="ims-apadm-link is-alert" title="申請の予定終了と実際の退勤打刻が <?php echo esc_attr((string) OvertimeDivergence::threshold()); ?>分以上ずれています"><?php echo esc_html($alert); ?></span><?php endif; ?></td>
                     <td><?php echo esc_html($row['submitted_at'] ? mysql2date('Y/m/d H:i', (string) $row['submitted_at']) : '—'); ?></td>
                 </tr>
             <?php endforeach; ?>
@@ -267,6 +269,7 @@ final class AdminApprovalsPage
             <h2 class="ap-hist-h">申請内容</h2>
             <?php ApprovalViewParts::fields(ApprovalHistoryPresenter::fields($form_key, $detail['input'], ApprovalViewParts::business_names(), $year), ApprovalPage::receipt_url($id)); ?>
             <?php ApprovalViewParts::receipt_preview($detail['input'], ApprovalPage::receipt_url($id)); ?>
+            <?php ApprovalViewParts::divergence_box(OvertimeDivergence::for_rows([$row], [$id => $detail])[$id] ?? null, OvertimeDivergence::threshold()); ?>
 
             <h2 class="ap-hist-h">承認ルート</h2>
             <?php ApprovalViewParts::progress(ApprovalHistoryPresenter::route_progress((array) $detail['steps'], $status, (int) $row['current_step']), $applicant); ?>

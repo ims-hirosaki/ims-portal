@@ -155,4 +155,39 @@ final class ApprovalViewParts
         }
         return $out;
     }
+
+    /**
+     * 残業申請の打刻とのずれ（§5.2.2「打刻乖離ボックス」。5n）。予定終了と実際の退勤打刻を左右に並べ、
+     * ずれがしきい値以上なら朱で出す。退勤の打刻がまだ無いときはそう書く。
+     *
+     * @param array{date:string, planned_end:string, clock_out:?string, diff:?int, divergent:bool}|null $c OvertimeDivergence::for_rows() の1件
+     */
+    public static function divergence_box(?array $c, int $threshold): void
+    {
+        if ($c === null) {
+            return;
+        }
+        $has = $c['clock_out'] !== null && $c['diff'] !== null;
+        ?>
+        <section class="ap-divergence<?php echo $c['divergent'] ? ' is-divergent' : ''; ?>" aria-label="予定と実際の退勤のずれ">
+            <h2 class="ap-hist-h">予定と実際の退勤<?php if ($c['divergent']) : ?><span class="ap-divergence-flag">⚠ <?php echo esc_html($threshold); ?>分以上のずれ</span><?php endif; ?></h2>
+            <div class="ap-divergence-pair">
+                <div class="ap-divergence-cell">
+                    <span class="ap-divergence-label">申請の予定終了</span>
+                    <span class="ap-divergence-time"><?php echo esc_html(OvertimeDivergenceCalculator::time_label($c['date'], $c['planned_end'])); ?></span>
+                </div>
+                <div class="ap-divergence-cell">
+                    <span class="ap-divergence-label">実際の退勤打刻</span>
+                    <?php if ($has) : ?>
+                        <span class="ap-divergence-time"><?php echo esc_html(OvertimeDivergenceCalculator::time_label($c['date'], (string) $c['clock_out'])); ?></span>
+                        <span class="ap-divergence-diff"><?php echo esc_html(OvertimeDivergenceCalculator::diff_label((int) $c['diff'])); ?></span>
+                    <?php else : ?>
+                        <span class="ap-divergence-none">まだ退勤の打刻がありません</span>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <p class="ap-divergence-note">勤怠の労働時間は、実際の打刻の時刻で集計します。この残業申請は「残業を認めた」という記録として扱います。</p>
+        </section>
+        <?php
+    }
 }

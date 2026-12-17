@@ -84,4 +84,6 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `receipt_rules_test.php` | 5m-1 経費精算の領収書の判定（`ReceiptRules`）：ファイルの名前・保存先の形（../ を通さない）・形式は中身で判定・大きさの上限・表示するファイル名・開いてよい人 |
 | `expense_claim_calculator_test.php` | 5m-2 事業別経費の記録（`ExpenseClaimCalculator`）：対象は経費精算・出張手当だけ・月度を決める日（発生日／対象期間の終了日）・読めない入力は止める・元に戻す記録 |
 | `db/expense_claim_linkage_test.php` | 5m-2 決裁完了で事業別経費に記録・管理者取消で「取消」の印（実DB。`ExpenseClaimLinkage`）：締め日で月度が変わる・失敗したら行も残らない・取消は行を消さず is_cancelled = 1・取消済みの行なら止める |
+| `overtime_divergence_calculator_test.php` | 5n 残業申請の予定終了と実際の退勤打刻のずれ（`OvertimeDivergenceCalculator`）：日をまたぐ予定・最後の退勤・ずれの分（秒は切り捨て）と表示・しきい値ちょうどは「ずれあり」・早く帰った場合も対象 |
+| `db/overtime_divergence_test.php` | 5n 残業申請ごとの退勤打刻のずれ（実DB。`OvertimeDivergence`）：取り消した打刻は見ない・日をまたいだ退勤も勤務日で探す・残業以外は含めない・しきい値は打刻設定 |
 | `db/approval_receipt_test.php` | 5m-1 経費精算の領収書（実DB。`ApprovalService`・`ReceiptStore`）：アップロードした本人だけが付けられる・付けたら使い回せない・差し替え・再提出では付いているものを使える・上限の設定 |

@@ -240,6 +240,24 @@
 .ap-review-step { color: var(--indigo); font-weight: 700; font-size: 13px; white-space: nowrap; }
 .ap-review-date { color: var(--sub); font-size: 13px; white-space: nowrap; }
 
+/* 5n：打刻とずれのある残業申請（§5.2.1「注意喚起が必要な行は背景を強調」） */
+.ap-review-row.is-alert { background: var(--vermillion-tint); border-left-color: var(--vermillion); }
+.ap-review-alert { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--vermillion); background: var(--surface-raised); border: 1px solid var(--vermillion); white-space: nowrap; }
+
+/* 5n：予定と実際の退勤（§5.2.2 打刻乖離ボックス） */
+.ap-divergence { display: flex; flex-direction: column; gap: 8px; }
+.ap-divergence-flag { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--vermillion); background: var(--vermillion-tint); border: 1px solid var(--vermillion); vertical-align: middle; }
+.ap-divergence-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ap-divergence-cell { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-sm, 6px); background: var(--surface); }
+.ap-divergence-label { font-size: 12px; color: var(--ink-soft); }
+.ap-divergence-time { font-family: var(--f-display); font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.3; }
+.ap-divergence-diff { font-size: 14px; font-weight: 700; color: var(--ink-soft); }
+.ap-divergence.is-divergent .ap-divergence-cell + .ap-divergence-cell { border-color: var(--vermillion); background: var(--vermillion-tint); }
+.ap-divergence.is-divergent .ap-divergence-diff { color: var(--vermillion); }
+.ap-divergence-none { color: var(--sub); font-size: 14px; padding-top: 4px; }
+.ap-divergence-note { margin: 0; font-size: 12px; color: var(--ink-soft); }
+@media (max-width: 640px) { .ap-divergence-pair { grid-template-columns: 1fr; } }
+
 .ap-review-detail { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
 .ap-review-main { display: flex; flex-direction: column; gap: 8px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--r-md, 14px); padding: 16px 18px; }
 .ap-review-head { display: flex; gap: 12px; align-items: center; }

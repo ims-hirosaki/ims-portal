@@ -44,4 +44,6 @@ t('経費の連携の印', [P::linkage_label(true, 'confirmed', 'expense'), P::l
 t('詳細の見出し', [P::linkage_heading('expense'), P::linkage_heading('overtime')], ['経費への記録', '勤怠への反映']);
 t('取消で戻す内容：経費', P::cancel_effects($ec), ['事業別の経費の記録を「取消」にします（記録そのものは消さずに残します）']);
 t('取消で勤怠の状態を見る種類か', [P::cancel_checks_attendance($ec), P::cancel_checks_attendance('{"type":"overtime"}'), P::cancel_checks_attendance(null)], [false, true, false]);
+// 5n 打刻とのずれの印
+t('ずれの印：決裁完了でずれありだけ', [P::divergence_label(['divergent' => true], 'confirmed'), P::divergence_label(['divergent' => false], 'confirmed'), P::divergence_label(['divergent' => true], 'pending'), P::divergence_label(['divergent' => true], 'cancelled'), P::divergence_label(null, 'confirmed')], ['⚠ 打刻とずれあり', '', '', '', '']);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

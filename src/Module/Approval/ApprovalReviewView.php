@@ -17,7 +17,7 @@ if (!defined('ABSPATH')) {
  *
  * 要件定義書との違い：
  * ・URL は §5.2 の /portal/approval/review/ ではなく /portal/approval/?tab=review（ポータルの URL は1階層までのため。コアを変えない）。
- * ・残業の打刻乖離ボックス（§5.2.2）は 5n で足す。
+ * ・残業の打刻乖離ボックス（§5.2.2。5n）：予定終了と実際の退勤打刻を並べる。一覧では、ずれのある残業申請の行を朱で強調する（§5.2.1）。
  * ・領収書（5m-1）：画像は申請内容の下にそのまま出す。PDF は「開く」のリンクだけ（画面の中に埋め込まない）。
  */
 final class ApprovalReviewView
@@ -66,15 +66,16 @@ final class ApprovalReviewView
         <?php else : ?>
             <?php
             $details = ApprovalRepository::details_for(array_map(static fn(array $r): int => (int) $r['id'], $assigned));
+            $diverge = OvertimeDivergence::for_rows($assigned, $details);
             $year = current_time('Y');
             ?>
             <ul class="ap-review-list">
                 <?php foreach ($assigned as $r) : ?>
-                    <?php $rid = (int) $r['id']; ?>
-                    <li class="ap-review-row">
+                    <?php $rid = (int) $r['id']; $is_alert = !empty($diverge[$rid]['divergent']); ?>
+                    <li class="ap-review-row<?php echo $is_alert ? ' is-alert' : ''; ?>">
                         <span class="ap-review-who"><?php echo get_avatar((int) $r['user_id'], 28, '', '', ['class' => 'ap-avatar']); ?><?php echo esc_html(ApprovalViewParts::user_name((int) $r['user_id'])); ?></span>
                         <span class="ap-review-type"><?php echo esc_html((string) $r['type_name']); ?></span>
-                        <span class="ap-review-summary"><?php echo esc_html(ApprovalHistoryPresenter::summary(ApprovalFormDefinition::form_key((string) $r['type_code']), $details[$rid]['input'] ?? [], $year)); ?></span>
+                        <span class="ap-review-summary"><?php echo esc_html(ApprovalHistoryPresenter::summary(ApprovalFormDefinition::form_key((string) $r['type_code']), $details[$rid]['input'] ?? [], $year)); ?><?php if ($is_alert) : ?><span class="ap-review-alert">⚠ 退勤打刻とずれ <?php echo esc_html(OvertimeDivergenceCalculator::diff_label((int) $diverge[$rid]['diff'])); ?></span><?php endif; ?></span>
                         <span class="ap-review-step">ステップ <?php echo esc_html($r['current_step'] . '/' . $r['total_steps']); ?></span>
                         <span class="ap-review-date"><?php echo esc_html(mysql2date('n月j日', (string) $r['submitted_at'])); ?> 提出</span>
                         <a class="ap-btn ap-btn-primary ap-btn-small" href="<?php echo esc_url(ApprovalPage::url(['tab' => 'review', 'id' => $rid])); ?>">確認・決裁</a>
@@ -168,6 +169,7 @@ final class ApprovalReviewView
                 <h2 class="ap-hist-h">申請内容</h2>
                 <?php ApprovalViewParts::fields(ApprovalHistoryPresenter::fields($form_key, $input, ApprovalViewParts::business_names(), $year), ApprovalPage::receipt_url($id)); ?>
                 <?php ApprovalViewParts::receipt_preview($input, ApprovalPage::receipt_url($id)); ?>
+                <?php ApprovalViewParts::divergence_box(OvertimeDivergence::for_rows([$row], [$id => ['input' => $input]])[$id] ?? null, OvertimeDivergence::threshold()); ?>
 
                 <h2 class="ap-hist-h">承認ルート</h2>
                 <?php ApprovalViewParts::progress(ApprovalHistoryPresenter::route_progress((array) $steps, $status, $step), $applicant, $user_id); ?>
