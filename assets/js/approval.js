@@ -9,6 +9,7 @@
  * ・下書きの削除。
  * ・差し戻しの再提出（?resubmit=ID。approval/applications/{id}/submit）。種類は変えられない。
  * ・申請履歴の「取り下げる」（理由は任意。approval/applications/{id}/withdraw）。
+ * ・承認待ちの決裁（承認・差し戻し・却下。approval/applications/{id}/decide）。差し戻し・却下はコメント必須。
  * 入力チェックの正本はサーバー（ApprovalFormDefinition）。ここでは表示を整えるだけ。
  */
 (function () {
@@ -20,6 +21,7 @@
     }
     initDraftDelete();
     initWithdraw();
+    initDecide();
 
     var form = document.getElementById('ap-form');
     if (!form) {
@@ -241,6 +243,48 @@
           error.textContent = (err.errors && err.errors.comment) || err.message;
           error.hidden = false;
         });
+      });
+    });
+  }
+
+  function initDecide() {
+    var panel = document.getElementById('ap-decide');
+    if (!panel || panel.tagName !== 'FORM') { return; }
+    var comment = panel.querySelector('textarea');
+    var commentError = panel.querySelector('[data-error-for="comment"]');
+    var formError = panel.querySelector('[data-error-for="_form"]');
+    var questions = {
+      approve: 'この申請を承認します。よろしいですか？',
+      reject: 'この申請を差し戻します。よろしいですか？',
+      dismiss: 'この申請を却下します。却下すると申請者は再提出できません。よろしいですか？'
+    };
+
+    panel.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var action = e.submitter ? e.submitter.dataset.action : '';
+      if (!questions[action]) { return; }
+      commentError.hidden = true;
+      formError.hidden = true;
+      if (action !== 'approve' && comment.value.replace(/[\s\u3000]+/g, '') === '') {
+        commentError.textContent = 'コメントの入力が必須です。差し戻し・却下の理由を書いてください。';
+        commentError.hidden = false;
+        comment.focus();
+        return;
+      }
+      if (!window.confirm(questions[action])) { return; }
+      var buttons = panel.querySelectorAll('button');
+      buttons.forEach(function (b) { b.disabled = true; });
+      request('POST', 'approval/applications/' + panel.dataset.id + '/decide', {
+        action: action,
+        comment: comment.value,
+        step: parseInt(panel.dataset.step, 10)
+      }).then(function () {
+        window.location.href = withArgs(imsApproval.pageUrl, { tab: 'review', decided: panel.dataset.id });
+      }).catch(function (err) {
+        buttons.forEach(function (b) { b.disabled = false; });
+        var target = err.errors && err.errors.comment ? commentError : formError;
+        target.textContent = (err.errors && err.errors.comment) || err.message;
+        target.hidden = false;
       });
     });
   }

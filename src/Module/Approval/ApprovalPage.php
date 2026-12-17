@@ -28,16 +28,14 @@ if (!defined('ABSPATH')) {
  *   コメント・承認ルートの進み具合・承認ログを見られる。
  * ・審査中・差し戻しは「取り下げる」、差し戻しは「修正して再提出」（新規申請タブに ?resubmit=ID で読み込む。種類は変えられない）。
  * ・タブには審査中と差し戻しの合計件数を出す（§5.1）。
+ *
+ * 5h：「承認待ち」タブ（?tab=review。§5.2 の②③画面。中身は ApprovalReviewView）。承認者のロールを持つ人と、
+ *     いま自分の承認待ちがある人にだけ出す。タブには自分の承認待ちの件数を出す。
  */
 final class ApprovalPage
 {
     public const SLUG = 'approval';
 
-    private const ROLE_NAMES = [
-        ApprovalRouteResolver::FIRST_APPROVER => '確認者（直属の上長）',
-        ApprovalRouteResolver::FINAL_APPROVER => '最終管理者',
-        ApprovalRouteResolver::SPECIFIC_USER  => '指名された承認者',
-    ];
 
     public static function init(): void
     {
@@ -67,10 +65,17 @@ final class ApprovalPage
     public static function render(): void
     {
         $user_id = get_current_user_id();
-        $tab     = isset($_GET['tab']) && sanitize_key(wp_unslash((string) $_GET['tab'])) === 'history' ? 'history' : 'new';
+        $history  = ApprovalRepository::history_for_user($user_id);
+        $badge    = ApprovalHistoryPresenter::badge_count($history);
+        $assigned = ApprovalReviewCalculator::assigned_to(ApprovalRepository::pending_with_steps(), $user_id);
+        $reviewer = ApprovalReviewView::is_visible($assigned);
 
-        $history = ApprovalRepository::history_for_user($user_id);
-        $badge   = ApprovalHistoryPresenter::badge_count($history);
+        $tabs = ['new', 'history'];
+        if ($reviewer) {
+            $tabs[] = 'review';
+        }
+        $requested = isset($_GET['tab']) ? sanitize_key(wp_unslash((string) $_GET['tab'])) : 'new';
+        $tab = in_array($requested, $tabs, true) ? $requested : 'new';
 
         Layout::render_header('申請・承認');
         ?>
@@ -79,10 +84,15 @@ final class ApprovalPage
             <nav class="ap-tabs" aria-label="表示の切り替え">
                 <a class="ap-tab<?php echo $tab === 'new' ? ' is-current' : ''; ?>" href="<?php echo esc_url(self::url()); ?>"<?php echo $tab === 'new' ? ' aria-current="page"' : ''; ?>>新規申請</a>
                 <a class="ap-tab<?php echo $tab === 'history' ? ' is-current' : ''; ?>" href="<?php echo esc_url(self::url(['tab' => 'history'])); ?>"<?php echo $tab === 'history' ? ' aria-current="page"' : ''; ?>>申請履歴<?php if ($badge > 0) : ?><span class="ap-tab-badge" aria-label="審査中・差し戻し <?php echo esc_attr((string) $badge); ?> 件"><?php echo esc_html((string) $badge); ?></span><?php endif; ?></a>
+                <?php if ($reviewer) : ?>
+                    <a class="ap-tab<?php echo $tab === 'review' ? ' is-current' : ''; ?>" href="<?php echo esc_url(self::url(['tab' => 'review'])); ?>"<?php echo $tab === 'review' ? ' aria-current="page"' : ''; ?>>承認待ち<?php if ($assigned !== []) : ?><span class="ap-tab-badge" aria-label="あなたへの承認待ち <?php echo esc_attr((string) count($assigned)); ?> 件"><?php echo esc_html((string) count($assigned)); ?></span><?php endif; ?></a>
+                <?php endif; ?>
             </nav>
             <?php
             if ($tab === 'history') {
                 self::render_history_tab($user_id, $history);
+            } elseif ($tab === 'review') {
+                ApprovalReviewView::render($user_id, $assigned);
             } else {
                 self::render_new_tab($user_id);
             }
@@ -135,7 +145,7 @@ final class ApprovalPage
             <div class="ap-notice is-warning" role="status">
                 <p class="ap-notice-title">差し戻された申請を修正しています</p>
                 <?php if ($decision !== null) : ?>
-                    <p><?php echo esc_html(self::user_name($decision['approver_id'])); ?> さんのコメント：<?php echo nl2br(esc_html((string) $decision['comment'])); ?></p>
+                    <p><?php echo esc_html(ApprovalViewParts::user_name($decision['approver_id'])); ?> さんのコメント：<?php echo nl2br(esc_html((string) $decision['comment'])); ?></p>
                 <?php endif; ?>
                 <p>直したら「再提出する」を押してください。承認は最初のステップからやり直しになります。<a href="<?php echo esc_url(self::url()); ?>">やめる</a></p>
             </div>
@@ -344,7 +354,7 @@ final class ApprovalPage
             <?php foreach ($result['steps'] as $s) : ?>
                 <?php $u = get_userdata($s['approver_id']); ?>
                 <li class="ap-step<?php echo $s['skipped'] ? ' is-skipped' : ''; ?>">
-                    <span class="ap-step-role"><?php echo esc_html(self::ROLE_NAMES[$s['type']]); ?></span>
+                    <span class="ap-step-role"><?php echo esc_html(ApprovalViewParts::ROLE_NAMES[$s['type']]); ?></span>
                     <span class="ap-step-name"><?php echo esc_html($u ? (string) $u->display_name : ''); ?></span>
                     <?php if ($s['skipped']) : ?>
                         <span class="ap-step-note">ご本人のため省略</span>
@@ -377,10 +387,7 @@ final class ApprovalPage
         $ids        = array_map(static fn(array $r): int => (int) $r['id'], $rows);
         $details    = ApprovalRepository::details_for($ids);
         $logs       = ApprovalRepository::logs_for($ids);
-        $businesses = [];
-        foreach (BusinessRepository::all(true) as $b) {
-            $businesses[(int) $b['business_id']] = (string) $b['business_name'];
-        }
+        $businesses = ApprovalViewParts::business_names();
         $year = current_time('Y');
         $open = isset($_GET['open']) ? (int) $_GET['open'] : 0;
         ?>
@@ -401,7 +408,7 @@ final class ApprovalPage
                 <li class="ap-hist st-<?php echo esc_attr($status); ?>" id="ap-hist-<?php echo esc_attr((string) $id); ?>">
                     <details<?php echo $open === $id ? ' open' : ''; ?>>
                         <summary class="ap-hist-head">
-                            <span class="ap-st st-<?php echo esc_attr($status); ?>"><?php echo esc_html(self::status_mark($status) . ApprovalStateMachine::label($status)); ?></span>
+                            <?php ApprovalViewParts::status_badge($status); ?>
                             <span class="ap-hist-type"><?php echo esc_html((string) $r['type_name']); ?></span>
                             <span class="ap-hist-summary"><?php echo esc_html(ApprovalHistoryPresenter::summary($form_key, $input, $year)); ?></span>
                             <span class="ap-hist-meta">
@@ -412,42 +419,19 @@ final class ApprovalPage
                             </span>
                         </summary>
                         <div class="ap-hist-body">
-                            <?php if ($decision !== null) : ?>
-                                <div class="ap-alert <?php echo $status === ApprovalStateMachine::DISMISSED ? 'is-danger' : 'is-warning'; ?>" role="note">
-                                    <p class="ap-alert-title"><?php echo esc_html(self::user_name($decision['approver_id']) . ' さんが' . ($status === ApprovalStateMachine::DISMISSED ? '却下しました' : '差し戻しました')); ?></p>
-                                    <p><?php echo nl2br(esc_html((string) $decision['comment'])); ?></p>
-                                    <?php if ($status === ApprovalStateMachine::DISMISSED) : ?>
-                                        <p class="ap-alert-note">却下された申請は再提出できません。必要なら新しく申請してください。</p>
-                                    <?php endif; ?>
-                                </div>
-                            <?php endif; ?>
+                            <?php ApprovalViewParts::decision_alert($status, $decision, true); ?>
 
                             <h3 class="ap-hist-h">申請内容</h3>
-                            <dl class="ap-hist-fields">
-                                <?php foreach (ApprovalHistoryPresenter::fields($form_key, $input, $businesses, $year) as $fd) : ?>
-                                    <div><dt><?php echo esc_html($fd['label']); ?></dt><dd><?php echo nl2br(esc_html($fd['value'])); ?></dd></div>
-                                <?php endforeach; ?>
-                            </dl>
+                            <?php ApprovalViewParts::fields(ApprovalHistoryPresenter::fields($form_key, $input, $businesses, $year)); ?>
 
                             <?php if ($steps !== null) : ?>
                                 <h3 class="ap-hist-h">承認ルート</h3>
-                                <?php self::render_progress(ApprovalHistoryPresenter::route_progress($steps, $status, (int) $r['current_step'])); ?>
+                                <?php ApprovalViewParts::progress(ApprovalHistoryPresenter::route_progress($steps, $status, (int) $r['current_step']), 'あなた'); ?>
                             <?php endif; ?>
 
                             <?php if ($log !== []) : ?>
                                 <h3 class="ap-hist-h">承認ログ</h3>
-                                <ol class="ap-log">
-                                    <?php foreach ($log as $l) : ?>
-                                        <li class="ap-log-<?php echo esc_attr($l['action']); ?>">
-                                            <span class="ap-log-date"><?php echo esc_html(mysql2date('n月j日 H:i', $l['acted_at'])); ?></span>
-                                            <span class="ap-log-who"><?php echo esc_html($l['approver_id'] === $user_id ? 'あなた' : self::user_name($l['approver_id'])); ?></span>
-                                            <span class="ap-log-action"><?php echo esc_html($l['label']); ?></span>
-                                            <?php if ($l['comment'] !== null && $l['comment'] !== '') : ?>
-                                                <span class="ap-log-comment"><?php echo nl2br(esc_html($l['comment'])); ?></span>
-                                            <?php endif; ?>
-                                        </li>
-                                    <?php endforeach; ?>
-                                </ol>
+                                <?php ApprovalViewParts::log($log, $user_id); ?>
                             <?php endif; ?>
 
                             <?php if (in_array(ApprovalStateMachine::SUBMIT, $actions, true) || in_array(ApprovalStateMachine::WITHDRAW, $actions, true)) : ?>
@@ -478,49 +462,5 @@ final class ApprovalPage
             <?php endforeach; ?>
         </ul>
         <?php
-    }
-
-    /** @param array<int, array{order:int, type:string, approver_id:int, state:string}> $progress */
-    private static function render_progress(array $progress): void
-    {
-        $notes = [
-            ApprovalHistoryPresenter::STEP_DONE      => '✓ 承認済み',
-            ApprovalHistoryPresenter::STEP_CURRENT   => '確認中',
-            ApprovalHistoryPresenter::STEP_WAITING   => '',
-            ApprovalHistoryPresenter::STEP_RETURNED  => '↩ 差し戻し',
-            ApprovalHistoryPresenter::STEP_DISMISSED => '✕ 却下',
-            ApprovalHistoryPresenter::STEP_SKIPPED   => 'ご本人のため省略',
-        ];
-        ?>
-        <ol class="ap-stepper is-progress">
-            <li class="ap-step is-self is-done"><span class="ap-step-role">申請</span><span class="ap-step-name">あなた</span></li>
-            <?php foreach ($progress as $p) : ?>
-                <li class="ap-step is-<?php echo esc_attr($p['state']); ?>"<?php echo $p['state'] === ApprovalHistoryPresenter::STEP_CURRENT ? ' aria-current="step"' : ''; ?>>
-                    <span class="ap-step-role"><?php echo esc_html(self::ROLE_NAMES[$p['type']] ?? ''); ?></span>
-                    <span class="ap-step-name"><?php echo esc_html(self::user_name($p['approver_id'])); ?></span>
-                    <?php if ($notes[$p['state']] !== '') : ?>
-                        <span class="ap-step-note"><?php echo esc_html($notes[$p['state']]); ?></span>
-                    <?php endif; ?>
-                </li>
-            <?php endforeach; ?>
-        </ol>
-        <?php
-    }
-
-    /** バッジの先頭の記号（§5 のバッジ表示） */
-    private static function status_mark(string $status): string
-    {
-        return [
-            ApprovalStateMachine::PENDING   => '● ',
-            ApprovalStateMachine::REJECTED  => '↩ ',
-            ApprovalStateMachine::DISMISSED => '✕ ',
-            ApprovalStateMachine::CONFIRMED => '✓ ',
-        ][$status] ?? '';
-    }
-
-    private static function user_name(int $user_id): string
-    {
-        $u = get_userdata($user_id);
-        return $u ? (string) $u->display_name : '（削除されたユーザー）';
     }
 }

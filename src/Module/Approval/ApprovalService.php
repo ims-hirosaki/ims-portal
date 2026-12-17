@@ -17,6 +17,7 @@ if (!defined('ABSPATH')) {
  *
  * 5f-1：下書きの保存（新規・更新）と削除。下書き保存は入力の形式だけを見る（必須は提出 5f-2 で見る）。
  * 5f-2：提出。必須まで含めて入力を見て、提出時点の承認者を決めて固定し（'_route_snapshot'）、審査中にする。
+ * 5h ：承認者の決裁（承認・差し戻し・却下）。操作できるのは現在のステップの承認者だけ。
  * 5g ：差し戻された申請の再提出（種類は変えられない。承認者は再提出の時点で決め直す）と取り下げ。
  */
 final class ApprovalService
@@ -209,6 +210,76 @@ final class ApprovalService
                 : new \WP_Error('db_error', '取り下げに失敗しました。もう一度お試しください。');
         }
         return true;
+    }
+
+    /**
+     * 承認者が決裁する（§3.2・§5.2.2）。$action は approve / reject / dismiss。
+     * $expected_step は画面を開いたときのステップ（別の人・別の画面で先に操作されていたら止める）。
+     * 差し戻し・却下はコメント必須。承認は任意。
+     *
+     * @return array{status:string, current_step:int}|\WP_Error
+     */
+    public static function decide(int $user_id, int $approval_id, string $action, string $comment, int $expected_step)
+    {
+        if (!in_array($action, [ApprovalStateMachine::APPROVE, ApprovalStateMachine::REJECT, ApprovalStateMachine::DISMISS], true)) {
+            return new \WP_Error('validation', '不正な操作です。');
+        }
+        $row = ApprovalRepository::find($approval_id);
+        $steps = $row !== null ? ApprovalRepository::route_snapshot($approval_id) : null;
+        if ($row === null || (string) $row['status'] === ApprovalStateMachine::DRAFT || !ApprovalReviewCalculator::can_view($steps, $user_id)) {
+            return new \WP_Error('not_found', '申請が見つかりません。');
+        }
+        if ((int) $row['current_step'] !== $expected_step) {
+            return new \WP_Error('invalid_status', 'この申請はすでに状態が変わっています。画面を開き直してください。');
+        }
+
+        $comment = trim($comment);
+        if (mb_strlen($comment) > self::COMMENT_MAX) {
+            $msg = 'コメントは' . self::COMMENT_MAX . '文字以内で入力してください。';
+            return new \WP_Error('validation', $msg, ['errors' => ['comment' => $msg]]);
+        }
+        $decision = ApprovalStateMachine::decide($action, [
+            'status'       => (string) $row['status'],
+            'current_step' => (int) $row['current_step'],
+            'total_steps'  => (int) $row['total_steps'],
+            'applicant_id' => (int) $row['user_id'],
+        ], $user_id, ApprovalRouteResolver::approver_at((array) $steps, (int) $row['current_step']), false, $comment);
+        if (!$decision['ok']) {
+            if ($decision['code'] === 'comment_required') {
+                return new \WP_Error('validation', $decision['message'], ['errors' => ['comment' => $decision['message']]]);
+            }
+            return new \WP_Error(in_array($decision['code'], ['forbidden', 'self_approval'], true) ? 'forbidden' : 'invalid_status', $decision['message']);
+        }
+
+        $result = ApprovalRepository::apply_decision(
+            $approval_id,
+            $expected_step,
+            $decision['status'],
+            $decision['current_step'],
+            (string) $decision['log_action'],
+            $user_id,
+            ApprovalStateMachine::is_blank($comment) ? null : $comment
+        );
+        if (is_wp_error($result)) {
+            return $result;
+        }
+
+        /**
+         * 決裁された（5i で申請者・次の承認者へのお知らせに接続する）。
+         *
+         * @param int $id 申請ID
+         * @param string $log_action step_approved / final_approved / rejected / dismissed
+         * @param int $actor_id 決裁した人
+         * @param int|null $next_approver_id 次のステップの承認者（途中の承認のときだけ）
+         */
+        do_action(
+            'ims_approval_decided',
+            $approval_id,
+            (string) $decision['log_action'],
+            $user_id,
+            $decision['log_action'] === 'step_approved' ? ApprovalRouteResolver::approver_at((array) $steps, $decision['current_step']) : null
+        );
+        return ['status' => $decision['status'], 'current_step' => $decision['current_step']];
     }
 
     /**

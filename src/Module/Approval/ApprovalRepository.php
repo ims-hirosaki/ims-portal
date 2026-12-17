@@ -347,6 +347,115 @@ final class ApprovalRepository
         ], is_array($rows) ? $rows : []);
     }
 
+    /**
+     * 審査中の申請すべて（承認ルートの記録つき。古く提出した順）。承認待ちの絞り込みは ApprovalReviewCalculator で行う。
+     * 承認者は JSON の記録の中にしか無いため SQL では絞らない（社内の審査中件数なら全件読んでも軽い）。
+     *
+     * @return array<int, array<string, mixed>> wp_approvals の列＋type_name・type_code・steps
+     */
+    public static function pending_with_steps(): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT a.*, t.type_name, t.type_code, m.meta_value AS route_snapshot FROM ' . Schema::approvals_table() . ' a'
+            . ' JOIN ' . Schema::types_table() . ' t ON t.id = a.approval_type_id'
+            . ' LEFT JOIN ' . Schema::meta_table() . " m ON m.approval_id = a.id AND m.meta_key = '_route_snapshot'"
+            . ' WHERE a.status = %s ORDER BY a.submitted_at, a.id',
+            ApprovalStateMachine::PENDING
+        ), ARRAY_A);
+        $out = [];
+        foreach (is_array($rows) ? $rows : [] as $r) {
+            $r['steps'] = ApprovalRouteResolver::decode_snapshot($r['route_snapshot'] !== null ? (string) $r['route_snapshot'] : null);
+            unset($r['route_snapshot']);
+            $out[] = $r;
+        }
+        return $out;
+    }
+
+    /** 申請1件（種類の名前・コードつき）。 */
+    public static function find_with_type(int $id): ?array
+    {
+        global $wpdb;
+        $row = $wpdb->get_row($wpdb->prepare(
+            'SELECT a.*, t.type_name, t.type_code FROM ' . Schema::approvals_table() . ' a'
+            . ' JOIN ' . Schema::types_table() . ' t ON t.id = a.approval_type_id WHERE a.id = %d',
+            $id
+        ), ARRAY_A);
+        return is_array($row) ? $row : null;
+    }
+
+    /** 差し戻し中で、いちばん新しい差し戻しがその人によるものの件数（§5.2.1「差し戻し中（自分起因）」）。 */
+    public static function count_rejected_by(int $user_id): int
+    {
+        global $wpdb;
+        $l = Schema::logs_table();
+        return (int) $wpdb->get_var($wpdb->prepare(
+            'SELECT COUNT(*) FROM ' . Schema::approvals_table() . " a WHERE a.status = %s
+               AND (SELECT l.approver_id FROM {$l} l WHERE l.approval_id = a.id AND l.action = 'rejected' ORDER BY l.id DESC LIMIT 1) = %d",
+            ApprovalStateMachine::REJECTED,
+            $user_id
+        ));
+    }
+
+    /** その人が期間内に決裁（承認・差し戻し・却下）した回数（§5.2.1「今月決裁した件数」）。$from 以上 $to 未満。 */
+    public static function count_decided_by(int $user_id, string $from, string $to): int
+    {
+        global $wpdb;
+        return (int) $wpdb->get_var($wpdb->prepare(
+            'SELECT COUNT(*) FROM ' . Schema::logs_table() . " WHERE approver_id = %d
+               AND action IN ('step_approved', 'final_approved', 'rejected', 'dismissed') AND acted_at >= %s AND acted_at < %s",
+            $user_id,
+            $from,
+            $to
+        ));
+    }
+
+    /**
+     * 承認・差し戻し・却下を書く（§3.2）。ステータス・ステップ・ログを1つのトランザクションで。
+     * 行をロックし、画面を開いたときと同じ「審査中・同じステップ」のときだけ書く（二重操作・同時操作を防ぐ）。
+     *
+     * 決裁完了（confirmed）になるときは、同じトランザクションの中で `ims_approval_confirm_linkage` フィルタを呼ぶ
+     * （§4.1 の他モジュールへの連動。5j・5k で接続する）。true 以外が返れば全体を取り消す。
+     *
+     * @return true|\WP_Error
+     */
+    public static function apply_decision(int $id, int $expected_step, string $new_status, int $new_step, string $log_action, int $actor_id, ?string $comment)
+    {
+        global $wpdb;
+        $a = Schema::approvals_table();
+        $wpdb->query('START TRANSACTION');
+        $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$a} WHERE id = %d FOR UPDATE", $id), ARRAY_A);
+        if (!is_array($row) || (string) $row['status'] !== ApprovalStateMachine::PENDING || (int) $row['current_step'] !== $expected_step) {
+            $wpdb->query('ROLLBACK');
+            return new \WP_Error('invalid_status', 'この申請はすでに状態が変わっています。画面を開き直してください。');
+        }
+        $now = current_time('mysql');
+        $ok = $wpdb->query($new_status === ApprovalStateMachine::CONFIRMED
+            ? $wpdb->prepare("UPDATE {$a} SET status = %s, current_step = %d, confirmed_at = %s, updated_at = %s WHERE id = %d", $new_status, $new_step, $now, $now, $id)
+            : $wpdb->prepare("UPDATE {$a} SET status = %s, current_step = %d, updated_at = %s WHERE id = %d", $new_status, $new_step, $now, $id)
+        ) !== false
+            && self::insert_log($id, $expected_step, $actor_id, $log_action, $comment);
+        if (!$ok) {
+            $wpdb->query('ROLLBACK');
+            return new \WP_Error('db_error', '保存に失敗しました。もう一度お試しください。');
+        }
+        if ($new_status === ApprovalStateMachine::CONFIRMED) {
+            /**
+             * 決裁完了の連動（§4.1①）。トランザクションの中で呼ぶ。失敗したら WP_Error を返す。
+             *
+             * @param true|\WP_Error $result
+             * @param array $approval 決裁直前の wp_approvals の行
+             */
+            $linked = apply_filters('ims_approval_confirm_linkage', true, $row);
+            if ($linked !== true) {
+                $wpdb->query('ROLLBACK');
+                return $linked instanceof \WP_Error ? $linked : new \WP_Error('linkage_failed', '決裁に伴う処理に失敗したため、承認を取り消しました。管理者に連絡してください。');
+            }
+        }
+        $wpdb->query('COMMIT');
+        return true;
+    }
+
     /** 承認ログを1行書く（§6.5。削除しない）。時刻はサイトの時刻。 */
     private static function insert_log(int $approval_id, int $step_order, int $actor_id, string $action, ?string $comment): bool
     {
