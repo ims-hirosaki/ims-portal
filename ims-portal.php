@@ -3,7 +3,7 @@
  * Plugin Name:       IMS Hirosaki Portal
  * Plugin URI:        https://portal-site.labs-ims.com/
  * Description:       IMS Hirosaki 社内業務システム（グループウェア）。ユーザー管理・打刻・勤怠・交通費・稟議・Google Workspace 連携を統合するポータル基盤プラグイン。
- * Version:           0.10.5-phase5f2
+ * Version:           0.10.6-phase5f2
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            IMS Hirosaki
@@ -25,7 +25,7 @@ if (!defined('ABSPATH')) {
 }
 
 // ── 定数 ──────────────────────────────────────────────
-define('IMS_PORTAL_VERSION', '0.10.5-phase5f2'); // 5f-2：申請の提出（承認者を提出時点で固定して審査中にする）
+define('IMS_PORTAL_VERSION', '0.10.6-phase5f2'); // 5f-2：申請の提出（承認者を提出時点で固定して審査中にする）／申請の作成・更新日時をサイトの時刻で記録
 define('IMS_PORTAL_DB_VERSION', 15); // スキーマ変更時にインクリメントする（08 §5.2）。v14→v15: 05モジュールに wp_approval_types・wp_approval_routes・wp_approvals・wp_approval_meta・wp_approval_logs を新規追加（新規テーブルのためdbDeltaで反映される）。v13→v14: wp_monthly_summary に snapshot_travel（04の事業別集計のスナップショット）、wp_travel_expenses に commute_leg（往路・復路の区別）を列追加（既存テーブルへの列追加。dbDeltaで反映される）。v12→v13: 04モジュールに wp_travel_expenses・wp_gasoline_price_history を新規追加（新規テーブルのためdbDeltaで反映される）。v11→v12: 03モジュールに wp_monthly_confirmation_cancellations（確定の取り消し記録）を新規追加（新規テーブルのためdbDeltaで反映される）
 define('IMS_PORTAL_FILE', __FILE__);
 define('IMS_PORTAL_DIR', plugin_dir_path(__FILE__));

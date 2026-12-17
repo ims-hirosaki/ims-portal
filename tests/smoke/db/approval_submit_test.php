@@ -58,6 +58,7 @@ t('新しく提出できる', is_array($r) && $r['id'] > 0, true);
 $id = $r['id'];
 $row = R::find($id);
 t('審査中・ステップ1・総ステップ2・提出日時あり', [$row['status'], (int) $row['current_step'], (int) $row['total_steps'], $row['submitted_at']], ['pending', 1, 2, '2026-12-17 10:00:00']);
+t('更新日時もサイトの時刻', $row['updated_at'], '2026-12-17 10:00:00');
 t('入力項目が保存される', R::input_meta($id), $leave);
 t('提出時点の承認者が固定される', array_map(fn($s) => [$s['type'], $s['approver_id'], $s['skipped']], R::route_snapshot($id)), [['first_approver', 20, false], ['final_approver', 30, false]]);
 t('第1ステップの承認者を添えて知らせる（5i で通知に接続）', $GLOBALS['fired'], [['ims_approval_submitted', $id, 20]]);

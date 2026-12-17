@@ -13,6 +13,8 @@ if (!defined('ABSPATH')) {
  *
  * ・入力項目は「_」で始まらない meta_key。「_」で始まるもの（'_route_snapshot'・'_rollback_snapshot' など）は
  *   システムが書く記録で、入力項目の入れ直しでは消さない。
+ * ・作成・更新日時はサイトの時刻（current_time('mysql')）で書く。列の既定値（DBの現在時刻）はサーバーの時間帯で
+ *   ずれることがあるため頼らない（他モジュールの提出日時などと同じ扱い）。
  * ・物理削除するのは、一度も提出していない下書きだけ（2026-12-17 ユーザー確認済み。§8.4 の永続保持は提出後の申請が対象）。
  */
 final class ApprovalRepository
@@ -66,6 +68,8 @@ final class ApprovalRepository
             'user_id'          => $user_id,
             'approval_type_id' => $type_id,
             'status'           => ApprovalStateMachine::DRAFT,
+            'created_at'       => current_time('mysql'),
+            'updated_at'       => current_time('mysql'),
         ]) !== false;
         $id = $ok ? (int) $wpdb->insert_id : 0;
         $ok = $ok && $id > 0 && self::insert_meta($id, $meta);
@@ -86,8 +90,9 @@ final class ApprovalRepository
         $status = $wpdb->get_var($wpdb->prepare('SELECT status FROM ' . Schema::approvals_table() . ' WHERE id = %d FOR UPDATE', $id));
         $ok = $status === ApprovalStateMachine::DRAFT
             && $wpdb->query($wpdb->prepare(
-                'UPDATE ' . Schema::approvals_table() . ' SET approval_type_id = %d, updated_at = NOW() WHERE id = %d',
+                'UPDATE ' . Schema::approvals_table() . ' SET approval_type_id = %d, updated_at = %s WHERE id = %d',
                 $type_id,
+                current_time('mysql'),
                 $id
             )) !== false
             && $wpdb->query($wpdb->prepare('DELETE FROM ' . Schema::meta_table() . " WHERE approval_id = %d AND meta_key NOT LIKE %s", $id, '\_%')) !== false
@@ -119,6 +124,8 @@ final class ApprovalRepository
                 'current_step'     => 1,
                 'total_steps'      => $total_steps,
                 'submitted_at'     => current_time('mysql'),
+                'created_at'       => current_time('mysql'),
+                'updated_at'       => current_time('mysql'),
             ]) !== false;
             $id = $ok ? (int) $wpdb->insert_id : 0;
             $ok = $ok && $id > 0;
@@ -129,10 +136,11 @@ final class ApprovalRepository
                 && (string) $row['status'] === ApprovalStateMachine::DRAFT
                 && (int) $row['user_id'] === $user_id
                 && $wpdb->query($wpdb->prepare(
-                    "UPDATE {$a} SET approval_type_id = %d, status = %s, current_step = 1, total_steps = %d, submitted_at = %s, updated_at = NOW() WHERE id = %d",
+                    "UPDATE {$a} SET approval_type_id = %d, status = %s, current_step = 1, total_steps = %d, submitted_at = %s, updated_at = %s WHERE id = %d",
                     $type_id,
                     ApprovalStateMachine::PENDING,
                     $total_steps,
+                    current_time('mysql'),
                     current_time('mysql'),
                     $id
                 )) !== false

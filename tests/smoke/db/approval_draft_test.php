@@ -39,6 +39,7 @@ $id = $r['id'];
 $row = R::find($id);
 t('状態は下書き・提出日時は空', [$row['status'], $row['submitted_at'], (int) $row['user_id']], ['draft', null, 10]);
 t('入力項目が保存される', R::input_meta($id), ['leave_type' => 'full', 'leave_start_date' => '2026-12-24']);
+t('作成・更新日時はサイトの時刻（DBの時刻ではない）', [$row['created_at'], $row['updated_at']], ['2026-12-17 10:00:00', '2026-12-17 10:00:00']);
 
 // 更新（システムの記録は残す）
 $wpdb->insert('wp_approval_meta', ['approval_id' => $id, 'meta_key' => '_route_snapshot', 'meta_value' => '{"x":1}']);
