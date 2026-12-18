@@ -27,6 +27,8 @@ final class AdminUserFields
 {
     private const CAP_EDIT      = 'ims_manage_users';
     private const CAP_SENSITIVE = 'ims_view_salary';
+    private const VOID_ACTION   = 'ims_void_compensation';
+    private const VOID_NOTICE   = 'ims_comp';
 
     public static function init(): void
     {
@@ -38,6 +40,7 @@ final class AdminUserFields
         add_action('edit_user_profile_update', [self::class, 'save']);
 
         add_action('admin_enqueue_scripts', [self::class, 'enqueue']);
+        add_action('admin_post_' . self::VOID_ACTION, [self::class, 'handle_void']);
     }
 
     public static function enqueue(string $hook): void
@@ -48,6 +51,7 @@ final class AdminUserFields
         wp_enqueue_style('ims-portal-tokens', IMS_PORTAL_URL . 'assets/css/ims-tokens.css', [], IMS_PORTAL_VERSION);
         wp_enqueue_style('ims-admin', IMS_PORTAL_URL . 'assets/css/admin.css', ['ims-portal-tokens'], IMS_PORTAL_VERSION);
         wp_enqueue_script('ims-admin', IMS_PORTAL_URL . 'assets/js/admin.js', [], IMS_PORTAL_VERSION, true);
+        wp_enqueue_style('ims-user-compensation', IMS_PORTAL_URL . 'assets/css/user-compensation.css', ['ims-admin'], IMS_PORTAL_VERSION);
     }
 
     // ── 描画 ───────────────────────────────────────────────
@@ -160,38 +164,31 @@ final class AdminUserFields
 
     private static function render_sensitive_card(int $uid): void
     {
-        $current_salary = EmployeeRepository::current_base_salary($uid);
-        $travel = get_user_meta($uid, 'travel_unit_price', true);
+        $today   = current_time('Y-m-d');
+        $travel  = get_user_meta($uid, 'travel_unit_price', true);
         $commute = get_user_meta($uid, 'commute_one_way_km', true);
-        $history = array_slice(EmployeeRepository::salary_rows($uid), 0, 5);
-        $today  = current_time('Y-m-d');
+        $salary_rows = EmployeeRepository::salary_rows($uid);
+        $notice  = isset($_GET[self::VOID_NOTICE]) ? sanitize_key(wp_unslash($_GET[self::VOID_NOTICE])) : '';
         ?>
-        <div class="ims-user-card ims-card-sensitive">
+        <div class="ims-user-card ims-card-sensitive ims-comp" id="ims-comp">
             <h2>給与・手当設定 <span class="ims-lock">🔒 人事・管理者のみ</span></h2>
+            <?php if ($notice === 'voided') : ?>
+                <div class="notice notice-success inline"><p>履歴を取り消しました。正しい内容は、変更の欄から登録し直してください。</p></div>
+            <?php elseif ($notice === 'void_failed') : ?>
+                <div class="notice notice-error inline"><p>履歴を取り消せませんでした（すでに取り消されている可能性があります）。</p></div>
+            <?php endif; ?>
             <table class="form-table" role="presentation">
                 <tr>
-                    <th><label for="ims_base_salary">基本給（現在値）</label></th>
+                    <th>基本給</th>
                     <td>
-                        <input type="number" id="ims_base_salary" name="ims_base_salary" class="regular-text"
-                               value="<?php echo esc_attr((string) $current_salary); ?>"> 円
-                        <p class="description">金額を変更して保存すると、下の適用開始日で履歴に記録されます。</p>
-                        <p>
-                            適用開始日 <input type="date" name="ims_base_salary_effective_date" value="<?php echo esc_attr($today); ?>">
-                            　備考 <input type="text" name="ims_base_salary_note" class="regular-text" placeholder="昇給・改定理由など（任意）">
-                        </p>
-                        <?php if ($history) : ?>
-                            <details class="ims-history">
-                                <summary>変更履歴（直近<?php echo count($history); ?>件）</summary>
-                                <ul>
-                                    <?php foreach ($history as $h) : ?>
-                                        <li><?php echo esc_html($h['effective_date']); ?>：
-                                            <?php echo esc_html(number_format((int) $h['amount'])); ?> 円
-                                            <?php if (!empty($h['note'])) : ?>（<?php echo esc_html($h['note']); ?>）<?php endif; ?>
-                                        </li>
-                                    <?php endforeach; ?>
-                                </ul>
-                            </details>
-                        <?php endif; ?>
+                        <?php self::render_current_and_scheduled($salary_rows, $today, (int) get_user_meta($uid, 'base_salary', true)); ?>
+                        <div class="ims-comp-change">
+                            <label>新しい基本給 <input type="number" min="0" step="1" name="ims_base_salary" class="regular-text ims-comp-amount" value=""> 円</label>
+                            <label>適用開始日 <input type="date" name="ims_base_salary_effective_date" value=""></label>
+                            <label>備考 <input type="text" name="ims_base_salary_note" class="regular-text" placeholder="昇給・改定理由など（任意）"></label>
+                        </div>
+                        <p class="description">変えるときだけ、新しい金額と適用開始日の両方を入れて保存します。空欄のままなら今の金額は変わりません。</p>
+                        <?php self::render_history($salary_rows, $today, 'salary', $uid, true); ?>
                     </td>
                 </tr>
                 <tr>
@@ -219,28 +216,143 @@ final class AdminUserFields
         }
         ?>
         <tr>
-            <th><label>手当設定</label></th>
+            <th>手当設定</th>
             <td>
-                <table class="ims-allowance-table widefat striped">
-                    <thead><tr><th>手当</th><th>金額（円）</th><th>適用開始日</th></tr></thead>
+                <table class="ims-allowance-table ims-comp-table widefat striped">
+                    <thead><tr><th class="ims-comp-col-name">手当</th><th>今の金額・予定・履歴</th><th class="ims-comp-col-input">新しい金額（円）</th><th class="ims-comp-col-input">適用開始日</th></tr></thead>
                     <tbody>
                         <?php foreach ($allowances as $a) :
-                            $mid = (int) $a['id'];
-                            $cur = EmployeeRepository::current_allowance_amount($uid, $mid);
+                            $mid  = (int) $a['id'];
+                            $rows = EmployeeRepository::allowance_rows($uid, $mid);
                             ?>
                             <tr>
                                 <td><?php echo esc_html($a['allowance_name']); ?></td>
-                                <td><input type="number" name="ims_allowance_amount[<?php echo $mid; ?>]"
-                                           value="<?php echo $cur === null ? '' : esc_attr((string) $cur); ?>" class="small-text"></td>
-                                <td><input type="date" name="ims_allowance_date[<?php echo $mid; ?>]" value="<?php echo esc_attr($today); ?>"></td>
+                                <td>
+                                    <?php self::render_current_and_scheduled($rows, $today); ?>
+                                    <?php self::render_history($rows, $today, 'allowance', $uid, false); ?>
+                                </td>
+                                <td><input type="number" min="0" step="1" name="ims_allowance_amount[<?php echo $mid; ?>]" value="" class="small-text ims-comp-amount"></td>
+                                <td><input type="date" name="ims_allowance_date[<?php echo $mid; ?>]" value=""></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
-                <p class="description">金額を変更した手当のみ、適用開始日付きで履歴に追記されます。</p>
+                <p class="description">変える手当だけ、新しい金額と適用開始日の両方を入れて保存します。空欄の手当は変わりません。</p>
             </td>
         </tr>
         <?php
+    }
+
+    /**
+     * 今の金額（適用開始日つき）と、明日以降の予定を出す。
+     * $legacy_amount：履歴が1件も無いときに出す金額（基本給の usermeta。手当は null）。
+     *
+     * @param array<int, array<string, mixed>> $rows
+     */
+    private static function render_current_and_scheduled(array $rows, string $today, ?int $legacy_amount = null): void
+    {
+        $current = CompensationHistoryCalculator::current($rows, $today);
+        echo '<div class="ims-comp-current">';
+        if ($current !== null) {
+            echo '<strong>' . esc_html(number_format((int) $current['amount'])) . ' 円</strong>'
+                . '<span class="ims-comp-date">（' . esc_html(self::date_label((string) $current['effective_date'])) . 'から）</span>';
+        } elseif ($rows === [] && $legacy_amount !== null && $legacy_amount > 0) {
+            // 履歴を持つ前に登録された基本給（usermeta だけにある値）
+            echo '<strong>' . esc_html(number_format($legacy_amount)) . ' 円</strong>'
+                . '<span class="ims-comp-date">（適用開始日の記録なし）</span>';
+        } else {
+            echo '<span class="ims-comp-none">未登録</span>';
+        }
+        echo '</div>';
+        foreach (CompensationHistoryCalculator::scheduled($rows, $today) as $row) {
+            echo '<div class="ims-comp-scheduled">予定：' . esc_html(self::date_label((string) $row['effective_date'])) . 'から '
+                . esc_html(number_format((int) $row['amount'])) . ' 円</div>';
+        }
+    }
+
+    /**
+     * 変更履歴（取り消した行も含む）。取り消していない行には「取り消す」を付ける。
+     *
+     * @param array<int, array<string, mixed>> $rows
+     */
+    private static function render_history(array $rows, string $today, string $kind, int $uid, bool $with_note): void
+    {
+        if ($rows === []) {
+            return;
+        }
+        $current    = CompensationHistoryCalculator::current($rows, $today);
+        $current_id = $current !== null ? (int) $current['id'] : 0;
+        ?>
+        <details class="ims-history ims-comp-history">
+            <summary>変更履歴（<?php echo count($rows); ?>件）</summary>
+            <ul>
+                <?php foreach (CompensationHistoryCalculator::history($rows) as $row) :
+                    $id     = (int) $row['id'];
+                    $voided = !empty($row['voided_at']);
+                    $label  = $voided ? '取り消し済み'
+                        : ($id === $current_id ? '今の金額' : ((string) $row['effective_date'] > $today ? '予定' : '過去'));
+                    ?>
+                    <li class="<?php echo $voided ? 'is-voided' : ''; ?>">
+                        <span class="ims-comp-tag"><?php echo esc_html($label); ?></span>
+                        <span class="ims-comp-line"><?php echo esc_html(self::date_label((string) $row['effective_date'])); ?>から
+                            <?php echo esc_html(number_format((int) $row['amount'])); ?> 円
+                            <?php if ($with_note && !empty($row['note'])) : ?>（<?php echo esc_html((string) $row['note']); ?>）<?php endif; ?>
+                        </span>
+                        <?php if ($voided) : ?>
+                            <span class="ims-comp-meta">取り消し <?php echo esc_html(substr((string) $row['voided_at'], 0, 16)); ?></span>
+                        <?php endif; ?>
+                        <?php if (!$voided) : ?>
+                            <a class="ims-comp-void" href="<?php echo esc_url(self::void_url($kind, $id, $uid)); ?>"
+                               onclick="return confirm('この履歴を取り消します。よろしいですか？\n取り消した履歴は給与の計算に使われなくなります（記録は残ります）。');">取り消す</a>
+                        <?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </details>
+        <?php
+    }
+
+    private static function date_label(string $date): string
+    {
+        $ts = strtotime($date);
+        return $ts === false ? $date : date('Y年n月j日', $ts);
+    }
+
+    private static function void_url(string $kind, int $id, int $uid): string
+    {
+        return wp_nonce_url(
+            add_query_arg(
+                ['action' => self::VOID_ACTION, 'kind' => $kind, 'id' => $id, 'user_id' => $uid],
+                admin_url('admin-post.php')
+            ),
+            self::VOID_ACTION . '_' . $kind . '_' . $id
+        );
+    }
+
+    /**
+     * 基本給・手当の履歴を取り消す（5v-2。admin-post。行は消さずに取り消しの印を付ける：01 §3.4）。
+     */
+    public static function handle_void(): void
+    {
+        $kind = isset($_GET['kind']) ? sanitize_key(wp_unslash($_GET['kind'])) : '';
+        $id   = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+        $uid  = isset($_GET['user_id']) ? (int) $_GET['user_id'] : 0;
+
+        if (!current_user_can(self::CAP_EDIT) || !current_user_can(self::CAP_SENSITIVE) || !current_user_can('edit_user', $uid)) {
+            wp_die(esc_html__('この操作を行う権限がありません。', 'ims-portal'), '', ['response' => 403]);
+        }
+        check_admin_referer(self::VOID_ACTION . '_' . $kind . '_' . $id);
+
+        $ok = false;
+        if ($kind === 'salary') {
+            $ok = EmployeeRepository::void_salary_history($uid, $id, get_current_user_id());
+        } elseif ($kind === 'allowance') {
+            $ok = EmployeeRepository::void_allowance($uid, $id, get_current_user_id());
+        }
+
+        $url = add_query_arg([self::VOID_NOTICE => $ok ? 'voided' : 'void_failed'], get_edit_user_link($uid));
+        wp_safe_redirect($url . '#ims-comp');
+        exit;
     }
 
     // ── 検証 ───────────────────────────────────────────────
@@ -289,6 +401,52 @@ final class AdminUserFields
                 $errors->add('ims_final_approver_id', '<strong>エラー</strong>：最終承認者は人事管理担当者以上の権限が必要です。');
             }
         }
+
+        // 基本給・手当の変更（5v-2）：金額と適用開始日の両方が要る。正しくない入力は保存されない
+        // （EmployeeRepository::save_sensitive が同じ判定で飛ばす）ので、ここで理由を出す。
+        if (current_user_can(self::CAP_SENSITIVE)) {
+            foreach (self::compensation_errors() as $message) {
+                $errors->add('ims_compensation', '<strong>エラー</strong>：' . esc_html($message) . '（この項目は保存されていません）');
+            }
+        }
+    }
+
+    /**
+     * 基本給・手当の変更欄の入力エラー（CompensationHistoryCalculator::validate_change と同じ判定）。
+     *
+     * @return array<int, string>
+     */
+    private static function compensation_errors(): array
+    {
+        $messages = [];
+        $salary = CompensationHistoryCalculator::validate_change(
+            sanitize_text_field(wp_unslash((string) ($_POST['ims_base_salary'] ?? ''))),
+            sanitize_text_field(wp_unslash((string) ($_POST['ims_base_salary_effective_date'] ?? ''))),
+            '基本給'
+        );
+        if ($salary['error'] !== null) {
+            $messages[] = $salary['error'];
+        }
+
+        $amounts = isset($_POST['ims_allowance_amount']) && is_array($_POST['ims_allowance_amount']) ? wp_unslash($_POST['ims_allowance_amount']) : [];
+        $dates   = isset($_POST['ims_allowance_date']) && is_array($_POST['ims_allowance_date']) ? wp_unslash($_POST['ims_allowance_date']) : [];
+        if ($amounts !== []) {
+            $names = [];
+            foreach (MasterRepository::all('allowance', true) as $a) {
+                $names[(int) $a['id']] = (string) $a['allowance_name'];
+            }
+            foreach ($amounts as $mid => $amount) {
+                $check = CompensationHistoryCalculator::validate_change(
+                    is_scalar($amount) ? sanitize_text_field((string) $amount) : '',
+                    is_scalar($dates[$mid] ?? null) ? sanitize_text_field((string) $dates[$mid]) : '',
+                    $names[(int) $mid] ?? '手当'
+                );
+                if ($check['error'] !== null) {
+                    $messages[] = $check['error'];
+                }
+            }
+        }
+        return $messages;
     }
 
     /**
@@ -365,13 +523,13 @@ final class AdminUserFields
         // そもそもフィールドが出ないが、二重に防御する）
         if (current_user_can(self::CAP_SENSITIVE)) {
             EmployeeRepository::save_sensitive($user_id, [
-                'base_salary'                 => $_POST['ims_base_salary'] ?? '',
+                'base_salary'                 => sanitize_text_field(wp_unslash((string) ($_POST['ims_base_salary'] ?? ''))),
                 'base_salary_effective_date'  => sanitize_text_field(wp_unslash($_POST['ims_base_salary_effective_date'] ?? '')),
                 'base_salary_note'            => sanitize_text_field(wp_unslash($_POST['ims_base_salary_note'] ?? '')),
                 'travel_unit_price'           => $_POST['ims_travel_unit_price'] ?? 0,
                 'commute_one_way_km'          => $_POST['ims_commute_one_way_km'] ?? 0,
-                'allowance_amount'            => $_POST['ims_allowance_amount'] ?? [],
-                'allowance_date'              => $_POST['ims_allowance_date'] ?? [],
+                'allowance_amount'            => isset($_POST['ims_allowance_amount']) && is_array($_POST['ims_allowance_amount']) ? wp_unslash($_POST['ims_allowance_amount']) : [],
+                'allowance_date'              => isset($_POST['ims_allowance_date']) && is_array($_POST['ims_allowance_date']) ? wp_unslash($_POST['ims_allowance_date']) : [],
             ], get_current_user_id());
         }
     }
