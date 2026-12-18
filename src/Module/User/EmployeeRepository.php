@@ -13,9 +13,10 @@ if (!defined('ABSPATH')) {
  *
  * ・基本属性は wp_usermeta に保存する（Support\UserRepository は横断参照用の薄い読取
  *   アクセサ。こちらは 01 モジュール内の書込・検証・履歴管理を担う）。
- * ・基本給は変更のたびに wp_salary_history に追記し、usermeta の base_salary を現在値として更新する。
- * ・手当金額は wp_user_allowances に適用開始日付きで追記する。現在値は
- *   「effective_date <= 本日 の最新1件」で解決する。
+ * ・基本給は変更のたびに wp_salary_history に追記し、usermeta の base_salary を今日時点の有効値にそろえる。
+ * ・手当金額は wp_user_allowances に適用開始日付きで追記する。
+ * ・現在値はどちらも「取り消していない行のうち effective_date <= 本日 の最新1件」（CompensationHistoryCalculator）。
+ * ・間違えて登録した行は物理削除せず、取り消しの印（voided_at）を付ける（5v-1）。
  */
 final class EmployeeRepository
 {
@@ -218,6 +219,12 @@ final class EmployeeRepository
 
     /**
      * 給与・手当（センシティブ）を保存する。呼び出し側で ims_view_salary を必ず確認すること。
+     *
+     * 基本給・手当は「新しい金額」と「適用開始日」の両方が入っているものだけを履歴に追記する（5v-2）。
+     * 入力の確かめは CompensationHistoryCalculator::validate_change()。正しくない入力は保存しない
+     * （エラーの表示は AdminUserFields::validate が同じ判定で行う）。日付が空のときに今日の日付を
+     * 黙って使うことはしない。同じ金額でも追記できる（取り消した行の日付を直すため）。
+     *
      * @return true|\WP_Error
      */
     public static function save_sensitive(int $user_id, array $input, int $operator_id)
@@ -226,42 +233,57 @@ final class EmployeeRepository
         update_user_meta($user_id, 'travel_unit_price', number_format((float) ($input['travel_unit_price'] ?? 0), 2, '.', ''));
         update_user_meta($user_id, 'commute_one_way_km', number_format((float) ($input['commute_one_way_km'] ?? 0), 2, '.', ''));
 
-        // 基本給：入力があり、かつ現在値と異なる場合のみ履歴追記
-        $new_salary = isset($input['base_salary']) && $input['base_salary'] !== ''
-            ? (int) $input['base_salary'] : null;
-        if ($new_salary !== null) {
-            $current = self::current_base_salary($user_id);
-            $eff = self::sanitize_date($input['base_salary_effective_date'] ?? '') ?: current_time('Y-m-d');
-            if ($new_salary !== $current) {
-                self::append_salary_history($user_id, $new_salary, $eff, (string) ($input['base_salary_note'] ?? ''), $operator_id);
-            }
+        // 基本給
+        $salary = CompensationHistoryCalculator::validate_change(
+            (string) ($input['base_salary'] ?? ''),
+            (string) ($input['base_salary_effective_date'] ?? ''),
+            '基本給'
+        );
+        if ($salary['change'] !== null) {
+            self::append_salary_history(
+                $user_id,
+                $salary['change']['amount'],
+                $salary['change']['effective_date'],
+                (string) ($input['base_salary_note'] ?? ''),
+                $operator_id
+            );
         }
 
-        // 手当金額：allowance_amount[master_id] = 金額 / allowance_date[master_id] = 適用日
+        // 手当：allowance_amount[master_id] = 新しい金額 / allowance_date[master_id] = 適用開始日
         $amounts = (array) ($input['allowance_amount'] ?? []);
         $dates   = (array) ($input['allowance_date'] ?? []);
         foreach ($amounts as $master_id => $amount_raw) {
             $master_id = (int) $master_id;
-            if ($amount_raw === '' ) {
+            if ($master_id <= 0) {
                 continue;
             }
-            $amount  = (int) $amount_raw;
-            $current = self::current_allowance_amount($user_id, $master_id);
-            if ($current !== null && $current === $amount) {
-                continue; // 変更なし
+            $check = CompensationHistoryCalculator::validate_change(
+                is_scalar($amount_raw) ? (string) $amount_raw : '',
+                is_scalar($dates[$master_id] ?? null) ? (string) $dates[$master_id] : '',
+                '手当'
+            );
+            if ($check['change'] !== null) {
+                self::append_allowance($user_id, $master_id, $check['change']['amount'], $check['change']['effective_date'], $operator_id);
             }
-            $eff = self::sanitize_date($dates[$master_id] ?? '') ?: current_time('Y-m-d');
-            self::append_allowance($user_id, $master_id, $amount, $eff, $operator_id);
         }
 
         return true;
     }
 
-    // ── 給与・手当の読取／追記 ───────────────────────────────
+    // ── 給与・手当の読取／追記／取り消し ───────────────────────────────
 
+    /**
+     * 今日時点で有効な基本給（取り消していない履歴のうち、適用開始日が今日以前の最新）。
+     * 履歴が1件も無い社員（履歴を持つ前のデータ）は usermeta の base_salary を返す。
+     */
     public static function current_base_salary(int $user_id): int
     {
-        return (int) get_user_meta($user_id, 'base_salary', true);
+        $rows = self::salary_rows($user_id);
+        if ($rows === []) {
+            return (int) get_user_meta($user_id, 'base_salary', true);
+        }
+        $current = CompensationHistoryCalculator::current($rows, current_time('Y-m-d'));
+        return $current === null ? 0 : (int) $current['amount'];
     }
 
     public static function append_salary_history(int $user_id, int $amount, string $effective_date, string $note, int $operator_id): void
@@ -274,36 +296,50 @@ final class EmployeeRepository
             'note'           => $note !== '' ? $note : null,
             'created_by'     => $operator_id,
         ]);
-        update_user_meta($user_id, 'base_salary', $amount);
+        self::sync_base_salary_meta($user_id);
     }
 
     /**
+     * 基本給の履歴（取り消した行も含む。画面の履歴表示・判定用）。
+     * 行は CompensationHistoryCalculator の形（amount = base_salary）に読み替えて返す。
+     *
      * @return array<int, array<string, mixed>>
      */
-    public static function salary_history(int $user_id, int $limit = 10): array
+    public static function salary_rows(int $user_id): array
     {
         global $wpdb;
         $t = $wpdb->prefix . 'salary_history';
-        return $wpdb->get_results($wpdb->prepare(
-            "SELECT * FROM {$t} WHERE user_id = %d ORDER BY effective_date DESC, id DESC LIMIT %d",
-            $user_id,
-            $limit
-        ), ARRAY_A) ?: [];
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT id, base_salary AS amount, effective_date, note, created_by, created_at, voided_at, voided_by
+             FROM {$t} WHERE user_id = %d ORDER BY effective_date DESC, id DESC",
+            $user_id
+        ), ARRAY_A);
+        return is_array($rows) ? $rows : [];
     }
 
+    /** 今日時点で有効な手当の金額（取り消していない行のみ）。設定が無ければ null。 */
     public static function current_allowance_amount(int $user_id, int $master_id): ?int
+    {
+        $current = CompensationHistoryCalculator::current(self::allowance_rows($user_id, $master_id), current_time('Y-m-d'));
+        return $current === null ? null : (int) $current['amount'];
+    }
+
+    /**
+     * 手当の履歴（取り消した行も含む）。
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function allowance_rows(int $user_id, int $master_id): array
     {
         global $wpdb;
         $t = $wpdb->prefix . 'user_allowances';
-        $val = $wpdb->get_var($wpdb->prepare(
-            "SELECT amount FROM {$t}
-             WHERE user_id = %d AND allowance_master_id = %d AND effective_date <= %s
-             ORDER BY effective_date DESC, id DESC LIMIT 1",
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT id, amount, effective_date, created_by, created_at, voided_at, voided_by
+             FROM {$t} WHERE user_id = %d AND allowance_master_id = %d ORDER BY effective_date DESC, id DESC",
             $user_id,
-            $master_id,
-            current_time('Y-m-d')
-        ));
-        return $val === null ? null : (int) $val;
+            $master_id
+        ), ARRAY_A);
+        return is_array($rows) ? $rows : [];
     }
 
     public static function append_allowance(int $user_id, int $master_id, int $amount, string $effective_date, int $operator_id): void
@@ -316,6 +352,54 @@ final class EmployeeRepository
             'effective_date'      => $effective_date,
             'created_by'          => $operator_id,
         ]);
+    }
+
+    /**
+     * 間違えて登録した基本給の履歴を取り消す（5v-1。給与の監査データのため行は消さず、取り消しの印を付ける）。
+     * 取り消した行は、今の金額・月次の給与スナップショットに使われなくなる。
+     */
+    public static function void_salary_history(int $user_id, int $id, int $operator_id): bool
+    {
+        global $wpdb;
+        $ok = $wpdb->query($wpdb->prepare(
+            "UPDATE {$wpdb->prefix}salary_history SET voided_at = %s, voided_by = %d
+             WHERE id = %d AND user_id = %d AND voided_at IS NULL",
+            current_time('mysql'),
+            $operator_id,
+            $id,
+            $user_id
+        ));
+        if (!$ok) {
+            return false;
+        }
+        self::sync_base_salary_meta($user_id);
+        return true;
+    }
+
+    /** 間違えて登録した手当の履歴を取り消す（5v-1。行は消さない）。 */
+    public static function void_allowance(int $user_id, int $id, int $operator_id): bool
+    {
+        global $wpdb;
+        return (bool) $wpdb->query($wpdb->prepare(
+            "UPDATE {$wpdb->prefix}user_allowances SET voided_at = %s, voided_by = %d
+             WHERE id = %d AND user_id = %d AND voided_at IS NULL",
+            current_time('mysql'),
+            $operator_id,
+            $id,
+            $user_id
+        ));
+    }
+
+    /**
+     * usermeta の base_salary を、履歴から求めた今日時点の基本給にそろえる（01 §3.4「現在の有効値」）。
+     * 履歴が1件も無い社員は触らない。
+     */
+    private static function sync_base_salary_meta(int $user_id): void
+    {
+        if (self::salary_rows($user_id) === []) {
+            return;
+        }
+        update_user_meta($user_id, 'base_salary', self::current_base_salary($user_id));
     }
 
     // ── ヘルパー ───────────────────────────────────────────
@@ -371,11 +455,5 @@ final class EmployeeRepository
             }
         }
         return $parts ? implode(' / ', $parts) : '—';
-    }
-
-    private static function sanitize_date(string $date): string
-    {
-        $date = trim($date);
-        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : '';
     }
 }

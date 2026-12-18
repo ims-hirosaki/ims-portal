@@ -63,7 +63,7 @@ final class CsvExporter
                 'employment_type_name' => $lookup['employment_type_name'][$employment_type_id] ?? '',
                 'employment_status'    => UserRepository::get_employment_status($uid),
                 'scheduled_work_hours' => self::num(UserRepository::get_scheduled_work_hours($uid)),
-                'base_salary'          => $can_view_salary ? (string) UserRepository::get_base_salary($uid) : '',
+                'base_salary'          => $can_view_salary ? (string) EmployeeRepository::current_base_salary($uid) : '', // 今日時点の有効値（5v-2）
                 'travel_unit_price'    => self::num(UserRepository::get_travel_unit_price($uid)),
                 'commute_one_way_km'   => self::num(UserRepository::get_commute_one_way_km($uid)),
                 'first_approver_code'  => self::approver_code($first_approver_id),

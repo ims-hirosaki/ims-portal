@@ -1,0 +1,23 @@
+/* 社員編集画面「給与・手当設定」の今の金額・予定・変更履歴（Phase 5v-2）。画面スコープ .ims-comp */
+.ims-comp .ims-comp-current { margin-bottom: 4px; }
+.ims-comp .ims-comp-date { margin-left: 4px; color: var(--sub, #897D69); font-size: 12px; }
+.ims-comp .ims-comp-none { color: var(--sub, #897D69); }
+.ims-comp .ims-comp-scheduled { display: inline-block; margin: 2px 0; padding: 1px 8px; border-radius: var(--r-sm, 6px);
+  background: var(--gold-tint, #F3E9D3); color: var(--ink-soft, #4A4339); font-size: 12px; }
+.ims-comp .ims-comp-change { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 8px; }
+.ims-comp .ims-comp-change .regular-text { width: 14em; }
+.ims-comp .ims-comp-change .ims-comp-amount { width: 10em; }
+.ims-comp .ims-comp-table { max-width: 980px; table-layout: auto; }
+.ims-comp .ims-comp-table .ims-comp-col-name { width: 9em; }
+.ims-comp .ims-comp-table .ims-comp-col-input { width: 1%; white-space: nowrap; }
+.ims-comp .ims-comp-table td { vertical-align: top; }
+.ims-comp .ims-comp-table .ims-comp-amount { width: 8em; }
+.ims-comp .ims-comp-history ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.ims-comp .ims-comp-history li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline;
+  padding: 4px 0; border-bottom: 1px solid var(--line-soft, #ECE3CC); }
+.ims-comp .ims-comp-tag { min-width: 6em; padding: 0 6px; border-radius: var(--r-sm, 6px); font-size: 11px;
+  text-align: center; background: var(--indigo-tint, #EAEEF2); color: var(--indigo, #1E3A5F); }
+.ims-comp .ims-comp-meta { color: var(--sub, #897D69); font-size: 11px; }
+.ims-comp .ims-comp-void { color: var(--vermillion, #B8472F); font-size: 12px; }
+.ims-comp .is-voided .ims-comp-line { text-decoration: line-through; color: var(--sub, #897D69); }
+.ims-comp .is-voided .ims-comp-tag { background: var(--line-soft, #ECE3CC); color: var(--sub, #897D69); }

@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
  * （03_attendance_management.md §3.5・§6.1）。読み取り専用。書き込みは一切しない。
  *
  * 「どの行を採用するか」の判断は SalarySnapshotCalculator（純粋関数）に任せ、
- * ここは対象月末日以前の行をそのまま返すだけにする。
+ * ここは対象月末日以前の行をそのまま返すだけにする（取り消した行は除く。01 §3.4・5v-1）。
  */
 final class SalarySnapshotRepository
 {
@@ -43,7 +43,7 @@ final class SalarySnapshotRepository
         global $wpdb;
         $t = $wpdb->prefix . 'salary_history';
         return $wpdb->get_results($wpdb->prepare(
-            "SELECT id, base_salary, effective_date FROM {$t} WHERE user_id = %d AND effective_date <= %s",
+            "SELECT id, base_salary, effective_date FROM {$t} WHERE user_id = %d AND effective_date <= %s AND voided_at IS NULL",
             $user_id,
             $as_of_date
         ), ARRAY_A) ?: [];
@@ -57,7 +57,7 @@ final class SalarySnapshotRepository
         global $wpdb;
         $t = $wpdb->prefix . 'user_allowances';
         return $wpdb->get_results($wpdb->prepare(
-            "SELECT id, allowance_master_id, amount, effective_date FROM {$t} WHERE user_id = %d AND effective_date <= %s",
+            "SELECT id, allowance_master_id, amount, effective_date FROM {$t} WHERE user_id = %d AND effective_date <= %s AND voided_at IS NULL",
             $user_id,
             $as_of_date
         ), ARRAY_A) ?: [];
