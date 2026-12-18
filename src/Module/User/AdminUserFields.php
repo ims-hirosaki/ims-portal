@@ -163,7 +163,7 @@ final class AdminUserFields
         $current_salary = EmployeeRepository::current_base_salary($uid);
         $travel = get_user_meta($uid, 'travel_unit_price', true);
         $commute = get_user_meta($uid, 'commute_one_way_km', true);
-        $history = EmployeeRepository::salary_history($uid, 5);
+        $history = array_slice(EmployeeRepository::salary_rows($uid), 0, 5);
         $today  = current_time('Y-m-d');
         ?>
         <div class="ims-user-card ims-card-sensitive">
@@ -185,7 +185,7 @@ final class AdminUserFields
                                 <ul>
                                     <?php foreach ($history as $h) : ?>
                                         <li><?php echo esc_html($h['effective_date']); ?>：
-                                            <?php echo esc_html(number_format((int) $h['base_salary'])); ?> 円
+                                            <?php echo esc_html(number_format((int) $h['amount'])); ?> 円
                                             <?php if (!empty($h['note'])) : ?>（<?php echo esc_html($h['note']); ?>）<?php endif; ?>
                                         </li>
                                     <?php endforeach; ?>

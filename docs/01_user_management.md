@@ -275,7 +275,12 @@ CREATE TABLE wp_ims_launcher_apps (
 #### 手当金額の変更操作
  
 - `wp_user_allowances` テーブルに適用開始日付きの新レコードを追記する形で変更を記録する。
-- 現在の有効値は「`effective_date <= 本日` のレコードのうち最新の1件」として取得する。
+- 現在の有効値は「取り消していない `effective_date <= 本日` のレコードのうち最新の1件」として取得する（同じ日付が複数あれば後から登録したもの）。基本給も同じ。
+#### 履歴の取り消し（追記・ユーザー確認済み。Phase 5v）
+
+- 適用開始日や金額を間違えて登録した基本給・手当の履歴は、社員編集画面から**取り消せる**。給与の監査データのため行は物理削除せず、`voided_at`（取り消し日時）・`voided_by`（取り消した人）を記録する。
+- 取り消した行は、現在の有効値・予定・月次締めのスナップショット（03）に使わない。最終承認済みの月のスナップショットは変わらない。
+- 日付の誤りは「取り消して、正しい日付で登録し直す」で直す。
 - → 03_勤怠管理モジュールとの連携：月次締め時のスナップショット取得は、この有効値を参照して取得する。
 ---
  
@@ -421,11 +426,13 @@ CREATE TABLE wp_user_allowances (
     effective_date      DATE            NOT NULL,
     created_by          BIGINT UNSIGNED NOT NULL,
     created_at          DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    voided_at           DATETIME        DEFAULT NULL,  -- 取り消し日時（Phase 5v。NULL = 有効）
+    voided_by           BIGINT UNSIGNED DEFAULT NULL,  -- 取り消した人
     INDEX idx_user_allowance (user_id, allowance_master_id, effective_date)
 );
 ```
  
-- 現在の有効値取得：`WHERE user_id = ? AND allowance_master_id = ? AND effective_date <= CURDATE() ORDER BY effective_date DESC LIMIT 1`
+- 現在の有効値取得：`WHERE user_id = ? AND allowance_master_id = ? AND effective_date <= CURDATE() AND voided_at IS NULL ORDER BY effective_date DESC, id DESC LIMIT 1`
 ### 4.6. 基本給変更履歴
  
 ```sql
@@ -437,11 +444,13 @@ CREATE TABLE wp_salary_history (
     note           TEXT,
     created_by     BIGINT UNSIGNED NOT NULL,
     created_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    voided_at      DATETIME        DEFAULT NULL,  -- 取り消し日時（Phase 5v。NULL = 有効）
+    voided_by      BIGINT UNSIGNED DEFAULT NULL,  -- 取り消した人
     INDEX idx_user_salary (user_id, effective_date)
 );
 ```
  
-- 現在の有効値取得：`WHERE user_id = ? AND effective_date <= CURDATE() ORDER BY effective_date DESC LIMIT 1`
+- 現在の有効値取得：`WHERE user_id = ? AND effective_date <= CURDATE() AND voided_at IS NULL ORDER BY effective_date DESC, id DESC LIMIT 1`
 ---
  
 ## 5. 画面要件（UI/UX）

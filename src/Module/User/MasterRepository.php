@@ -232,7 +232,7 @@ final class MasterRepository
         // 手当：user_allowances に金額設定が存在する社員数
         $ua = $wpdb->prefix . 'user_allowances';
         return (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(DISTINCT user_id) FROM {$ua} WHERE allowance_master_id = %d",
+            "SELECT COUNT(DISTINCT user_id) FROM {$ua} WHERE allowance_master_id = %d AND voided_at IS NULL",
             $id
         ));
     }

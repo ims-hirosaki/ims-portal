@@ -16,7 +16,7 @@ if (!defined('ABSPATH')) {
  * ・基本給：wp_salary_history のうち effective_date <= 対象月末日 の最新値
  * ・各手当：wp_user_allowances のうち effective_date <= 対象月末日 の手当ごとの最新値
  * 「最新」は effective_date の降順、同日なら id の降順（後から登録した行を優先）で決める
- * （01モジュールの EmployeeRepository::salary_history() / current_allowance_amount() と同じ並び順）。
+ * （01モジュールの CompensationHistoryCalculator::current() と同じ並び順）。
  *
  * 手当マスタの有効・無効（is_active）は見ない。無効化された手当も既存の金額レコードは
  * スナップショット時に参照する（§2.2）。

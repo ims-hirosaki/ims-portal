@@ -128,6 +128,8 @@ final class Schema
   effective_date date NOT NULL,
   created_by bigint(20) unsigned NOT NULL,
   created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  voided_at datetime DEFAULT NULL,
+  voided_by bigint(20) unsigned DEFAULT NULL,
   PRIMARY KEY  (id),
   KEY idx_user_allowance (user_id, allowance_master_id, effective_date)
 ) {$charset};";
@@ -141,6 +143,8 @@ final class Schema
   note text,
   created_by bigint(20) unsigned NOT NULL,
   created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  voided_at datetime DEFAULT NULL,
+  voided_by bigint(20) unsigned DEFAULT NULL,
   PRIMARY KEY  (id),
   KEY idx_user_salary (user_id, effective_date)
 ) {$charset};";
