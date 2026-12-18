@@ -19,11 +19,13 @@ final class AdminPunchCsvImportPage
     private const CAP    = 'ims_manage_users';
     public const SLUG    = 'ims-timecard-csv-import';
     public const ACTION  = 'ims_timecard_csv_import';
+    public const REALLOCATE_ACTION = 'ims_timecard_csv_reallocate';
 
     public static function init(): void
     {
         add_action('admin_menu', [self::class, 'register_menu'], 21); // 打刻ログ照会（20）の後
         add_action('admin_post_' . self::ACTION, [self::class, 'handle_import']);
+        add_action('admin_post_' . self::REALLOCATE_ACTION, [self::class, 'handle_reallocate']);
         add_action('admin_enqueue_scripts', [self::class, 'enqueue']);
     }
 
@@ -63,6 +65,19 @@ final class AdminPunchCsvImportPage
         }
 
         set_transient(self::result_key(), $result, 300);
+        wp_safe_redirect(admin_url('admin.php?page=' . self::SLUG));
+        exit;
+    }
+
+    /** 取り込み済みの日の事業別時間を割り当て直す（5t-2） */
+    public static function handle_reallocate(): void
+    {
+        if (!current_user_can(self::CAP)) {
+            wp_die(esc_html__('この操作を行う権限がありません。', 'ims-portal'), '', ['response' => 403]);
+        }
+        check_admin_referer(self::REALLOCATE_ACTION);
+
+        set_transient(self::result_key(), ['reallocate' => PunchCsvImporter::reallocate_imported_days()], 300);
         wp_safe_redirect(admin_url('admin.php?page=' . self::SLUG));
         exit;
     }
@@ -123,8 +138,25 @@ final class AdminPunchCsvImportPage
                 <p class="ims-sub">
                     1行目に「社員番号,日付,出勤,退勤,休憩開始,休憩終了」の見出しがあっても構いません。
                     取り込んだ打刻には、見分けるための目印「<?php echo esc_html(PunchCsvCalculator::NOTE); ?>」をデータに残します（画面には出ません）。
-                    勤務表・交通費（通勤）も自動で計算し直します。締め済み・提出済みの月度には取り込めません。
+                    勤務表・交通費（通勤）も自動で計算し直します。
+                    デフォルト事業が設定された社員は、事業別時間もデフォルト事業で自動で割り当てます。
+                    締め済み・提出済みの月度には取り込めません。
                 </p>
+            </div>
+
+            <div class="ims-card" style="max-width:820px;">
+                <h2>取り込み済みの日に事業別時間を割り当てる</h2>
+                <p class="ims-sub">
+                    このページで取り込んだ日について、事業別時間をデフォルト事業で割り当てます。
+                    事業別時間の自動割り当てが入る前に取り込んだ日や、後からデフォルト事業を設定した社員の日に使います。<br>
+                    手で入力した日・すでに割り当て済みの日・提出済みの月度・デフォルト事業が未設定の社員は変わりません。
+                    何度押しても同じ結果になります。
+                </p>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                    <input type="hidden" name="action" value="<?php echo esc_attr(self::REALLOCATE_ACTION); ?>">
+                    <?php wp_nonce_field(self::REALLOCATE_ACTION); ?>
+                    <p><button type="submit" class="button">事業別時間を割り当てる</button></p>
+                </form>
             </div>
         </div>
         <?php
@@ -135,6 +167,18 @@ final class AdminPunchCsvImportPage
      */
     private static function render_result(array $result): void
     {
+        if (isset($result['reallocate']) && is_array($result['reallocate'])) {
+            $r = $result['reallocate'];
+            echo '<div class="notice notice-success"><p><strong>事業別時間の割り当て</strong>：'
+                . esc_html(sprintf('取り込み済みの %d 日分を確認し、%d 日分を割り当てました。', (int) $r['days'], (int) $r['assigned']))
+                . '</p>';
+            if (!empty($r['no_default_codes'])) {
+                echo '<p>' . esc_html('デフォルト事業が未設定のため割り当てなかった社員（社員番号）：' . implode('、', (array) $r['no_default_codes'])) . '<br>'
+                    . esc_html('社員の編集画面でデフォルト事業を設定してから、もう一度押してください。') . '</p>';
+            }
+            echo '</div>';
+            return;
+        }
         if (!empty($result['fatal'])) {
             echo '<div class="notice notice-error"><p>' . esc_html((string) $result['fatal']) . '</p></div>';
             return;

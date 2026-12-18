@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IMS\Module\Timecard;
 
+use IMS\Module\Attendance\AutoAllocationService;
 use IMS\Module\Attendance\MonthlySummaryService;
 use IMS\Module\Attendance\SalaryCycleSettings;
 use IMS\Module\User\Csv\CsvImporter;
@@ -62,6 +63,46 @@ final class PunchCsvImporter
         }
 
         usort($result['errors'], static fn (array $a, array $b): int => $a['line'] <=> $b['line']);
+        return $result;
+    }
+
+    /**
+     * 取り込み済みの日（目印 NOTE の付いた、取り消されていない打刻がある日）について、
+     * 事業別時間の自動割り当てを判定し直す（03 §3.3。5t-1 より前に取り込んだ日の割り当て用）。
+     * 判定と保存は AutoAllocationService::resync_day() に任せる（手入力の日・提出後の月などは触らない）。
+     *
+     * @return array{days:int, assigned:int, no_default_codes:array<int,string>}
+     */
+    public static function reallocate_imported_days(): array
+    {
+        global $wpdb;
+        $table = Schema::logs_table();
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT DISTINCT user_id, work_date FROM {$table}
+                 WHERE note = %s AND voided_at IS NULL
+                 ORDER BY user_id ASC, work_date ASC",
+                PunchCsvCalculator::NOTE
+            ),
+            ARRAY_A
+        );
+
+        $result = ['days' => 0, 'assigned' => 0, 'no_default_codes' => []];
+        $checked_users = [];
+        foreach (is_array($rows) ? $rows : [] as $row) {
+            $user_id = (int) $row['user_id'];
+            $result['days']++;
+            if (!isset($checked_users[$user_id])) {
+                $checked_users[$user_id] = true;
+                if (UserRepository::get_default_business_id($user_id) === null) {
+                    $code = (string) get_user_meta($user_id, 'employee_code', true);
+                    $result['no_default_codes'][] = $code !== '' ? $code : ('ID ' . $user_id);
+                }
+            }
+            if (AutoAllocationService::resync_day($user_id, (string) $row['work_date']) !== null) {
+                $result['assigned']++;
+            }
+        }
         return $result;
     }
 
