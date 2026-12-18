@@ -19,9 +19,11 @@ if (!defined('ABSPATH')) {
  *   所定労働時間分を、有給のデフォルト事業（is_default_for_paid_leave）へ割り当てる。
  *   有給を外したときは、自動割り当てのまま手を加えていない行を取り除く。
  *
- * ・3q-4 通常勤務日：退勤打刻（ims_timecard_clocked_out）のとき、社員のデフォルト事業（default_business_id）へ
- *   出勤〜退勤（丸め後）から休憩を除いた時間を割り当てる。手で入力済みの日・有給や振替休の日・
- *   提出後（編集ロック中）の月は行わない。割り当てた事業名は、退勤の完了メッセージで本人に知らせる（3q-5）。
+ * ・3q-4 通常勤務日：社員のデフォルト事業（default_business_id）へ、出勤〜退勤（丸め後）から休憩を除いた時間を
+ *   割り当てる。手で入力済みの日・有給や振替休の日・提出後（編集ロック中）の月は行わない。
+ *   5t-1 で、退勤打刻だけでなく打刻の修正・追加・取り消し（テスト用の勤怠CSV取り込みを含む）のたびに
+ *   その日の最新の打刻で判定し直すようにした（resync_day）。退勤打刻で割り当てたときだけ、
+ *   事業名を退勤の完了メッセージで本人に知らせる（3q-5）。
  *
  * on_flag_changed() は呼び出し側（AttendanceFlagService）で月次提出後の編集ロックを確認済みの前提。
  * 自動割り当ては補助機能のため、失敗しても勤怠フラグの保存自体は失敗扱いにしない（戻り値は参考）。
@@ -65,58 +67,92 @@ final class AutoAllocationService
 
     /**
      * 退勤打刻の直後に呼ぶ（ims_timecard_clocked_out。日次勤怠の再計算より後の優先度で登録する）。
+     * 判定は打刻の修正・追加・取り消しと同じ（resync_day）。割り当てたときだけ完了メッセージに事業名を添える。
      */
     public static function on_clocked_out(int $user_id, string $work_date): bool
     {
         // この退勤で割り当てたかどうかだけを完了メッセージに反映するため、前回の記録を消してから判定する
         unset(self::$assigned_on_clock_out[$user_id][$work_date]);
 
-        $business_id = UserRepository::get_default_business_id($user_id);
+        $business_id = self::resync_day($user_id, $work_date);
         if ($business_id === null) {
             return false;
         }
         $business = BusinessRepository::find($business_id);
-        if ($business === null || (int) $business['is_active'] !== 1) {
-            return false;
-        }
-
-        if (!MonthlySummaryService::is_editable($user_id, SalaryCycleSettings::year_month_for_date($work_date))) {
-            return false;
-        }
-
-        $daily = DailyAttendanceRepository::find($user_id, $work_date);
-        $flag  = $daily !== null ? (string) $daily['attendance_flag'] : AttendanceFlagCalculator::NONE;
-        if ($flag === AttendanceFlagCalculator::PAID_LEAVE || AttendanceFlagCalculator::requires_no_allocation($flag)) {
-            return false;
-        }
-
-        if (!AutoAllocationCalculator::can_replace(ProjectHourRepository::for_date($user_id, $work_date))) {
-            return false; // 手で入力済みの日は上書きしない
-        }
-
-        $scheduled_minutes = (int) round(UserRepository::get_scheduled_work_hours($user_id) * 60);
-        $raw = WorkTimeCalculator::calculate_day(
-            TimecardRepository::logs_for_date($user_id, $work_date),
-            $work_date,
-            $scheduled_minutes,
-            TimeRoundingSettings::minutes()
-        );
-        if ($raw === null) {
-            return false;
-        }
-
-        $rows = AutoAllocationCalculator::default_business_rows(
-            $business_id,
-            (int) $raw['rounded_clock_in_minutes'],
-            (int) $raw['rounded_clock_out_minutes'],
-            $raw['rounded_breaks'] ?? []
-        );
-        if ($rows === [] || !ProjectHourRepository::replace_day($user_id, $work_date, $rows)) {
-            return false;
-        }
-
-        self::$assigned_on_clock_out[$user_id][$work_date] = (string) $business['business_name'];
+        self::$assigned_on_clock_out[$user_id][$work_date] = $business !== null ? (string) $business['business_name'] : '';
         return true;
+    }
+
+    /**
+     * 打刻の修正・追加・取り消しの直後に呼ぶ（ims_timecard_punch_corrected / _added / _voided。
+     * 日次勤怠の再計算より後の優先度で登録する）。テスト用の勤怠CSV取り込みも _added で届く。
+     */
+    public static function on_punch_changed(int $user_id, string $work_date): void
+    {
+        self::resync_day($user_id, $work_date);
+    }
+
+    /**
+     * その日の通常勤務日の自動割り当てを、最新の打刻で判定し直して保存する（03 §3.3）。
+     * 判定は AutoAllocationCalculator::resync_default_business()。
+     * 補助機能のため、失敗しても打刻の処理は止めない（例外は握りつぶす）。
+     *
+     * @return int|null 行を作り直したときはその事業ID。何もしなかった・取り除いた・失敗したときは null
+     */
+    public static function resync_day(int $user_id, string $work_date): ?int
+    {
+        try {
+            if (!MonthlySummaryService::is_editable($user_id, SalaryCycleSettings::year_month_for_date($work_date))) {
+                return null; // 月次提出後（編集ロック中）は触らない
+            }
+
+            $daily = DailyAttendanceRepository::find($user_id, $work_date);
+            $flag  = $daily !== null ? (string) $daily['attendance_flag'] : AttendanceFlagCalculator::NONE;
+            $needs_work_allocation = $flag !== AttendanceFlagCalculator::PAID_LEAVE
+                && !AttendanceFlagCalculator::requires_no_allocation($flag);
+
+            $existing = [];
+            foreach (ProjectHourRepository::for_date($user_id, $work_date) as $row) {
+                $existing[] = [
+                    'business_id'      => (int) $row['business_id'],
+                    'start_minutes'    => ProjectHourCalculator::parse_minutes((string) $row['start_time']) ?? 0,
+                    'end_minutes'      => ProjectHourCalculator::parse_minutes((string) $row['end_time']) ?? 0,
+                    'is_auto_assigned' => (int) $row['is_auto_assigned'],
+                ];
+            }
+
+            $default_business_id = null;
+            $default_id = UserRepository::get_default_business_id($user_id);
+            if ($default_id !== null) {
+                $business = BusinessRepository::find($default_id);
+                if ($business !== null && (int) $business['is_active'] === 1) {
+                    $default_business_id = $default_id;
+                }
+            }
+
+            $scheduled_minutes = (int) round(UserRepository::get_scheduled_work_hours($user_id) * 60);
+            $raw = WorkTimeCalculator::calculate_day(
+                TimecardRepository::logs_for_date($user_id, $work_date),
+                $work_date,
+                $scheduled_minutes,
+                TimeRoundingSettings::minutes()
+            );
+
+            $result = AutoAllocationCalculator::resync_default_business($existing, $needs_work_allocation, $raw, $default_business_id);
+            if ($result['action'] === AutoAllocationCalculator::CLEAR) {
+                ProjectHourRepository::replace_day($user_id, $work_date, []);
+                return null;
+            }
+            if ($result['action'] !== AutoAllocationCalculator::REPLACE) {
+                return null;
+            }
+            if (!ProjectHourRepository::replace_day($user_id, $work_date, $result['rows'])) {
+                return null;
+            }
+            return (int) $result['rows'][0]['business_id'];
+        } catch (\Throwable $e) {
+            return null; // ベストエフォート：事業別時間の割り当てで打刻・勤怠の処理を止めない
+        }
     }
 
     /**

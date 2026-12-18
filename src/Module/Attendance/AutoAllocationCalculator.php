@@ -97,6 +97,72 @@ final class AutoAllocationCalculator
         return $existing !== [] && self::can_replace($existing);
     }
 
+    /** resync_default_business() の判定結果 */
+    public const KEEP    = 'keep';    // 何もしない
+    public const REPLACE = 'replace'; // rows で置き換える
+    public const CLEAR   = 'clear';   // 自動割り当ての行を取り除く
+
+    /**
+     * 通常勤務日の自動割り当てを、その日の最新の打刻で判定し直す（03 §3.3。2026-12-18 変更：打刻が変わるたびに判定）。
+     *
+     * ・手で入力・修正した行がある日、事業別時間の入力が要らない日（有給・振替休）は触らない。
+     * ・割り当てる事業は、すでに自動割り当ての行があればその事業を引き継ぎ、無ければ $default_business_id。
+     * ・正常な打刻の日（$raw が null でなく実労働が0分より多い）なら行を作り直す。内容が同じなら KEEP。
+     * ・正常でない日（打刻の途中・退勤を取り消した等）は、自動割り当ての行が残っていれば取り除く。
+     *
+     * @param array<int, array{business_id:int, start_minutes:int, end_minutes:int, is_auto_assigned:bool|int}> $existing
+     *        その日の割り当て（start/end は work_date 0時からの分に変換済み）
+     * @param bool $needs_work_allocation 勤怠フラグが、打刻に基づく事業別時間の入力を要する日なら true
+     *        （有給・振替休は false）
+     * @param array{actual_minutes:int, rounded_clock_in_minutes:int, rounded_clock_out_minutes:int, rounded_breaks?:array<int, array{0:int, 1:int}>}|null $raw
+     *        WorkTimeCalculator::calculate_day() の結果（正常でない日は null）
+     * @return array{action:string, rows:array<int, array{business_id:int, start_minutes:int, end_minutes:int, is_auto_assigned:bool}>}
+     */
+    public static function resync_default_business(array $existing, bool $needs_work_allocation, ?array $raw, ?int $default_business_id): array
+    {
+        $keep = ['action' => self::KEEP, 'rows' => []];
+        if (!$needs_work_allocation || !self::can_replace($existing)) {
+            return $keep;
+        }
+
+        $business_id = $existing !== [] ? (int) $existing[0]['business_id'] : $default_business_id;
+
+        $rows = [];
+        if ($raw !== null && (int) $raw['actual_minutes'] > 0) {
+            $rows = self::default_business_rows(
+                $business_id,
+                (int) $raw['rounded_clock_in_minutes'],
+                (int) $raw['rounded_clock_out_minutes'],
+                $raw['rounded_breaks'] ?? []
+            );
+        }
+
+        if ($rows === []) {
+            return $existing === [] ? $keep : ['action' => self::CLEAR, 'rows' => []];
+        }
+        if (self::same_rows($existing, $rows)) {
+            return $keep;
+        }
+        return ['action' => self::REPLACE, 'rows' => $rows];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $a
+     * @param array<int, array<string, mixed>> $b
+     */
+    private static function same_rows(array $a, array $b): bool
+    {
+        $key = static fn(array $rows): array => array_map(
+            static fn(array $r): string => (int) $r['business_id'] . ':' . (int) $r['start_minutes'] . '-' . (int) $r['end_minutes'],
+            $rows
+        );
+        $ka = $key($a);
+        $kb = $key($b);
+        sort($ka);
+        sort($kb);
+        return $ka === $kb;
+    }
+
     /** @return array{business_id:int, start_minutes:int, end_minutes:int, is_auto_assigned:bool} */
     private static function row(int $business_id, int $start, int $end): array
     {

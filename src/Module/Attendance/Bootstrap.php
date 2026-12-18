@@ -73,9 +73,12 @@ final class Bootstrap
         add_action('ims_timecard_punch_added', [DailyAttendanceService::class, 'recalculate'], 10, 2);
         add_action('ims_timecard_punch_voided', [DailyAttendanceService::class, 'recalculate'], 10, 2);
 
-        // 3q-4：退勤打刻時に、社員のデフォルト事業で事業別時間を自動割り当てする（§3.3）。
-        // 日次勤怠の再計算（優先度10）の後に動かす。修正・追加・取り消しでは自動割り当てしない。
+        // 3q-4：社員のデフォルト事業で事業別時間を自動割り当てする（§3.3）。日次勤怠の再計算（優先度10）の後に動かす。
+        // 5t-1：退勤打刻だけでなく、打刻の修正・追加・取り消し（勤怠CSV取り込みを含む）のたびに最新の打刻で判定し直す。
         add_action('ims_timecard_clocked_out', [AutoAllocationService::class, 'on_clocked_out'], 20, 2);
+        add_action('ims_timecard_punch_corrected', [AutoAllocationService::class, 'on_punch_changed'], 20, 2);
+        add_action('ims_timecard_punch_added', [AutoAllocationService::class, 'on_punch_changed'], 20, 2);
+        add_action('ims_timecard_punch_voided', [AutoAllocationService::class, 'on_punch_changed'], 20, 2);
         // 3q-5：自動割り当てした場合、退勤の完了メッセージに事業名を添える（確認のみ。入力画面は出さない）。
         add_filter('ims_timecard_punch_success_message', [AutoAllocationService::class, 'append_clock_out_message'], 10, 4);
 
