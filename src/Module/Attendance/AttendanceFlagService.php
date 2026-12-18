@@ -40,8 +40,8 @@ final class AttendanceFlagService
      * 05 の管理者取消（5l-2）で、決裁完了の前のフラグに戻すときに使う。処理は set_flag() と同じ
      * （事業別時間の自動割り当ての解除・04 の交通費の同期も同じ流れで動く）。
      *
-     * 違いは1点だけ：「フラグなし」に戻す日に打刻がまだ揃っていなくても（未来の日など）エラーにせず、
-     * 労働時間を空（NULL）にして保存する。フラグを一度も付けていない日と同じ状態に戻すため。打刻が揃えば再計算で埋まる。
+     * 「フラグなし」に戻す日に打刻がまだ揃っていなくても（未来の日など）エラーにせず、労働時間を空（NULL）にして
+     * 保存する点は、5u-1 で set_flag() も同じにした（現在は処理に違いは無い。呼び出し元を区別するために残している）。
      *
      * @return true|\WP_Error
      */
@@ -79,7 +79,11 @@ final class AttendanceFlagService
 
         $metrics = AttendanceFlagCalculator::apply($flag, $scheduled_minutes, $raw, $stored_hourly_minutes);
         if ($metrics === null) {
-            if (!$restoring || $flag !== AttendanceFlagCalculator::NONE) {
+            // 「フラグなし」に戻すときは、打刻が揃っていなくても（打刻の無い日に付けた有給を外す等）エラーにせず、
+            // 労働時間を空（NULL）にして保存する。フラグを一度も付けていない日と同じ状態。打刻が揃えば再計算で埋まる。
+            // 5u-1：以前はこれを管理者取消（restore_flag）に限っていたため、スタッフが打刻の無い日に付けた
+            // 有給などを外せなかった（修正管理表 A11）。
+            if ($flag !== AttendanceFlagCalculator::NONE) {
                 return new \WP_Error('incomplete', 'この日はまだ退勤打刻が完了していないため、フラグを反映できません。');
             }
             $metrics = ['actual_minutes' => null, 'overtime_legal_min' => null, 'overtime_illegal_min' => null, 'late_night_minutes' => null];
