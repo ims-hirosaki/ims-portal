@@ -22,6 +22,8 @@ if (!defined('ABSPATH')) {
 final class Installer
 {
     private const DB_VERSION_OPTION = 'ims_db_version';
+    /** 最後に適用したDDL一式の指紋（5v-3。バージョン番号だけでは取りこぼす追従漏れを防ぐ） */
+    private const SCHEMA_HASH_OPTION = 'ims_schema_hash';
 
     /**
      * 有効化フック。
@@ -55,7 +57,13 @@ final class Installer
     public static function maybe_upgrade(): void
     {
         $installed = (int) get_option(self::DB_VERSION_OPTION, 0);
-        if ($installed < IMS_PORTAL_DB_VERSION) {
+        // 5v-3：バージョン番号に加えて、DDL一式の指紋が変わったときも適用し直す。
+        // FTPデプロイはファイルを1つずつ上書きするため、ims-portal.php（新しい DB_VERSION）が
+        // 先に届き、各モジュールの Schema.php が届く前に admin_init（開いている管理画面の
+        // 自動通信を含む）が走ると、古いDDLのまま ims_db_version だけが上がり、列が追加されない
+        // ことがあった（Phase 5v で実際に発生）。指紋で比べれば、Schema.php が届いた後の
+        // admin_init で必ず追いつく。dbDelta は何度実行しても安全。
+        if ($installed < IMS_PORTAL_DB_VERSION || get_option(self::SCHEMA_HASH_OPTION, '') !== self::schema_hash()) {
             self::run_migrations();
             Roles::register_roles();
             self::maybe_seed_initial_data(); // 初期データもべき等なので追従デプロイ時に実行
@@ -105,6 +113,18 @@ final class Installer
         }
 
         update_option(self::DB_VERSION_OPTION, IMS_PORTAL_DB_VERSION);
+        update_option(self::SCHEMA_HASH_OPTION, self::schema_hash($ddls), false);
+    }
+
+    /**
+     * 各モジュールから寄与された DDL 一式の指紋。
+     *
+     * @param string[]|null $ddls 収集済みならそれを使う
+     */
+    private static function schema_hash(?array $ddls = null): string
+    {
+        $ddls = $ddls ?? apply_filters('ims_register_schema', []);
+        return md5(implode("\n", array_map('strval', (array) $ddls)));
     }
 
     /**
