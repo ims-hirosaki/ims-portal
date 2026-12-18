@@ -52,6 +52,7 @@ final class Bootstrap
         if (is_admin()) {
             AdminSettingsPage::init();   // ポータル設定 > 打刻システム設定 (2a)
             AdminLogSearchPage::init();  // 社員管理 > 打刻ログ照会 (2f)
+            AdminPunchCsvImportPage::init(); // 勤怠管理 > 勤怠のCSV取り込み（テスト用・臨時。5s-2）
         }
     }
 }
