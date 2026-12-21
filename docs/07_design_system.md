@@ -27,7 +27,7 @@
 - 背景はウォームグレー（Stone 系）。純粋なグレー（`#808080` 等）や純黒 `#000` は使わない。
 - 操作要素（ボタン・選択中・フォーカス）は青 `#0077c7`、文字リンクは `#0071c1`。
 - 明るい水色 `#00c4cc`（ブランド色）は装飾専用。文字や小さな部品には使わない（白地で読みにくい）。
-- 見出しも本文もゴシック体（游ゴシック）。グラデーション・地紋は使わず、単色の面にする。
+- 見出しも本文もゴシック体（Noto Sans JP）。グラデーション・地紋は使わず、単色の面にする。
 - 監査・給与計算など「正確さが信頼につながる」業務特性に合わせ、装飾は最小限・情報の視認性を最優先する。
 ---
  
@@ -43,7 +43,7 @@
 :root {
   /* ── 基調（ウォームグレー / Stone） ── */
   --paper:          #f8f7f6;  /* ページ背景（Stone 01） */
-  --surface:        #f8f7f6;  /* カード内の薄い面（COLUMN） */
+  --surface:        #ffffff;  /* 入力欄・小さな面。ページ背景と同じ色だと埋もれるため白（2026-12-21 修正） */
   --surface-raised: #ffffff;  /* カード・モーダル */
   --ink:            #23221e;  /* 本文（Text Black） */
   --ink-soft:       #4e4c49;  /* ラベル・副次テキスト（Stone 04） */
@@ -79,8 +79,8 @@
   --r-lg: 8px;   /* モーダル・大きな囲み */
  
   /* ── フォント ── */
-  --f-display: AdjustedYuGothic, "Yu Gothic", YuGothic, "Hiragino Sans", "Noto Sans JP", sans-serif;
-  --f-body:    AdjustedYuGothic, "Yu Gothic", YuGothic, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --f-display: "Noto Sans JP", AdjustedYuGothic, "Yu Gothic", YuGothic, "Hiragino Sans", sans-serif;
+  --f-body:    "Noto Sans JP", AdjustedYuGothic, "Yu Gothic", YuGothic, "Hiragino Sans", sans-serif;
 }
 ```
  
@@ -98,13 +98,13 @@
 | 見出し（ロゴ・カード見出し・タイルラベル・数値強調） | `--f-display`（ゴシック） | ブランドマーク、`h2`、`.tile-label`、集計の大きな数字 |
 | 本文・UI全般 | `--f-body`（ゴシック） | 段落・ラベル・ボタン・表本文 |
  
-- 游ゴシックは Windows で細く見えるため、`ims-tokens.css` の `@font-face` で `AdjustedYuGothic` として Medium/Bold に読み替える。
-- 游ゴシック・ヒラギノが無い端末（Android 等）は Noto Sans JP（Google Fonts）で代替する。
+- 主フォントは **Noto Sans JP**（Google Fonts）。2026-12-21 ユーザー指定。wp-admin の画面でも効くよう `ims-tokens.css` の先頭で `@import` している。
+- Noto Sans JP が読み込めないときは端末の游ゴシック・ヒラギノに落ちる。游ゴシックは Windows で細く見えるため、`@font-face` で `AdjustedYuGothic` として Medium/Bold に読み替える。
  
 **Web フォント読み込み：**
  
 ```html
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 ```
  
 **フォントサイズの目安（実装値に基づく）：**

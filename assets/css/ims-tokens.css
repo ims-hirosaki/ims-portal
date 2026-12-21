@@ -9,7 +9,10 @@
  * 「派生」と書いた値は DESIGN.md に無いため、指定色から明度を調整して作った（白地で WCAG AA を満たす）。
  */
 
-/* 游ゴシックを Windows で細く見せないための読み替え（SmartHR 推奨） */
+/* 主フォント Noto Sans JP。wp-admin の画面はポータルの Assets を通らないため、ここでも読み込む。 */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap');
+
+/* Noto Sans JP が読み込めなかったときの游ゴシックを Windows で細く見せないための読み替え（SmartHR 推奨） */
 @font-face {
   font-family: AdjustedYuGothic;
   font-weight: 400;
@@ -25,7 +28,7 @@
 :root {
   /* ── 基調（ウォームグレー / Stone） ── */
   --paper:          #f8f7f6;  /* ページ背景（Stone 01 / BACKGROUND） */
-  --surface:        #f8f7f6;  /* カード内の薄い面（COLUMN） */
+  --surface:        #ffffff;  /* 入力欄・小さな面（White）。ページ背景と同じ色にすると埋もれるため白にする */
   --surface-raised: #ffffff;  /* カード・モーダル（White） */
   --ink:            #23221e;  /* 本文（Text Black） */
   --ink-soft:       #4e4c49;  /* ラベル・副次テキスト（Stone 04） */
@@ -60,7 +63,7 @@
   --r-md: 8px;   /* カード・タイル */
   --r-lg: 8px;   /* モーダル・大きな囲み */
 
-  /* ── フォント（SmartHR 推奨の游ゴシック。無い端末は Noto Sans JP） ── */
-  --f-display: AdjustedYuGothic, "Yu Gothic", YuGothic, "Hiragino Sans", "Noto Sans JP", sans-serif;
-  --f-body:    AdjustedYuGothic, "Yu Gothic", YuGothic, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  /* ── フォント（主は Noto Sans JP。読み込めないときは端末の游ゴシック・ヒラギノ） ── */
+  --f-display: "Noto Sans JP", AdjustedYuGothic, "Yu Gothic", YuGothic, "Hiragino Sans", sans-serif;
+  --f-body:    "Noto Sans JP", AdjustedYuGothic, "Yu Gothic", YuGothic, "Hiragino Sans", sans-serif;
 }
