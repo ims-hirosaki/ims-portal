@@ -110,7 +110,8 @@ final class TravelTabCalculator
                 $seen[$key][$row['date']] = true;
                 $acc[$key]['days']++;
             }
-            if ($key === 0) {
+            // 0円処理の日（有給など）は提出チェック（SubmitCheck::unset_dates）と同じく数えない（修正管理表 A45）
+            if ($key === 0 && empty($row['is_zero'])) {
                 $unset_dates[$row['date']] = true;
             }
             $total += (int) $row['amount'];
