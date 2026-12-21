@@ -26,10 +26,10 @@ final class Assets
             return;
         }
 
-        // 07_design_system.md §3.2 準拠のWebフォント（游ゴシックが無い端末向けの代替。Windows/Mac は端末の游ゴシック・ヒラギノを使う）
+        // 07_design_system.md §3.2 準拠のWebフォント（主フォント Noto Sans JP）
         wp_enqueue_style(
             'ims-portal-fonts',
-            'https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap',
+            'https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap',
             [],
             null
         );
