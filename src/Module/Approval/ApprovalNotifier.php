@@ -31,6 +31,7 @@ final class ApprovalNotifier
         add_action('ims_approval_submitted', [self::class, 'on_submitted'], 10, 2);
         add_action('ims_approval_decided', [self::class, 'on_decided'], 10, 4);
         add_action('ims_approval_cancelled', [self::class, 'on_cancelled'], 10, 2);
+        add_action('ims_approval_linkage_failed', [self::class, 'on_linkage_failed'], 10, 2);
     }
 
     public static function on_submitted($approval_id, $first_approver_id): void
@@ -120,6 +121,39 @@ final class ApprovalNotifier
                 'restored'  => ApprovalAdminPresenter::cancel_effects(ApprovalRepository::rollback_snapshot($id)) !== [],
                 'url'       => ApprovalPage::url(['tab' => 'history', 'open' => $id]),
             ]);
+        });
+    }
+
+    /**
+     * 決裁の連動・取消の巻き戻しに失敗した → 人事・管理者に1回知らせる（A21）。
+     * 送り先は、その申請の種類の通知先（無ければ共通の通知先）。未設定なら送らない（記録は残っている）。
+     *
+     * @param mixed $approval_id
+     * @param mixed $record LinkageFailure::record()
+     */
+    public static function on_linkage_failed($approval_id, $record): void
+    {
+        self::safely(static function () use ($approval_id, $record): void {
+            $id  = (int) $approval_id;
+            $row = ApprovalRepository::find_with_type($id);
+            if ($row === null || !is_array($record)) {
+                return;
+            }
+            $url = ApprovalNotifySettings::webhook_for((int) $row['approval_type_id']);
+            if ($url === '') {
+                return;
+            }
+            $text = ApprovalNotificationBuilder::linkage_failed([
+                'approval_id' => $id,
+                'applicant'   => ApprovalViewParts::user_name((int) $row['user_id']),
+                'type_name'   => (string) $row['type_name'],
+                'operation'   => (string) ($record['operation'] ?? LinkageFailure::CONFIRM),
+                'actor'       => ApprovalViewParts::user_name((int) ($record['actor_id'] ?? 0)),
+                'error'       => (string) ($record['message'] ?? ''),
+                'at'          => (string) ($record['at'] ?? ''),
+                'url'         => AdminApprovalsPage::url(['id' => $id]),
+            ]);
+            ChatNotifier::notify($url, $text, ChatRetryTarget::make(ChatRetryTarget::APPROVAL_TYPE, (int) $row['approval_type_id']));
         });
     }
 

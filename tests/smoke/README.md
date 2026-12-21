@@ -112,3 +112,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `employment_status_transition_test.php` | 5y-29 在籍状況が変わるときの退職処理・復職処理の判定（`EmploymentStatusTransition`。社員編集・CSV で共通。修正管理表 A10） |
 | `console_work_date_test.php` | 5y-30 日付の切り替え時刻より前の深夜、前日が退勤済みなら打刻画面は今日を出す（`PunchService::decide_console_date`。修正管理表 A18） |
 | `chat_notifier_retry_test.php` | 5y-31 Google Chat の再送予約に URL を入れず、目印から再送の直前に設定を取り直す（`ChatNotifier`・`ChatRetryTarget`。修正管理表 A20）。`db/approval_notifier_test.php`・`db/overtime_divergence_alert_test.php` にも目印と取り直しの確認を追加 |
+| `linkage_failure_test.php` | 5y-32 決裁の連動・取消の巻き戻しに失敗したときの記録の形・エラーログの1行・人事／管理者向け Chat の文面（`LinkageFailure`・`ApprovalNotificationBuilder::linkage_failed`。修正管理表 A21）。`db/approval_decide_test.php`・`db/approval_cancel_test.php`・`db/approval_notifier_test.php` にも記録が残る・お知らせが1回出ることの確認を追加 |

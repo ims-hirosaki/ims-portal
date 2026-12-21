@@ -1,4 +1,5 @@
 <?php
+namespace IMS\Module\Approval { function error_log($m) { $GLOBALS['logged'][] = $m; return true; } }
 namespace {
 // コマンドライン専用（プラグインと一緒にサーバーへ配置されても、Webからは何もしない）
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
@@ -15,6 +16,8 @@ namespace {
 // 5m-2 経費精算・出張手当の決裁完了で事業別経費に記録・管理者取消で「取消」（実DB。ExpenseClaimLinkage・apply_decision・apply_cancel）
 class WP_Error { private $c; private $m; private $d; function __construct($c = '', $m = '', $d = null) { $this->c = $c; $this->m = $m; $this->d = $d; } function get_error_code() { return $this->c; } function get_error_message() { return $this->m; } function get_error_data() { return $this->d; } }
 function is_wp_error($x) { return $x instanceof WP_Error; }
+function wp_json_encode($v, $o = 0) { return json_encode($v, $o); }
+function do_action($hook, ...$a) { $GLOBALS['fired'][] = [$hook, ...$a]; }
 function current_time($f) { return '2026-12-17 10:00:00'; }
 $GLOBALS['fail_snapshot'] = false; $GLOBALS['other_fail'] = false;
 function apply_filters($hook, $value, ...$a) {
@@ -30,6 +33,7 @@ class ClaimWpdb extends MiniWpdb {
 }
 $wpdb = new ClaimWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
+require IMS_SMOKE_ROOT . '/src/Module/Approval/LinkageFailure.php';
 foreach (['Schema', 'ApprovalTypeCatalog', 'ApprovalStateMachine', 'ApprovalRepository', 'ExpenseClaimCalculator', 'ExpenseClaimRepository', 'ExpenseClaimLinkage'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalRepository as R;
 $f = 0; function t($n, $a, $e) { global $f; if ($a === $e) { echo "OK  $n\n"; } else { $f++; echo "NG  $n: " . var_export($a, true) . ' != ' . var_export($e, true) . "\n"; } }

@@ -120,6 +120,29 @@ final class ApprovalNotificationBuilder
         ], static fn(string $l): bool => $l !== ''));
     }
 
+    /**
+     * 決裁の連動・取消の巻き戻しに失敗したことを、人事・管理者に知らせる文（修正管理表 A21）。
+     * ルームの全員が読むので、申請の理由などの自由記述は載せない（申請番号・種類・申請者・エラー内容だけ）。
+     *
+     * @param array{approval_id:int, applicant:string, type_name:string, operation:string, actor:string, error:string, at:string, url:string} $d
+     */
+    public static function linkage_failed(array $d): string
+    {
+        $cancel = $d['operation'] === LinkageFailure::CANCEL;
+        return implode("\n", [
+            '【稟議】人事管理担当者・システム管理者の方へ：' . ($cancel ? '取消の巻き戻しに失敗しました' : '決裁の連動に失敗しました'),
+            "申請：#{$d['approval_id']} {$d['type_name']}（{$d['applicant']} さん）",
+            '操作：' . $d['actor'] . ' さんの' . ($cancel ? '管理者取消' : '最終承認'),
+            $cancel
+                ? '結果：取消はしていません。申請は決裁完了のまま、勤怠・経費も元のままです。'
+                : '結果：承認は取り消しました。申請は審査中のまま、勤怠・経費は変わっていません。',
+            "エラー：{$d['error']}",
+            "日時：{$d['at']}",
+            '原因を確かめてから、もう一度操作してください。',
+            "申請の確認はこちら：{$d['url']}",
+        ]);
+    }
+
     private static function comment(?string $comment, string $label = 'コメント'): string
     {
         $comment = trim((string) $comment);
