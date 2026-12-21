@@ -120,7 +120,7 @@ final class DailyAttendanceRepository
      * 保存する丸め後の出退勤時刻（WorkTimeCalculator::calculate_day() 由来）。打刻が
      * 未完了・存在しない日（有給等）は null になる（要件定義書に無い追加仕様。ユーザー確認済み）。
      *
-     * @param array{actual_minutes:int, overtime_legal_min:int, overtime_illegal_min:int, late_night_minutes:int} $metrics
+     * @param array{actual_minutes:?int, overtime_legal_min:?int, overtime_illegal_min:?int, late_night_minutes:?int} $metrics
      */
     public static function save(
         int $user_id,

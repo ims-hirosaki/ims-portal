@@ -33,8 +33,9 @@ final class DailyAttendanceService
 {
     /**
      * 指定ユーザー・勤務日の実労働時間等を再計算し、wp_daily_attendance へ保存する。
-     * 未完了の1日（休憩が閉じていない・フラグなしで打刻も未完了等）は算出結果が null に
-     * なるため何もしない。
+     * 未完了の1日（休憩が閉じていない・フラグなしで打刻も未完了等）は算出結果が null になる。
+     * そのとき、すでに保存済みの日は労働時間を空にして保存し直し（打刻の取り消しで出勤・退勤が
+     * 欠けた日に古い値を残さない。修正管理表 A3）、まだ記録の無い日は何もしない。
      */
     public static function recalculate(int $user_id, string $work_date): void
     {
@@ -48,7 +49,10 @@ final class DailyAttendanceService
         $logs = TimecardRepository::logs_for_date($user_id, $work_date);
         $raw  = WorkTimeCalculator::calculate_day($logs, $work_date, $scheduled_minutes, TimeRoundingSettings::minutes());
 
-        $metrics = AttendanceFlagCalculator::apply($flag, $scheduled_minutes, $raw, $hourly_leave_minutes);
+        $metrics = AttendanceFlagCalculator::metrics_to_save(
+            AttendanceFlagCalculator::apply($flag, $scheduled_minutes, $raw, $hourly_leave_minutes),
+            $existing !== null
+        );
         if ($metrics === null) {
             return;
         }
