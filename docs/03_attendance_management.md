@@ -335,6 +335,10 @@ draft → submitted → checked → confirmed
 - `last_rejected_by` / `last_rejected_at` を記録
 - スタッフの編集ロックを解除し、修正・再提出できる状態に戻す
 - 再提出時は `status = submitted` にリセットし、チェック者から審査がやり直し（フルリスタート）
+
+**月の合計の計算し直し（追記・修正管理表 A4。Phase 5y）：** `wp_monthly_summary` の `total_*`（総労働・残業・深夜・出勤日数・有給日数）は、提出時に加えて**最終承認（`confirmed`）の時点でも、その時点の日別データから計算し直して保存する**（計算は提出時と同じ）。
+提出後に人事管理担当者以上が打刻を直した分（02 §3.4「提出後のロック」。確認を経て直せる）が、最終承認・弥生CSVに反映されるようにするため。
+（以前は提出時にしか保存しておらず、提出後〜確定前に打刻が直されても弥生CSVの総労働・法定外残業が古いままで、休日出勤時間だけ今の日別から出ていたため同じ行の中で数字がずれていた。）
 #### 操作権限マトリクス
  
 | 操作 | general_staff | approver | hr_admin | administrator |
@@ -576,7 +580,7 @@ CREATE TABLE wp_monthly_summary (
     status                  ENUM('draft','submitted','checked',
                                  'rejected_by_checker','rejected_by_admin',
                                  'confirmed') NOT NULL DEFAULT 'draft',
-    -- 勤怠集計（提出時に確定）
+    -- 勤怠集計（提出時に保存し、最終承認の時点で計算し直す。A4）
     total_work_days         INT             DEFAULT NULL,
     total_actual_minutes    INT             DEFAULT NULL,
     total_overtime_legal    INT             DEFAULT NULL,

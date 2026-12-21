@@ -212,6 +212,10 @@ final class MonthlySummaryService
      * 1回の更新で書き込む（§3.5「取得タイミングは confirmed 実行の瞬間のみ」）。
      * これにより、確定後に昇給・手当変更があっても確定済み月度の給与条件は変わらない。
      *
+     * 修正管理表 A4：月の合計（total_*）も、この時点の日別データから計算し直して同じ更新で保存する。
+     * 提出後に人事・管理者が打刻を直した分（A5。確認を経て直せる）が、最終承認・弥生CSVに反映されるように。
+     * 計算は提出時と同じ MonthlySummaryCalculator::aggregate()。
+     *
      * @return true|\WP_Error
      */
     public static function final_approve(int $actor_id, int $target_user_id, string $year_month)
@@ -225,7 +229,10 @@ final class MonthlySummaryService
             // 04（交通費・車両借り上げ）の事業別集計も、確定の瞬間に固定する（04 §3.4）。返り値は JSON 文字列（無ければ null）。
             $travel_json = apply_filters('ims_monthly_summary_final_snapshot', null, $target_user_id, $year_month);
 
-            return MonthlySummaryRepository::final_approve($id, $actor_id, $base_salary, $allowances_json, is_string($travel_json) ? $travel_json : null);
+            // 月の合計を、承認する時点の日別データで計算し直す（A4）
+            $totals = MonthlySummaryCalculator::aggregate(AttendanceGridService::month_data($target_user_id, $year_month)['days']);
+
+            return MonthlySummaryRepository::final_approve($id, $actor_id, $base_salary, $allowances_json, is_string($travel_json) ? $travel_json : null, $totals);
         });
     }
 
