@@ -17,6 +17,7 @@ if (!defined('ABSPATH')) {
  *   （ユーザー編集画面・保存・社員一覧の「編集」リンクがすべてこの判定を通る）。
  * ・editable_roles：システム管理者以外が選べる権限グループを、一般社員・承認者・人事管理担当者に絞る
  *   （WordPress は保存のときもこの一覧で確かめるので、画面を細工しても「システム管理者」にはできない）。
+ * ・option_default_role：新規追加の権限グループの初期値を、その人が選べないもの（購読者）なら「一般社員」にする。
  */
 final class AccountProtection
 {
@@ -24,6 +25,21 @@ final class AccountProtection
     {
         add_filter('map_meta_cap', [self::class, 'filter_meta_cap'], 10, 4);
         add_filter('editable_roles', [self::class, 'filter_editable_roles']);
+        add_filter('option_default_role', [self::class, 'filter_default_role']);
+    }
+
+    /**
+     * 社員を追加できる人が操作しているときだけ、新しい社員の権限グループの初期値を、その人が選べるものにする。
+     * （ログインしていない人の会員登録などには関わらない。）
+     *
+     * @param mixed $value
+     */
+    public static function filter_default_role($value)
+    {
+        if (!is_user_logged_in() || !current_user_can('create_users') || !function_exists('get_editable_roles')) {
+            return $value;
+        }
+        return AccountProtectionRules::default_role((string) $value, array_keys(get_editable_roles()));
     }
 
     /**

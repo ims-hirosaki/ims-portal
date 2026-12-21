@@ -76,6 +76,22 @@ final class Roles
         'ims_manage_system' => [
             'administrator',
         ],
+        // ── WordPress 標準の権限（修正管理表 A2。01 §3.2 注記・§5.1.1）──
+        // 人事管理担当者が社員の編集画面・新規追加画面を開き、権限グループを変えられるようにする。
+        // 管理者アカウントには触れない・「システム管理者」は選べない、は User\AccountProtection が止める。
+        // ユーザーの削除（delete_users）は §7.5 のとおり付けない。
+        'edit_users' => [
+            self::ROLE_HR_ADMIN,
+            'administrator',
+        ],
+        'create_users' => [
+            self::ROLE_HR_ADMIN,
+            'administrator',
+        ],
+        'promote_users' => [
+            self::ROLE_HR_ADMIN,
+            'administrator',
+        ],
     ];
 
     public static function init(): void
@@ -87,9 +103,24 @@ final class Roles
 
     public static function ensure_roles_exist(): void
     {
-        if (!get_role(self::ROLE_GENERAL_STAFF)) {
+        // ロールが無いときに加え、あとから足した権限が既存サイトのロールに付いていないときも登録し直す（A2）
+        if (!get_role(self::ROLE_GENERAL_STAFF) || self::has_missing_caps()) {
             self::register_roles();
         }
+    }
+
+    /** CAPABILITIES のうち、ロールにまだ付いていないものがあるか */
+    private static function has_missing_caps(): bool
+    {
+        foreach (self::CAPABILITIES as $cap => $roles) {
+            foreach ($roles as $role_name) {
+                $role = get_role($role_name);
+                if ($role !== null && !$role->has_cap($cap)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

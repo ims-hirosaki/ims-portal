@@ -97,4 +97,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/approval_receipt_test.php` | 5m-1 経費精算の領収書（実DB。`ApprovalService`・`ReceiptStore`）：アップロードした本人だけが付けられる・付けたら使い回せない・差し替え・再提出では付いているものを使える・上限の設定 |
 | `csv_account_guard_test.php` | 5y-1 社員CSVの取り込みで、システム管理者のアカウントはシステム管理者以外が変更できない（`CsvAccountGuard`。修正管理表 A1） |
 | `account_change_log_test.php` | 5y-2 ログイン情報（メールアドレス・認証方式）の変更履歴の判定・追記・表示文（`AccountChangeLog`。修正管理表 A1） |
-| `account_protection_test.php` | 5y-4 システム管理者のアカウントはシステム管理者以外が編集・削除・権限変更できない／人事が選べる権限グループ（`AccountProtectionRules`。修正管理表 A2） |
+| `account_protection_test.php` | 5y-4 システム管理者のアカウントはシステム管理者以外が編集・削除・権限変更できない／人事が選べる権限グループ／新規追加の権限グループの初期値（5y-5）（`AccountProtectionRules`。修正管理表 A2） |

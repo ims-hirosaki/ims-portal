@@ -21,4 +21,7 @@ $roles = ['administrator' => 1, 'editor' => 2, 'author' => 3, 'contributor' => 4
 t('人事が選べる権限グループ', array_keys(R::editable_roles($roles, false)), ['general_staff', 'approver', 'hr_admin']);
 t('管理者はそのまま', R::editable_roles($roles, true), $roles);
 t('空でも壊れない', R::editable_roles([], false), []);
+t('新規の初期値：人事は購読者を選べないので一般社員', R::default_role('subscriber', R::ASSIGNABLE_ROLES), 'general_staff');
+t('新規の初期値：選べるならそのまま', R::default_role('subscriber', array_keys($roles)), 'subscriber');
+t('新規の初期値：一般社員が既定ならそのまま', R::default_role('general_staff', R::ASSIGNABLE_ROLES), 'general_staff');
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

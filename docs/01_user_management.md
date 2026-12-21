@@ -236,6 +236,7 @@ CREATE TABLE wp_ims_launcher_apps (
 > `hr_admin` は社員の追加・編集と、権限グループの変更（`general_staff`・`approver`・`hr_admin` の間）ができる（§5.1.1 の「権限」）。
 > ただし次はシステム管理者（`administrator`）だけができる：システム管理者のアカウントの編集・削除・権限変更、権限グループを「システム管理者」にすること。
 > WordPress 標準のロール（投稿者など）も `hr_admin` には選ばせない。ユーザーの削除は §7.5 のとおり UI では行わない（`hr_admin` に削除の権限は付けない）。
+> `hr_admin` が新規追加するときの権限グループの初期値は「一般社員」とする（WordPress の既定「購読者」は `hr_admin` には選べないため）。
  
 ---
  

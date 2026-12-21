@@ -41,6 +41,18 @@ final class AccountProtectionRules
     }
 
     /**
+     * 新しく追加する社員の権限グループの初期値。WordPress の既定（多くは「購読者」）を
+     * その人が選べないときは「一般社員」にする（人事の新規追加画面で、先頭の「人事管理担当者」が
+     * 選ばれたままにならないように）。選べるならそのまま。
+     *
+     * @param array<int,string> $selectable_roles その人が選べる権限グループ
+     */
+    public static function default_role(string $wp_default, array $selectable_roles): string
+    {
+        return in_array($wp_default, $selectable_roles, true) ? $wp_default : 'general_staff';
+    }
+
+    /**
      * 選べる権限グループに絞る。システム管理者はそのまま。順番は元のまま。
      *
      * @param array<string,mixed> $roles ロール名 => ロール情報（WordPress の editable_roles）
