@@ -21,6 +21,7 @@ if (!defined('ABSPATH')) {
  *     （認証設定・外部ツール設定・打刻システム設定と同様）、一貫性を優先してその配下に置く。
  *
  * 締め日変更の制限（§2.1）：確定済み月度が存在する場合はブロックする。
+ * 提出済み・チェック済み（未確定）の月度がある場合は警告し、「承知のうえで変更する」に印が要る（修正管理表 A37）。
  * 判定は SalaryCycleSettings::has_confirmed_months() に委譲する（wp_monthly_summary が
  * 存在しない現時点では常に false ＝ 制限なし）。
  */
@@ -69,9 +70,17 @@ final class AdminSalaryCycleSettingsPage
         $payment_day = sanitize_key($_POST['payment_day'] ?? '');
         $current     = SalaryCycleSettings::all();
 
-        // 締め日を実際に変更しようとした場合のみ、確定済み月度の有無をチェックする
-        if ($closing_day !== $current['closing_day'] && SalaryCycleSettings::has_confirmed_months()) {
-            self::redirect('locked');
+        // 締め日を実際に変更しようとした場合のみ、確定済み月度（変更不可）と
+        // 提出済み・チェック済みの月度（確認が要る。A37）の有無をチェックする
+        $is_changing = $closing_day !== $current['closing_day'];
+        $block = SalaryCycleSettings::closing_change_block(
+            $is_changing,
+            $is_changing && SalaryCycleSettings::has_confirmed_months(),
+            $is_changing ? SalaryCycleSettings::count_months_in_review() : 0,
+            !empty($_POST['ims_ack_in_review'])
+        );
+        if ($block !== null) {
+            self::redirect($block);
         }
 
         SalaryCycleSettings::update([
@@ -91,6 +100,7 @@ final class AdminSalaryCycleSettingsPage
         $opt    = SalaryCycleSettings::all();
         $notice = sanitize_key($_GET['ims_notice'] ?? '');
         $locked = SalaryCycleSettings::has_confirmed_months();
+        $in_review = $locked ? 0 : SalaryCycleSettings::count_months_in_review();
         ?>
         <div class="wrap ims-admin">
             <h1>給与計算サイクル設定</h1>
@@ -121,6 +131,16 @@ final class AdminSalaryCycleSettingsPage
                                 各月度のタイムカード画面の対象期間を自動生成する基準です。<br>
                                 例：当月末日締め → 対象期間 = 当月1日〜当月末日／当月20日締め → 対象期間 = 前月21日〜当月20日
                             </p>
+                            <?php if ($in_review > 0) : ?>
+                                <div class="notice notice-warning inline">
+                                    <p>
+                                        提出済み・チェック済みで、まだ確定していない月が <?php echo (int) $in_review; ?> 件あります。
+                                        締め日を変えると、その月の対象期間が変わり、提出したときに保存した合計と合わなくなります。
+                                        先に差し戻すか確定してから変えることをおすすめします。
+                                    </p>
+                                    <p><label><input type="checkbox" name="ims_ack_in_review" value="1"> 承知のうえで締め日を変更する</label></p>
+                                </div>
+                            <?php endif; ?>
                         </td>
                     </tr>
                     <tr>
@@ -151,6 +171,7 @@ final class AdminSalaryCycleSettingsPage
         $map = [
             'saved'  => ['success', '設定を保存しました。'],
             'locked' => ['error', '確定済みの月度が存在するため、締め日を変更できませんでした。'],
+            'needs_confirm' => ['error', '提出済み・チェック済みの月があるため、締め日は変更していません。内容を確かめて「承知のうえで締め日を変更する」に印を付けてから、もう一度保存してください。'],
         ];
         if (!isset($map[$notice])) {
             return;

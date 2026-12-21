@@ -118,10 +118,10 @@ final class MonthlySummaryCalculator
         return true;
     }
 
-    /** 'Y-m' 形式かどうか（DB/WPに触れない純粋関数）。 */
+    /** 'Y-m' 形式で、月が 01〜12 かどうか（DB/WPに触れない純粋関数）。「2026-13」「2026-00」は通さない（修正管理表 A37）。 */
     public static function is_valid_year_month(string $year_month): bool
     {
-        return (bool) preg_match('/^\d{4}-\d{2}$/', $year_month);
+        return (bool) preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $year_month);
     }
 
     /**

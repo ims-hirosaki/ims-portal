@@ -140,6 +140,43 @@ final class SalaryCycleSettings
         return $count > 0;
     }
 
+    /**
+     * 提出済み・チェック承認済み（まだ確定していない）の月度の数（修正管理表 A37）。テーブル不在時は 0。
+     * 締め日を変えると、その月の対象期間と、提出時に保存した合計がずれるため、変更前に確認を求める。
+     */
+    public static function count_months_in_review(): int
+    {
+        global $wpdb;
+        $table = $wpdb->prefix . 'monthly_summary';
+
+        $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table));
+        if ($exists !== $table) {
+            return 0;
+        }
+
+        return (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$table} WHERE status IN (%s, %s)",
+            'submitted',
+            'checked'
+        ));
+    }
+
+    /**
+     * 締め日の変更を止めるか（DB/WPに触れない純粋関数）。
+     * 確定済みの月があれば 'locked'（変更不可・§2.1）、提出済み・チェック済みの月があって
+     * 「承知のうえで変更する」に印が無ければ 'needs_confirm'、それ以外は null（A37）。
+     */
+    public static function closing_change_block(bool $is_changing, bool $has_confirmed, int $in_review, bool $acknowledged): ?string
+    {
+        if (!$is_changing) {
+            return null;
+        }
+        if ($has_confirmed) {
+            return 'locked';
+        }
+        return $in_review > 0 && !$acknowledged ? 'needs_confirm' : null;
+    }
+
     /** 選択肢に無い値が保存されていた場合に既定値へフォールバックする（DB/WPに触れない純粋関数）。 */
     public static function normalize(string $value, array $choices, string $default): string
     {
