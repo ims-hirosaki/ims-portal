@@ -49,7 +49,7 @@ final class RestController
      * `reason_required`・`not_found`・`invalid_datetime`・`month_closed`・
      * `correction_not_allowed`・`inconsistent` は 2e（打刻修正）、`unknown_punch_type`・
      * `duplicate`（打刻追加時の重複）も含めて 2h（打刻の追加）、
-     * `already_voided` は 2i（打刻の取り消し）で再利用するエラーコード。
+     * `already_voided` は 2i（打刻の取り消し）と、取り消した打刻の修正（5y-14）で再利用するエラーコード。
      */
     private const STATUS_MAP = [
         'retired'                   => 403,

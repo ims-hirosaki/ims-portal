@@ -596,6 +596,10 @@ final class PunchService
         if ($log['user_id'] !== $user_id && !Capabilities::can_manage_users()) {
             return self::fail('not_found', '対象の打刻が見つかりません。');
         }
+        // 取り消した打刻は修正できない（修正管理表 A38。画面にはボタンが出ないが、直接呼ばれても断る）
+        if ($log['is_voided']) {
+            return self::fail('already_voided', 'この打刻は取り消し済みのため修正できません。', $log['work_date']);
+        }
 
         $corrected_ts = strtotime($corrected_datetime);
         if ($corrected_ts === false) {
