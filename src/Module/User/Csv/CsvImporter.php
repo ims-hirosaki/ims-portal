@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IMS\Module\User\Csv;
 
+use IMS\Module\User\AccountChangeLogRepository;
 use IMS\Module\User\EmployeeRepository;
 use IMS\Module\User\MasterRepository;
 use IMS\Support\ApproverRoleCheck;
@@ -346,6 +347,7 @@ final class CsvImporter
         } else {
             // ── 既存更新 ──
             $uid = $existing;
+            $before_login = AccountChangeLogRepository::snapshot($uid); // ログイン情報の変更履歴用（A1）
             wp_update_user([
                 'ID'           => $uid,
                 'user_email'   => $f['email'],
@@ -354,6 +356,8 @@ final class CsvImporter
                 'display_name' => trim($f['last_name'] . ' ' . $f['first_name']),
             ]);
             update_user_meta($uid, 'auth_type', $f['auth_type']);
+            // メールアドレス・認証方式が実際に変わったら、変更前後を記録する（A1）
+            AccountChangeLogRepository::record_if_changed($uid, $before_login, $operator_id, 'CSV取り込み');
             // ロール・パスワードは更新しない（CSVに含めない）
         }
 
