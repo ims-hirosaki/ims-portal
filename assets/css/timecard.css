@@ -21,7 +21,7 @@
 }
 
 /* ── 打刻コンソール（上段） ─────────────────────────── */
-/* 2026-12：配色を一旦リセット。白いカードに色を使わない中立の状態（配色案の決定待ち）。 */
+/* 2026-12：白いカード。出勤・退勤は青の塗り、休憩は青の枠（SmartHR のプライマリ／セカンダリボタンの作法）。 */
 
 .tc-console {
   background: var(--surface-raised);
@@ -67,6 +67,9 @@
   background: var(--line-soft);
   color: var(--ink);
 }
+
+.tc-badge--working { background: var(--moss-tint); color: var(--moss); }
+.tc-badge--break   { background: var(--gold-tint); color: var(--gold); }
 
 .tc-clock-block,
 .tc-worked-block {
@@ -128,6 +131,26 @@
   background: var(--surface);
   transform: translateY(-2px);
   box-shadow: var(--shadow-sm);
+}
+
+/* 出勤・退勤：青の塗り（プライマリ） */
+.tc-punch-btn.is-primary,
+.tc-punch-btn.is-danger {
+  background: var(--indigo);
+  border-color: var(--indigo);
+  color: #fff;
+}
+
+.tc-punch-btn.is-primary:not(:disabled):hover,
+.tc-punch-btn.is-danger:not(:disabled):hover {
+  background: var(--indigo-deep);
+  border-color: var(--indigo-deep);
+}
+
+/* 休憩開始・休憩終了：青の枠（セカンダリ） */
+.tc-punch-btn.is-ghost {
+  border-color: var(--indigo);
+  color: var(--indigo);
 }
 
 .tc-punch-btn:not(:disabled):active {
