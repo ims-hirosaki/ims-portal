@@ -314,3 +314,10 @@
 .ap-receipt-preview { margin: 8px 0 16px; }
 .ap-receipt-preview img { display: block; max-width: 100%; max-height: 480px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--surface); }
 .ap-receipt-preview figcaption { color: var(--sub); font-size: 12px; margin-top: 4px; }
+
+/* 有給休暇の申請：いま申請できる残り（09 §6。5z-9） */
+.ap-leave-balance { grid-column: 1 / -1; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--surface-raised, #fff); }
+.ap-leave-balance-title { margin: 0 0 4px; font-size: 14px; }
+.ap-leave-balance-title strong { font-size: 16px; color: var(--indigo); }
+.ap-leave-balance-title strong.is-negative { color: var(--vermillion); }
+.ap-leave-balance-detail { margin: 2px 0 0; color: var(--ink-soft); font-size: 12.5px; }

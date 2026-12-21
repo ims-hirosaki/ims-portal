@@ -178,6 +178,8 @@ final class AttendanceGridPage
                 <?php \IMS\Module\Travel\TravelTabView::render($user_id, $year_month, $data['period']['start'], $data['period']['end']); ?>
             <?php elseif ($tab === self::TAB_VEHICLE) : ?>
                 <?php \IMS\Module\Travel\VehicleTabView::render($user_id, $year_month, $data['period']['start'], $data['period']['end']); ?>
+            <?php elseif (isset(self::extra_tabs()[$tab])) : ?>
+                <?php do_action('ims_attendance_tab_render', $tab, $user_id, $year_month); // ほかのモジュールのタブ（09 の有給など。5z-8） ?>
             <?php else : ?>
                 <?php self::render_legend($data['businesses'], $data['business_totals']); ?>
                 <?php self::render_grid($data, $status['is_editable']); ?>
@@ -198,7 +200,7 @@ final class AttendanceGridPage
             self::TAB_TRAVEL    => __('交通費', 'ims-portal'),
             self::TAB_VEHICLE   => __('車両借り上げ', 'ims-portal'),
             self::TAB_STATEMENT => __('集計表', 'ims-portal'),
-        ];
+        ] + self::extra_tabs();
         ?>
         <nav class="ag-tabs" aria-label="<?php esc_attr_e('表示の切り替え', 'ims-portal'); ?>">
             <?php foreach ($tabs as $key => $label) : ?>
@@ -216,7 +218,26 @@ final class AttendanceGridPage
     private static function resolve_tab(): string
     {
         $tab = isset($_GET['tab']) ? sanitize_key(wp_unslash((string) $_GET['tab'])) : '';
-        return in_array($tab, [self::TAB_STATEMENT, self::TAB_TRAVEL, self::TAB_VEHICLE], true) ? $tab : self::TAB_GRID;
+        return in_array($tab, [self::TAB_STATEMENT, self::TAB_TRAVEL, self::TAB_VEHICLE], true) || isset(self::extra_tabs()[$tab]) ? $tab : self::TAB_GRID;
+    }
+
+    /**
+     * ほかのモジュールが足すタブ（5z-8）。03 はそのモジュールを知らない（09 の「有給」など）。
+     * フィルタ `ims_attendance_extra_tabs`：['タブのキー' => '表示名']。中身は `ims_attendance_tab_render`（$tab, $user_id, $year_month）で描く。
+     * 組み込みのタブと同じキーは無視する。
+     *
+     * @return array<string, string>
+     */
+    private static function extra_tabs(): array
+    {
+        $out = [];
+        foreach ((array) apply_filters('ims_attendance_extra_tabs', []) as $key => $label) {
+            $key = sanitize_key((string) $key);
+            if ($key !== '' && !in_array($key, [self::TAB_GRID, self::TAB_STATEMENT, self::TAB_TRAVEL, self::TAB_VEHICLE], true)) {
+                $out[$key] = (string) $label;
+            }
+        }
+        return $out;
     }
 
     /**

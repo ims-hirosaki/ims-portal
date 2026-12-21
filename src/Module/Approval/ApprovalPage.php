@@ -171,6 +171,15 @@ final class ApprovalPage
             <div class="ap-notice is-success" role="status">
                 提出しました。<?php echo $first_user ? esc_html((string) $first_user->display_name) . ' さんの確認を待っています。' : ''; ?>
             </div>
+            <?php // 有給の残日数が足りない申請は止めずに、注意だけ出す（09 §6・5z-9） ?>
+            <?php $balance = PaidLeaveGuard::balance_warning($user_id, ApprovalRepository::input_meta((int) $submitted['id']), (int) $submitted['id'], false); ?>
+            <?php if ($balance !== null) : ?>
+                <div class="ap-notice is-warning" role="status">
+                    <p class="ap-notice-title">有給の残日数が足りません</p>
+                    <p><?php echo esc_html($balance); ?></p>
+                    <p>取り下げるときは、上の「申請履歴」タブから取り下げてください。</p>
+                </div>
+            <?php endif; ?>
         <?php elseif ($saved && $draft !== null) : ?>
             <div class="ap-notice is-success" role="status">下書きを保存しました。</div>
         <?php elseif ($resubmit_id > 0 && $resubmit === null) : ?>
@@ -246,6 +255,7 @@ final class ApprovalPage
                             <?php self::render_field($form_key, $name, $def, $mine ? ($values[$name] ?? '') : '', $trips, $businesses); ?>
                         <?php endif; ?>
                     <?php endforeach; ?>
+                    <?php if ($form_key === ApprovalTypeCatalog::PAID_LEAVE) { self::render_leave_balance($user_id, $resubmit !== null ? $resubmit_id : (int) ($draft['id'] ?? 0)); } ?>
                     <?php self::render_effects($form_key); ?>
                 </fieldset>
             <?php endforeach; ?>
@@ -385,6 +395,30 @@ final class ApprovalPage
     {
         $period = $tr['trip_start_date'] !== '' ? mysql2date('n/j', $tr['trip_start_date']) . '〜' . mysql2date('n/j', $tr['trip_end_date'] ?: $tr['trip_start_date']) : '';
         return trim("{$period} {$tr['destination']}") . '（' . ApprovalStateMachine::label($tr['status']) . '）';
+    }
+
+    /**
+     * 有給休暇の申請画面に出す、いま申請できる残り（09 §6・5z-9）。有給をポータルで管理していない人には出さない。
+     * 残日数 − 決裁済みでこれから取る予定 − 審査中・差し戻しの申請（いま直している申請は除く）。
+     */
+    private static function render_leave_balance(int $user_id, int $exclude_id): void
+    {
+        $o = PaidLeaveGuard::balance_overview($user_id, $exclude_id);
+        if ($o === null) {
+            return;
+        }
+        ?>
+        <aside class="ap-leave-balance">
+            <p class="ap-leave-balance-title">いま申請できる有給の残り：<strong class="<?php echo $o['available_negative'] ? 'is-negative' : ''; ?>"><?php echo esc_html((string) $o['available']); ?></strong></p>
+            <p class="ap-leave-balance-detail">
+                残日数 <?php echo esc_html((string) $o['remaining']); ?>
+                <?php if ($o['scheduled'] !== null) : ?>・決裁済みでこれから取る予定 <?php echo esc_html((string) $o['scheduled']); ?><?php endif; ?>
+                <?php if ($o['pending'] !== null) : ?>・審査中や差し戻しの申請 <?php echo esc_html((string) $o['pending']); ?><?php endif; ?>
+                ／ 時間休はあと <?php echo (int) $o['hourly_remaining']; ?>時間（1年で <?php echo (int) $o['hourly_limit']; ?>時間まで）
+            </p>
+            <p class="ap-leave-balance-detail">残りより多く申請することもできます（足りない分は次に付与される有給から差し引きます）。時間休は上限を超えて申請できません。</p>
+        </aside>
+        <?php
     }
 
     /** 「承認されると何が起きるか」の説明（§5.1.1「連携の説明」ボックス。開発用語は使わない）。 */

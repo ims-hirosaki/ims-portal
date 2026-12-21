@@ -1,0 +1,12 @@
+/**
+ * 有給管理 > 残日数の取り込み（09 §5.4。Phase 5z-4）。.ims-pl-import 配下に限定する。
+ */
+.ims-pl-import .ims-pl-columns,
+.ims-pl-import .ims-pl-errors,
+.ims-pl-import .ims-pl-ok { max-width: 960px; margin-bottom: 12px; }
+.ims-pl-import .ims-pl-columns td:first-child,
+.ims-pl-import .ims-pl-errors td:first-child,
+.ims-pl-import .ims-pl-ok td:first-child { width: 48px; }
+.ims-pl-import .ims-pl-errors td:last-child { color: var(--vermillion); }
+.ims-pl-import .ims-pl-sample { background: var(--surface); border: 1px solid var(--line); padding: 8px 12px; max-width: 520px; }
+.ims-pl-import .ims-pl-actions { display: flex; gap: 8px; margin-top: 16px; }

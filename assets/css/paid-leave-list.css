@@ -1,0 +1,37 @@
+/**
+ * 有給管理 > 有給の一覧・社員ごとの詳細（09 §5.2・§5.5。Phase 5z-5）。.ims-pl-list 配下に限定する。
+ */
+.ims-pl-list .ims-pl-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 12px 0; }
+.ims-pl-list .ims-pl-filters label { display: inline-flex; align-items: center; gap: 6px; }
+.ims-pl-list .ims-pl-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--sub); font-size: 12.5px; }
+.ims-pl-list .ims-pl-chip { display: inline-block; width: 1.6em; text-align: center; border-radius: var(--r-sm, 6px); font-weight: 700; font-size: 11px; }
+.ims-pl-list .ims-pl-chip.is-notice { background: var(--gold-tint); color: var(--gold); }
+.ims-pl-list .ims-pl-chip.is-overdue { background: var(--vermillion-tint); color: var(--vermillion); }
+
+.ims-pl-list .ims-pl-table { margin-bottom: 8px; }
+.ims-pl-list .ims-pl-table tr.is-notice td { background: var(--gold-tint); }
+.ims-pl-list .ims-pl-table tr.is-notice td:last-child { color: var(--gold); font-weight: 700; }
+.ims-pl-list .ims-pl-table tr.is-overdue td { background: var(--vermillion-tint); }
+.ims-pl-list .ims-pl-table tr.is-overdue td:last-child { color: var(--vermillion); font-weight: 700; }
+.ims-pl-list .ims-pl-table tr.is-voided td { color: var(--sub); text-decoration: line-through; }
+.ims-pl-list .ims-pl-table tr.is-voided td:nth-last-child(-n+2) { text-decoration: none; }
+.ims-pl-list .ims-pl-num { font-variant-numeric: tabular-nums; font-weight: 700; }
+.ims-pl-list .is-negative { color: var(--vermillion); }
+.ims-pl-list .ims-pl-missing { color: var(--gold); font-weight: 700; }
+.ims-pl-list .ims-pl-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r-sm, 6px); color: var(--sub); font-size: 11px; }
+
+.ims-pl-detail h2 { margin-top: 28px; }
+.ims-pl-detail .ims-pl-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; max-width: 1100px; }
+.ims-pl-detail .ims-pl-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--r-md, 8px); }
+.ims-pl-detail .ims-pl-card span { color: var(--sub); font-size: 12px; }
+.ims-pl-detail .ims-pl-card strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.ims-pl-detail .ims-pl-card small { color: var(--sub); }
+
+/* 付与の取消・追加付与（Phase 5z-6） */
+.ims-pl-detail .ims-pl-void summary { cursor: pointer; color: var(--vermillion); white-space: nowrap; }
+.ims-pl-detail .ims-pl-void form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.ims-pl-detail .ims-pl-void input[type="text"] { width: 14em; }
+.ims-pl-detail .ims-pl-extra { margin: 12px 0 0; padding: 10px 16px; max-width: 900px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--r-md, 8px); }
+.ims-pl-detail .ims-pl-extra summary { cursor: pointer; font-weight: 700; }
+.ims-pl-detail .ims-pl-extra .form-table th { width: 120px; }
+.ims-pl-detail .ims-pl-table td:first-child, .ims-pl-detail .ims-pl-table td:nth-child(7) { white-space: nowrap; }

@@ -3,7 +3,7 @@
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 define('IMS_SMOKE_ROOT', dirname(__DIR__, 2));
 define('ABSPATH', '/');
-foreach (['Attendance/AttendanceFlagCalculator', 'Attendance/HolidayCalendar', 'Approval/ApprovalStateMachine', 'Approval/ApprovalTypeCatalog', 'Approval/PaidLeaveCheck'] as $c) { require IMS_SMOKE_ROOT . "/src/Module/$c.php"; }
+foreach (['PaidLeave/LeaveUsage', 'Attendance/AttendanceFlagCalculator', 'Attendance/HolidayCalendar', 'Approval/ApprovalStateMachine', 'Approval/ApprovalTypeCatalog', 'Approval/PaidLeaveCheck'] as $c) { require IMS_SMOKE_ROOT . "/src/Module/$c.php"; }
 use IMS\Module\Approval\PaidLeaveCheck as P;
 $f = 0; function t($n, $a, $e) { global $f; if ($a === $e) { echo "OK  $n\n"; } else { $f++; echo "NG  $n: " . var_export($a, true) . ' != ' . var_export($e, true) . "\n"; } }
 
@@ -94,4 +94,9 @@ t('申請を通さない有給を半日休へは申請へ', F::staff_change_erro
 t('決裁済みの日は外せない', F::staff_change_error('paid_leave', 'none', $lock9), ['code' => 'flag_locked', 'message' => $lock9]);
 t('決裁済みの日を休日出勤にもできない', F::staff_change_error('paid_leave', 'holiday_work', $lock9)['code'] ?? null, 'flag_locked');
 t('同じフラグのままなら何も言わない', [F::staff_change_error('paid_leave', 'paid_leave', $lock9), F::staff_change_error('none', 'none', null)], [null, null]);
+// 5z-9 申請 → 09 の取得の形
+t('申請→取得：全日は期間の毎日', P::request_usages('full', '2026-12-24', '2026-12-26', ''), [['date' => '2026-12-24', 'kind' => 'full', 'hours' => 0], ['date' => '2026-12-25', 'kind' => 'full', 'hours' => 0], ['date' => '2026-12-26', 'kind' => 'full', 'hours' => 0]]);
+t('申請→取得：半日（午前・午後）', [P::request_usages('half_am', '2026-12-24', '2026-12-24', ''), P::request_usages('half_pm', '2026-12-24', '', '')], [[['date' => '2026-12-24', 'kind' => 'half', 'hours' => 0]], [['date' => '2026-12-24', 'kind' => 'half', 'hours' => 0]]]);
+t('申請→取得：時間休は1時間未満を切り上げ', [P::request_usages('hourly', '2026-12-24', '2026-12-24', '1.5')[0]['hours'], P::request_usages('hourly', '2026-12-24', '2026-12-24', '2')[0]['hours']], [2, 2]);
+t('申請→取得：読み取れない', [P::request_usages('hourly', '2026-12-24', '2026-12-24', ''), P::request_usages('x', '2026-12-24', '2026-12-24', ''), P::request_usages('full', 'x', 'y', '')], [[], [], []]);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

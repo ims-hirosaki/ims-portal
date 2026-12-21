@@ -232,6 +232,32 @@ final class PaidLeaveCheck
     }
 
     /**
+     * 有給休暇の申請 → 09 の取得の形（date・kind full|half|hourly・hours）。09 の残日数・時間休の上限と突き合わせるのに使う（5z-9）。
+     * 時間休の時間数は、勤怠に入れたときと同じく1時間未満を切り上げる（09 の LeaveUsage と同じ数え方）。読み取れなければ空配列。
+     *
+     * @return array<int, array{date:string, kind:string, hours:int}>
+     */
+    public static function request_usages(string $leave_type, string $start, string $end, string $leave_hours): array
+    {
+        $kind = [
+            'full'    => \IMS\Module\PaidLeave\LeaveUsage::FULL,
+            'half_am' => \IMS\Module\PaidLeave\LeaveUsage::HALF,
+            'half_pm' => \IMS\Module\PaidLeave\LeaveUsage::HALF,
+            'hourly'  => \IMS\Module\PaidLeave\LeaveUsage::HOURLY,
+        ][$leave_type] ?? null;
+        $minutes = self::hourly_minutes($leave_type, $leave_hours);
+        if ($kind === null || ($leave_type === 'hourly' && $minutes === null)) {
+            return [];
+        }
+        $hours = $minutes === null ? 0 : (int) ceil($minutes / 60);
+        $out   = [];
+        foreach (self::dates_between($start, $end !== '' ? $end : $start) as $date) {
+            $out[] = ['date' => $date, 'kind' => $kind, 'hours' => $hours];
+        }
+        return $out;
+    }
+
+    /**
      * 決裁完了を止めるときのメッセージ（承認者向け）。止める理由が無ければ null。
      *
      * @param array<int, string> $reasons legal_holiday_message() などの結果（null は除いて渡す）

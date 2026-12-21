@@ -155,7 +155,7 @@ final class ApprovalReviewView
 
                 <?php ApprovalViewParts::decision_alert($status, ApprovalHistoryPresenter::last_decision($logs, $status), false); ?>
 
-                <?php $notes = $status === ApprovalStateMachine::PENDING ? array_merge(PaidLeaveGuard::review_notes((int) $row['user_id'], (string) $form_key, $input), AttendanceRecordLinkage::review_notes((int) $row['user_id'], (string) $form_key, $input)) : []; ?>
+                <?php $notes = $status === ApprovalStateMachine::PENDING ? array_merge(PaidLeaveGuard::review_notes((int) $row['user_id'], (string) $form_key, $input, (int) $id), AttendanceRecordLinkage::review_notes((int) $row['user_id'], (string) $form_key, $input)) : []; ?>
                 <?php if ($notes !== []) : ?>
                     <div class="ap-notice is-warning ap-review-notes" role="alert">
                         <p class="ap-notice-title">承認する前に確認してください</p>
@@ -163,6 +163,14 @@ final class ApprovalReviewView
                             <p><?php echo esc_html($note); ?></p>
                         <?php endforeach; ?>
                         <p><?php echo esc_html(PaidLeaveCheck::REVIEW_GUIDANCE); ?></p>
+                    </div>
+                <?php endif; ?>
+                <?php // 有給の残日数が足りない申請（止めない。09 §6・5z-9）。決裁の時点の残日数で見る ?>
+                <?php $balance = $status === ApprovalStateMachine::PENDING && $form_key === ApprovalTypeCatalog::PAID_LEAVE ? PaidLeaveGuard::balance_warning((int) $row['user_id'], $input, (int) $id, true) : null; ?>
+                <?php if ($balance !== null) : ?>
+                    <div class="ap-notice is-warning" role="status">
+                        <p class="ap-notice-title">有給の残日数が足りません</p>
+                        <p><?php echo esc_html($balance); ?></p>
                     </div>
                 <?php endif; ?>
 

@@ -1,0 +1,18 @@
+/**
+ * 有給管理 > 付与の確認（09 §5.3。Phase 5z-7）。.ims-pl-grants 配下に限定する。
+ */
+.ims-pl-grants .ims-pl-howto { max-width: 960px; margin: 12px 0; padding: 10px 16px; background: var(--surface-raised); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: var(--r-md, 8px); }
+.ims-pl-grants .ims-pl-howto p { margin: 4px 0; }
+.ims-pl-grants .ims-pl-howto ul { margin: 4px 0 4px 1.4em; list-style: disc; color: var(--sub); }
+.ims-pl-grants .ims-pl-missing { color: var(--gold); font-weight: 700; }
+.ims-pl-grants .ims-pl-table td, .ims-pl-grants .ims-pl-table th { vertical-align: top; }
+.ims-pl-grants .ims-pl-table td small { display: block; color: var(--sub); }
+.ims-pl-grants .ims-pl-table .ims-pl-nowrap { white-space: nowrap; }
+.ims-pl-grants .ims-pl-table tr.is-ready td, .ims-pl-grants .ims-pl-table tr.is-ready th { background: var(--surface-raised); }
+.ims-pl-grants .ims-pl-table tr.is-late td, .ims-pl-grants .ims-pl-table tr.is-late th { background: var(--gold-tint); }
+.ims-pl-grants .ims-pl-table tr.is-upcoming td, .ims-pl-grants .ims-pl-table tr.is-upcoming th { color: var(--sub); background: var(--surface); }
+.ims-pl-grants .ims-pl-table input[type="text"] { width: 12em; }
+.ims-pl-grants .ims-pl-problem { color: var(--vermillion); font-size: 12.5px; max-width: 22em; }
+.ims-pl-grants .ims-pl-skip summary { cursor: pointer; color: var(--vermillion); white-space: nowrap; }
+.ims-pl-grants .ims-pl-skip input[type="text"] { display: block; margin: 6px 0; }
+.ims-pl-grants .ims-pl-actions { margin-top: 16px; }
