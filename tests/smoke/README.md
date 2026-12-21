@@ -117,3 +117,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/admin_add_punch_test.php` | 5y-34 人事・管理者が社員を指定して打刻を追加する（実DB。`PunchService::add_punch_for_employee`。修正管理表 A24）：修正許可が「禁止」でも追加できる・修正履歴の修正者は操作した人・同じ規則で断る（重複・範囲・理由）・人事未満やポータルを使わない人は不可・本人の追加はこれまでどおり |
 | `employment_terms_rule_test.php` | 5z-1 入社日・退職日・週／年間の所定労働日数の入力ルール（`EmploymentTermsRule`。日付の形・範囲・退職日が入社日より前は不可・CSV は空欄を今の値で補う）と、社員CSVの R〜U 列（`CsvSchema`・`CsvImporter::terms_raw`。09 §3.2） |
 | `paid_leave_settings_test.php` | 5z-2 有給の設定（`PaidLeaveSettings`。09 §3.1）：初期値（全員そろえる・4月1日・9か月後）・壊れた値は初期値・ない日付（4月31日・2月29日）や範囲外は保存しない |
+| `paid_leave_calculators_test.php` | 5z-3 有給の計算（09 §4）：付与日の並び（全員そろえる・入社日ごと・月末）・付与日数（通常・比例付与・年間日数）・勤怠の行から取得・残日数（繰越分から使う・2年で消える・マイナスは次の付与から差し引く・退職）・年5日（重なる期間は月数÷12×5日を切り上げ）・時間休の年間上限 |
