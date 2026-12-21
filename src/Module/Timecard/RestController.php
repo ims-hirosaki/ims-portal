@@ -70,6 +70,7 @@ final class RestController
         'invalid_datetime'          => 400,
         'month_closed'              => 403,
         'month_submitted'           => 403,
+        'submitted_needs_confirmation' => 409,
         'correction_not_allowed'    => 403,
         'inconsistent'              => 400,
         'already_voided'            => 409,
@@ -158,6 +159,11 @@ final class RestController
                     'required' => true,
                     'type'     => 'string',
                 ],
+                'confirm_submitted' => [
+                    'required' => false,
+                    'type'     => 'boolean',
+                    'default'  => false,
+                ],
             ],
         ]);
 
@@ -190,6 +196,11 @@ final class RestController
                     'required' => true,
                     'type'     => 'string',
                 ],
+                'confirm_submitted' => [
+                    'required' => false,
+                    'type'     => 'boolean',
+                    'default'  => false,
+                ],
             ],
         ]);
 
@@ -206,6 +217,11 @@ final class RestController
                 'reason' => [
                     'required' => true,
                     'type'     => 'string',
+                ],
+                'confirm_submitted' => [
+                    'required' => false,
+                    'type'     => 'boolean',
+                    'default'  => false,
                 ],
             ],
         ]);
@@ -302,7 +318,7 @@ final class RestController
         $corrected_datetime = (string) $request->get_param('corrected_datetime');
         $reason             = (string) $request->get_param('reason');
 
-        $result = PunchService::correct_punch($user_id, $log_id, $corrected_datetime, $reason);
+        $result = PunchService::correct_punch($user_id, $log_id, $corrected_datetime, $reason, (bool) $request->get_param('confirm_submitted'));
 
         if (!$result['ok']) {
             $code   = (string) $result['code'];
@@ -346,7 +362,7 @@ final class RestController
         $punched_at = (string) $request->get_param('punched_at');
         $reason     = (string) $request->get_param('reason');
 
-        $result = PunchService::add_missing_punch($user_id, $work_date, $punch_type, $punched_at, $reason);
+        $result = PunchService::add_missing_punch($user_id, $work_date, $punch_type, $punched_at, $reason, (bool) $request->get_param('confirm_submitted'));
 
         if (!$result['ok']) {
             $code   = (string) $result['code'];
@@ -388,7 +404,7 @@ final class RestController
         $log_id  = (int) $request->get_param('log_id');
         $reason  = (string) $request->get_param('reason');
 
-        $result = PunchService::void_punch($user_id, $log_id, $reason);
+        $result = PunchService::void_punch($user_id, $log_id, $reason, (bool) $request->get_param('confirm_submitted'));
 
         if (!$result['ok']) {
             $code   = (string) $result['code'];
