@@ -120,6 +120,26 @@ final class EmployeeRepository
     }
 
     /**
+     * 在籍状況が $prev から $new に変わったときの退職処理・復職処理（A10）。
+     * 社員編集画面と社員CSVの両方から呼ぶ。判定は EmploymentStatusTransition。
+     * 在籍状況の値そのものは呼び出し側で保存済みでよい（ここでも $new に合わせ直す）。
+     *
+     * @return string EmploymentStatusTransition::NONE / RETIRE / REINSTATE
+     */
+    public static function apply_status_transition(int $user_id, string $prev, string $new, int $operator_id): string
+    {
+        $action = EmploymentStatusTransition::action($prev, $new);
+        if ($action === EmploymentStatusTransition::RETIRE) {
+            self::retire($user_id, $operator_id);
+        } elseif ($action === EmploymentStatusTransition::REINSTATE) {
+            self::reinstate($user_id);
+            // reinstate は status を「在籍」に固定するため、選択値が休職等の場合は上書きし直す
+            update_user_meta($user_id, 'employment_status', $new);
+        }
+        return $action;
+    }
+
+    /**
      * $target_id を退職にしてはいけない理由（A8）。退職にしてよければ null。
      * 判定は RetirementGuard。ここでは本人か・管理者か・ほかの在籍中の管理者の人数を集める。
      */
