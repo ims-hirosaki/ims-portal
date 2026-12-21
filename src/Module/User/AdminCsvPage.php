@@ -181,7 +181,7 @@ final class AdminCsvPage
                 </table>
                 <p class="ims-sub">
                     認証方式は <code>google_sso</code> または <code>password</code>。<code>google_sso</code> のメールは
-                    <code><?php echo esc_html(CsvSchema::GOOGLE_DOMAIN); ?></code> ドメイン必須です。
+                    <code><?php echo esc_html(\IMS\Module\User\Auth\GoogleDomain::label(\IMS\Module\User\Auth\GoogleOAuth::allowed_domain())); ?></code> ドメイン必須です。
                     <code>password</code> の新規作成時は仮パスワードを自動発行しメール送信します。
                 </p>
             </div>

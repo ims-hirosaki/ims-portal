@@ -106,3 +106,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/open_shift_voided_test.php` | 5y-13 日をまたぐ勤務の判定（`Repository::open_shift`）で、取り消した打刻を数えない（実DB。修正管理表 A19） |
 | `db/correct_voided_punch_test.php` | 5y-14 取り消した打刻は修正できない（実DB。`PunchService::correct_punch`。修正管理表 A38） |
 | `salary_cycle_change_test.php` | 5y-19 年月は 01〜12 だけ受け付ける（`is_valid_year_month`）／締め日の変更は、提出済み・チェック済みの月があれば確認が要る（`SalaryCycleSettings::closing_change_block`。修正管理表 A37） |
+| `google_domain_test.php` | 5y-20 Google ログインの許可ドメインの判定（`GoogleDomain`。ログイン・社員編集・CSV で共通。修正管理表 A49） |

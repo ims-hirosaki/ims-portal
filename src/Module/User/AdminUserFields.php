@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace IMS\Module\User;
 
+use IMS\Module\User\Auth\GoogleDomain;
+use IMS\Module\User\Auth\GoogleOAuth;
+
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -85,7 +88,7 @@ final class AdminUserFields
                         <th>ログイン方法</th>
                         <td>
                             <label><input type="radio" name="ims_auth_type" value="google_sso" class="ims-auth-radio"
-                                <?php checked($auth_type, 'google_sso'); ?>> Google アカウント（@ims-hirosaki.com）</label><br>
+                                <?php checked($auth_type, 'google_sso'); ?>> Google アカウント（<?php echo esc_html(GoogleDomain::label(GoogleOAuth::allowed_domain())); ?>）</label><br>
                             <label><input type="radio" name="ims_auth_type" value="password" class="ims-auth-radio"
                                 <?php checked($auth_type, 'password'); ?>> ID・パスワード</label>
                             <p class="description ims-auth-hint">
@@ -417,8 +420,9 @@ final class AdminUserFields
         // Google SSO のドメイン制限
         $auth = ($_POST['ims_auth_type'] ?? 'password') === 'google_sso' ? 'google_sso' : 'password';
         $email = sanitize_email(wp_unslash($_POST['email'] ?? $user->user_email ?? ''));
-        if ($auth === 'google_sso' && $email !== '' && !str_ends_with(strtolower($email), '@ims-hirosaki.com')) {
-            $errors->add('ims_auth_type', '<strong>エラー</strong>：Google アカウント認証には @ims-hirosaki.com のメールアドレスが必要です。');
+        $domain = GoogleOAuth::allowed_domain();
+        if ($auth === 'google_sso' && $email !== '' && !GoogleDomain::matches($email, $domain)) {
+            $errors->add('ims_auth_type', '<strong>エラー</strong>：Google アカウント認証には ' . esc_html(GoogleDomain::label($domain)) . ' のメールアドレスが必要です。');
         }
 
         // 承認者の自己参照・権限レベル

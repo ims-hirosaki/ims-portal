@@ -40,8 +40,14 @@ final class GoogleOAuth
             'enabled'        => !empty($opt['enabled']),
             'client_id'      => (string) ($opt['client_id'] ?? ''),
             'client_secret'  => Crypto::decrypt((string) ($opt['client_secret_enc'] ?? '')),
-            'allowed_domain' => (string) ($opt['allowed_domain'] ?? 'ims-hirosaki.com'),
+            'allowed_domain' => GoogleDomain::normalize((string) ($opt['allowed_domain'] ?? '')),
         ];
+    }
+
+    /** 許可ドメイン（認証設定の値。社員編集・CSV 取り込みのチェックもこれを使う。A49） */
+    public static function allowed_domain(): string
+    {
+        return self::config()['allowed_domain'];
     }
 
     public static function is_configured(): bool
@@ -126,8 +132,7 @@ final class GoogleOAuth
         }
 
         // ドメイン制限（サーバーサイド検証）
-        $domain = '@' . strtolower($config['allowed_domain']);
-        if (!str_ends_with($email, $domain)) {
+        if (!GoogleDomain::matches($email, $config['allowed_domain'])) {
             self::fail('許可されていないドメインのアカウントです。');
         }
 
