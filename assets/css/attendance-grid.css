@@ -277,6 +277,46 @@
   color: var(--ink-soft);
 }
 
+/* 決裁済みの有給の日は変更不可（5w） */
+.ag-flag-select.is-locked {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+/* ── 有給は申請から：案内ダイアログ（5w） ─────────────── */
+
+.ag-apply-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(30, 26, 22, .35);
+}
+
+.ag-apply-dialog-box {
+  max-width: 420px;
+  width: calc(100% - 32px);
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+}
+
+.ag-apply-dialog-text {
+  margin: 0 0 16px;
+  line-height: 1.7;
+}
+
+.ag-apply-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* ── 事業別時間割当てモーダル（3e-2） ─────────────────── */
 
 .ag-modal {

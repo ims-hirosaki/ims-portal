@@ -144,6 +144,8 @@ final class AttendanceGridPage
             'days'       => $days_for_js,
             'yearMonth'  => $year_month,
             'isEditable' => $status['is_editable'],
+            // 5w：有給休暇申請からだけ付けるフラグ（選んだらサーバーに問い合わせ、申請画面へ案内する）
+            'applicationFlags' => AttendanceFlagCalculator::APPLICATION_FLAGS,
             // 3q-2：有給日の入力モーダルで目標として出す所定労働時間
             'scheduledLabel' => self::format_hours((int) round(\IMS\Support\UserRepository::get_scheduled_work_hours($user_id) * 60)),
         ]);
@@ -348,7 +350,8 @@ final class AttendanceGridPage
                         <th class="ag-col-time"><?php esc_html_e('勤怠フラグ', 'ims-portal'); ?></th>
                         <?php foreach ($days as $day) : ?>
                             <td class="<?php echo esc_attr(self::day_cell_class($day)); ?>" data-date="<?php echo esc_attr($day['date']); ?>">
-                                <select class="ag-flag-select" data-date="<?php echo esc_attr($day['date']); ?>" data-current="<?php echo esc_attr($day['attendance_flag']); ?>" <?php disabled(!$is_editable); ?>>
+                                <?php $flag_lock = $day['flag_lock'] ?? null; // 5w：決裁済みの有給休暇申請の日 ?>
+                                <select class="ag-flag-select<?php echo $flag_lock !== null ? ' is-locked' : ''; ?>" data-date="<?php echo esc_attr($day['date']); ?>" data-current="<?php echo esc_attr($day['attendance_flag']); ?>" <?php disabled(!$is_editable || $flag_lock !== null); ?><?php echo $flag_lock !== null ? ' title="' . esc_attr($flag_lock) . '"' : ''; ?>>
                                     <?php foreach (AttendanceFlagCalculator::FLAGS as $flag_value) : ?>
                                         <option value="<?php echo esc_attr($flag_value); ?>" <?php selected($day['attendance_flag'], $flag_value); ?>>
                                             <?php echo esc_html(AttendanceFlagCalculator::label($flag_value)); ?>

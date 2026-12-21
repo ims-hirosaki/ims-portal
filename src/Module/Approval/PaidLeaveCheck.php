@@ -191,6 +191,24 @@ final class PaidLeaveCheck
     }
 
     /**
+     * 月次勤務表から開いたときの有給休暇申請の初期値（5w）。
+     * 区分か日付が正しくなければ空配列（何も入れずに開く）。
+     *
+     * @return array<string, string>
+     */
+    public static function prefill_values(string $leave_type, string $date): array
+    {
+        if (!in_array($leave_type, ['full', 'half_am', 'half_pm', 'hourly'], true)) {
+            return [];
+        }
+        $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        if ($d === false || $d->format('Y-m-d') !== $date) {
+            return [];
+        }
+        return ['leave_type' => $leave_type, 'leave_start_date' => $date, 'leave_end_date' => $date];
+    }
+
+    /**
      * 有給の区分 → 勤怠フラグ（5j-3）。知らない区分は null。
      */
     public static function target_flag(string $leave_type): ?string

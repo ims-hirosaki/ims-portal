@@ -79,6 +79,9 @@ t('ロック：終了日なしは1日', array_keys(P::flag_locks([['id' => 3, 's
 t('ロック：重なりは先の申請', str_starts_with(P::flag_locks([['id' => 3, 'start_date' => '2026-11-09', 'end_date' => '2026-11-09'], ['id' => 4, 'start_date' => '2026-11-09', 'end_date' => '2026-11-10']], '2026-11-01', '2026-11-30')['2026-11-09'], '申請番号3で決裁'), true);
 t('ロック：申請なし', P::flag_locks([], '2026-11-01', '2026-11-30'), []);
 t('フラグ → 区分', [P::leave_type_for_flag('paid_leave'), P::leave_type_for_flag('half_day_am'), P::leave_type_for_flag('half_day_pm'), P::leave_type_for_flag('hourly_leave'), P::leave_type_for_flag('holiday_work')], ['full', 'half_am', 'half_pm', 'hourly', null]);
+t('申請画面の初期値', P::prefill_values('half_am', '2026-12-11'), ['leave_type' => 'half_am', 'leave_start_date' => '2026-12-11', 'leave_end_date' => '2026-12-11']);
+t('初期値：区分が不正なら空', P::prefill_values('xxx', '2026-12-11'), []);
+t('初期値：日付が不正なら空', [P::prefill_values('full', '2026-02-30'), P::prefill_values('full', '12/11')], [[], []]);
 
 // スタッフのフラグ変更の可否（03 §3.2・5w）
 use IMS\Module\Attendance\AttendanceFlagCalculator as F;
