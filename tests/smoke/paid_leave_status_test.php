@@ -65,6 +65,8 @@ t('管理簿CSV：日付の順', array_column(array_slice($led, 1), 3), ['2025-0
 t('管理簿CSV：取り消しは備考に残す', $led[4][7], '取り消し（2026-05-02）入力ミス 創立記念');
 t('管理簿CSV：取得の日数', [$led[3][5], $led[5][5], $led[6][5], $led[6][4]], ['1', '0.5', '', '時間休（2時間）']);
 t('管理簿CSV：今日を渡すと先の取得は「予定」', [L::ledger_rows([$entry], '2026-12-21')[7][7], L::ledger_rows([$entry], '2026-12-21')[6][7], $led[7][7]], ['予定（まだ先の日）', '', '']);
+$ref = $entry; $ref['status']['usages'][count($ref['status']['usages']) - 1]['approval_id'] = 12; $ref['status']['usages'][0]['approval_id'] = 0;
+t('管理簿CSV：申請番号を備考に（予定と並べる・無ければ出さない）', [L::ledger_rows([$ref], '2026-12-21')[7][7], L::ledger_rows([$ref])[7][7]], ['申請番号 12　予定（まだ先の日）', '申請番号 12']);
 t('状態の表示', [L::five_state_label('notice'), L::five_state_label('overdue'), L::five_state_label('ok')], ['お知らせ中（まだ届いていない）', '期限を過ぎて届かなかった', '']);
 $csv = L::to_csv([['a', 'b,c'], ['"x"', '改行' . "\n" . 'あり']]);
 t('CSV：BOM・CRLF・引用', $csv, "\xEF\xBB\xBF" . "a,\"b,c\"\r\n\"\"\"x\"\"\",\"改行\r\nあり\"\r\n");

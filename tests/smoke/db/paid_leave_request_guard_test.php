@@ -91,6 +91,13 @@ $r  = R::apply_decision($h2, 1, 'confirmed', 1, 'final_approved', 30, null);
 t('決裁：上限を超えたら決裁させない', [$r instanceof WP_Error, (string) R::find($h2)['status'], str_contains($r instanceof WP_Error ? $r->get_error_message() : '', 'あと 0時間')], [true, 'pending', true]);
 t('承認待ちの注意にも上限を出す', str_contains(implode(' ', G::review_notes(10, 'paid_leave', $hourly('2026-12-25', 1), $h2)), '時間休は1年で'), true);
 
+// 5z-10 取得の一覧の申請番号（決裁済みだけ・日付ごと・管理を始めた日より前に終わったものは出さない）
+$wpdb->insert('wp_approvals', ['user_id' => 11, 'approval_type_id' => $type, 'status' => 'confirmed', 'current_step' => 1, 'total_steps' => 1]); $o = $wpdb->insert_id;
+foreach ($full('2027-01-04', '2027-01-05') as $k => $v) $wpdb->insert('wp_approval_meta', ['approval_id' => $o, 'meta_key' => $k, 'meta_value' => $v]);
+$old = $app($full('2026-03-30', '2026-03-31'), 'confirmed');
+t('申請番号：社員ごと・日付ごと', G::filter_usage_refs([], [10, 11], '2026-04-01'), [10 => ['2026-12-24' => $h], 11 => ['2027-01-04' => $o, '2027-01-05' => $o]]);
+t('申請番号：社員が空なら何もしない', G::filter_usage_refs([], [], '2026-04-01'), []);
+
 // 残日数が足りない注意（止めない）
 $w = G::balance_warning(10, $full('2027-01-05', '2027-01-06'), 0, false);
 t('申請者向け：申請中の分も引いて足りない', [str_contains((string) $w, '足りません'), str_contains((string) $w, '申請後の残日数')], [true, true]);

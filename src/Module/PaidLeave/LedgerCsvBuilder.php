@@ -86,7 +86,10 @@ final class LedgerCsvBuilder
                 $lines[] = [(string) $u['date'], 1, [
                     $e['code'], $e['name'], '取得', (string) $u['date'], EmployeeLeaveStatus::usage_label($u),
                     match ((string) $u['kind']) { LeaveUsage::FULL => '1', LeaveUsage::HALF => '0.5', default => '' }, '',
-                    $today !== '' && (string) $u['date'] > $today ? '予定（まだ先の日）' : '',
+                    implode('　', array_filter([
+                        !empty($u['approval_id']) ? '申請番号 ' . (int) $u['approval_id'] : '',
+                        $today !== '' && (string) $u['date'] > $today ? '予定（まだ先の日）' : '',
+                    ])),
                 ]];
             }
             usort($lines, static fn(array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);

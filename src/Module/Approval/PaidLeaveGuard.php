@@ -35,6 +35,7 @@ if (!defined('ABSPATH')) {
  * ・ims_paid_leave_pending（09）… 本人の審査中・差し戻しの有給休暇申請の分を「申請中」として渡す。
  * ・提出時と決裁時 … 時間休の年間上限（5日分）を超える申請は受け付けない／決裁させない。
  * ・残日数が足りない申請は止めない。提出したあとの画面と、承認待ちの詳細画面に注意を出す（balance_warning）。
+ * 5z-10：ims_paid_leave_usage_refs（09）… 09 の取得の一覧（詳細・管理簿・CSV）に、その日のもとになった決裁済みの申請番号を渡す。
  */
 final class PaidLeaveGuard
 {
@@ -42,6 +43,7 @@ final class PaidLeaveGuard
     {
         add_filter('ims_approval_submit_check', [self::class, 'filter_approval_submit'], 10, 5);
         add_filter('ims_paid_leave_pending', [self::class, 'filter_pending'], 10, 3);
+        add_filter('ims_paid_leave_usage_refs', [self::class, 'filter_usage_refs'], 10, 3);
         add_filter('ims_monthly_summary_submit_check', [self::class, 'filter_monthly_submit'], 20, 3);
         add_filter('ims_approval_confirm_linkage', [self::class, 'filter_confirm_linkage'], 10, 2);
         add_filter('ims_approval_cancel_linkage', [self::class, 'filter_cancel_linkage'], 10, 2);
@@ -267,6 +269,26 @@ final class PaidLeaveGuard
             $usages = array_merge($usages, PaidLeaveCheck::request_usages((string) $r['leave_type'], (string) $r['start_date'], (string) $r['end_date'], (string) $r['leave_hours']));
         }
         return $usages;
+    }
+
+    /**
+     * 09 へ、決裁済みの有給休暇申請の申請番号を日付ごとに渡す（フィルタ ims_paid_leave_usage_refs。5z-10）。
+     * 同じ日に決裁済みの申請が2件あることは無い（決裁時に別の勤怠フラグがあれば止めるため）が、あれば新しい申請を出す。
+     *
+     * @param mixed           $refs
+     * @param array<int, int> $user_ids
+     * @return array<int, array<string, int>> 社員ID => [日付 => 申請番号]
+     */
+    public static function filter_usage_refs($refs, $user_ids, $from = ''): array
+    {
+        $refs = is_array($refs) ? $refs : [];
+        $from = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $from) ? (string) $from : '0000-00-00';
+        foreach (ApprovalRepository::confirmed_paid_leaves_for_users((array) $user_ids, $from) as $r) {
+            foreach (PaidLeaveCheck::dates_between((string) $r['start_date'], (string) $r['end_date']) as $date) {
+                $refs[(int) $r['user_id']][$date] = (int) $r['id'];
+            }
+        }
+        return $refs;
     }
 
     /**

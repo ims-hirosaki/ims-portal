@@ -184,7 +184,7 @@ final class AdminListPage
             return;
         }
         $today = current_time('Y-m-d');
-        $s     = PaidLeaveStatusService::for_users([$user], $today)[$uid];
+        $s     = PaidLeaveStatusService::with_approval_refs(PaidLeaveStatusService::for_users([$user], $today))[$uid];
         $b     = $s['balance'];
         $dh    = (int) $s['day_hours'];
         $used_by_grant = [];
@@ -258,19 +258,20 @@ final class AdminListPage
 
             <h2>取得</h2>
             <table class="widefat striped ims-pl-table">
-                <thead><tr><th>日付</th><th>区分</th><th>使った付与</th></tr></thead>
+                <thead><tr><th>日付</th><th>区分</th><th>使った付与</th><th>申請番号</th></tr></thead>
                 <tbody>
-                <?php if ($s['usages'] === []) : ?><tr><td colspan="3">管理を始めた日からの取得はありません。</td></tr><?php endif; ?>
+                <?php if ($s['usages'] === []) : ?><tr><td colspan="4">管理を始めた日からの取得はありません。</td></tr><?php endif; ?>
                 <?php foreach (array_reverse(self::usages_with_source($s)) as $u) : ?>
                     <tr>
                         <td><?php echo esc_html(self::date_label((string) $u['date'])); ?></td>
                         <td><?php echo esc_html(EmployeeLeaveStatus::usage_label($u)); ?></td>
                         <td><?php echo esc_html((string) $u['source']); ?></td>
+                        <td><?php echo !empty($u['approval_id']) ? esc_html((string) (int) $u['approval_id']) : '—'; ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>
-            <p class="description">取得は、勤怠の「有給・半日休・時間休」の日から数えています（管理を始めた日より前は数えません）。</p>
+            <p class="description">取得は、勤怠の「有給・半日休・時間休」の日から数えています（管理を始めた日より前は数えません）。申請番号は、その日のもとになった決裁済みの有給休暇申請です（申請を通さずに付けた日は「—」）。</p>
         </div>
         <?php
     }
@@ -346,6 +347,9 @@ final class AdminListPage
             $users = self::filtered_users(self::filters());
         }
         $all     = PaidLeaveStatusService::for_users($users, $today);
+        if ($kind === 'ledger') {
+            $all = PaidLeaveStatusService::with_approval_refs($all);
+        }
         $f       = self::filters();
         $entries = [];
         foreach ($users as $u) {
@@ -383,7 +387,7 @@ final class AdminListPage
             wp_die(esc_html__('社員が見つかりません。', 'ims-portal'), '', ['response' => 404]);
         }
         $today = current_time('Y-m-d');
-        $s     = PaidLeaveStatusService::for_users([$user], $today)[$uid];
+        $s     = PaidLeaveStatusService::with_approval_refs(PaidLeaveStatusService::for_users([$user], $today))[$uid];
         $ledger = LedgerCsvBuilder::ledger_rows([[
             'code' => (string) get_user_meta($uid, 'employee_code', true), 'name' => (string) $user->display_name, 'status' => $s,
         ]], $today);
