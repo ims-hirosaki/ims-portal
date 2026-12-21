@@ -103,9 +103,12 @@ final class EmployeeLeaveStatus
         };
     }
 
-    /** 付与の日数の表示（「11日」「3日と5時間」「0.5日」）。 */
+    /** 付与の日数の表示（「11日」「3日と5時間」「0.5日」。0日は付与しなかった記録なので「付与なし」）。 */
     public static function amount_label(float $days, int $hours): string
     {
+        if ($days <= 0 && $hours <= 0) {
+            return '付与なし';
+        }
         $d = rtrim(rtrim(number_format($days, 1, '.', ''), '0'), '.');
         if ($hours > 0) {
             return ($days > 0 ? $d . '日と' : '') . $hours . '時間';

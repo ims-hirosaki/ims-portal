@@ -55,4 +55,18 @@ t('取り消しの記録（物理削除しない）', [$g['voided_at'], (int) $g
 t('2回目は取り消せない（最初の記録を残す）', [R::void((int) $id, 5, 9, '別の理由', '2027-01-12 00:00:00'), R::find((int) $id)['void_reason']], [false, '入れ間違い']);
 t('取り消したら件数に入らない', R::count_active(), 0);
 t('見つからない', R::find(999999), null);
+
+// 5z-7 法定の付与（付与しなかった記録も）
+$wpdb->query('DELETE FROM wp_ims_paid_leave_grants');
+$row = fn($u, $date, $days, $note = null) => ['user_id' => $u, 'grant_date' => $date, 'expires_on' => '2028-12-31', 'granted_days' => $days, 'calculated_days' => 10, 'service_months' => 6, 'weekly_work_days' => 5, 'annual_work_days' => null, 'weekly_work_hours' => 40.0, 'is_proportional' => 0, 'note' => $note];
+t('2件まとめて保存', R::insert_statutory([$row(5, '2027-01-01', 10.0), $row(6, '2027-01-01', 0.0, '付与なし：出勤率が8割未満')], 9, '2027-01-05 10:00:00'), 2);
+$g = R::for_user(5)[0];
+t('法定の付与の根拠', [$g['grant_type'], $g['granted_days'], $g['calculated_days'], (int) $g['service_months'], (int) $g['weekly_work_days'], $g['annual_work_days'], $g['weekly_work_hours'], (int) $g['is_proportional'], $g['note']], ['statutory', '10.0', '10.0', 6, 5, null, '40.00', 0, null]);
+t('付与しなかった記録は0日・理由つき', [R::for_user(6)[0]['granted_days'], R::for_user(6)[0]['note']], ['0.0', '付与なし：出勤率が8割未満']);
+$r = R::insert_statutory([$row(7, '2027-01-01', 10.0), $row(5, '2027-01-01', 10.0)], 9, '2027-01-05 11:00:00');
+t('同じ日に済んでいれば、まとめて取りやめる', [$r instanceof WP_Error ? $r->code : $r, count(R::for_user(7))], ['duplicate', 0]);
+R::void((int) $g['id'], 5, 9, '入れ直し', '2027-01-06 00:00:00');
+t('取り消したら入れ直せる', R::insert_statutory([$row(5, '2027-01-01', 11.0)], 9, '2027-01-06 10:00:00'), 1);
+$wpdb->query("INSERT INTO wp_ims_paid_leave_grants (user_id, grant_type, grant_date, expires_on, granted_days, created_by, created_at) VALUES (8, 'opening', '2027-01-01', '2028-12-31', 3.0, 1, '2027-01-01 00:00:00')");
+t('同じ日の移行時の残日数があっても取りやめる', R::insert_statutory([$row(8, '2027-01-01', 10.0)], 9, '2027-01-06 10:00:00') instanceof WP_Error, true);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

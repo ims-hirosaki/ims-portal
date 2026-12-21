@@ -118,6 +118,61 @@ final class GrantRepository
     }
 
     /**
+     * 法定の付与（付与しなかった記録＝0日も）をまとめて保存する（09 §5.3。Phase 5z-7）。1件でも失敗したら全部戻す。
+     * 保存の直前に、同じ社員・同じ付与日に取り消していない法定の付与か移行時の残日数が無いかを確かめ直す
+     * （2人が同時に押したときに二重に付与しないため）。
+     *
+     * @param array<int, array<string, mixed>> $rows DueGrantCalculator::record() の行
+     * @return int|\WP_Error 保存した件数
+     */
+    public static function insert_statutory(array $rows, int $created_by, string $now)
+    {
+        global $wpdb;
+        $table = Schema::grants_table();
+
+        DbTransaction::begin();
+        foreach ($rows as $r) {
+            $dup = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM {$table} WHERE user_id = %d AND grant_date = %s AND grant_type IN (%s, %s) AND voided_at IS NULL FOR UPDATE",
+                (int) $r['user_id'], (string) $r['grant_date'], self::TYPE_STATUTORY, self::TYPE_OPENING
+            ));
+            if ($dup > 0) {
+                DbTransaction::rollback();
+                return new \WP_Error('duplicate', 'ほかの人が先に付与（または付与しない記録）をしていたため、保存を取りやめました（1件も保存していません）。画面を開き直してください。');
+            }
+            $data = [
+                'user_id'         => (int) $r['user_id'],
+                'leave_kind'      => 'annual',
+                'grant_type'      => self::TYPE_STATUTORY,
+                'grant_date'      => (string) $r['grant_date'],
+                'expires_on'      => (string) $r['expires_on'],
+                'granted_days'    => number_format((float) $r['granted_days'], 1, '.', ''),
+                'granted_hours'   => 0,
+                'service_months'  => (int) $r['service_months'],
+                'is_proportional' => (int) $r['is_proportional'],
+                'created_by'      => $created_by,
+                'created_at'      => $now,
+            ];
+            $format = ['%d', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%d', '%s'];
+            // 値が無い列は入れない（NULL のまま）
+            foreach (['calculated_days' => '%s', 'weekly_work_days' => '%d', 'annual_work_days' => '%d', 'weekly_work_hours' => '%s', 'note' => '%s'] as $col => $fmt) {
+                if (($r[$col] ?? null) !== null) {
+                    $data[$col] = $col === 'calculated_days' ? number_format((float) $r[$col], 1, '.', '') : $r[$col];
+                    $format[]   = $fmt;
+                }
+            }
+            if ($wpdb->insert($table, $data, $format) === false) {
+                DbTransaction::rollback();
+                return new \WP_Error('insert_failed', '保存の途中で失敗したため、取りやめました（1件も保存していません）。');
+            }
+        }
+        if (!DbTransaction::commit()) {
+            return new \WP_Error('insert_failed', '保存の途中で失敗したため、取りやめました（1件も保存していません）。');
+        }
+        return count($rows);
+    }
+
+    /**
      * 取り消していない移行時の残日数の「社員ID|付与日」（取り込みの重複チェック用）。
      *
      * @param array<int, int> $user_ids

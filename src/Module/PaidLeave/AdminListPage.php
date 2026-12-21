@@ -46,7 +46,7 @@ final class AdminListPage
 
     public static function enqueue(string $hook): void
     {
-        if (!str_contains($hook, self::MENU_SLUG) || str_contains($hook, AdminSettingsPage::MENU_SLUG) || str_contains($hook, AdminImportPage::MENU_SLUG)) {
+        if (!str_contains($hook, self::MENU_SLUG) || str_contains($hook, AdminSettingsPage::MENU_SLUG) || str_contains($hook, AdminImportPage::MENU_SLUG) || str_contains($hook, AdminGrantsPage::MENU_SLUG)) {
             return;
         }
         wp_enqueue_style('ims-portal-tokens', IMS_PORTAL_URL . 'assets/css/ims-tokens.css', [], IMS_PORTAL_VERSION);
@@ -231,7 +231,7 @@ final class AdminListPage
                         <td><?php echo $calc ? esc_html(BalanceCalculator::label((int) $calc['used'] + (int) $calc['debt_paid'], $dh)) : '—'; ?></td>
                         <td><?php echo $calc ? esc_html(BalanceCalculator::label((int) $calc['expired'], $dh)) : '—'; ?></td>
                         <td><?php echo $voided ? '取り消し済み' : ($calc ? esc_html($calc['status'] === 'future' ? '（付与日前）' : BalanceCalculator::label((int) $calc['remaining'], $dh)) : '—'); ?></td>
-                        <td><?php echo esc_html(self::date_label((string) $g['expires_on'])); ?></td>
+                        <td><?php echo (float) $g['granted_days'] <= 0 && (int) $g['granted_hours'] <= 0 ? '—' : esc_html(self::date_label((string) $g['expires_on'])); ?></td>
                         <td><?php echo esc_html(self::grant_note($g)); ?></td>
                         <td><?php AdminGrantActions::render_void_form($g, $back['notice'] === 'void_invalid' && (int) ($back['input']['grant_id'] ?? 0) === (int) $g['id']); ?></td>
                     </tr>
