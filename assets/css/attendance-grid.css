@@ -165,8 +165,8 @@
 
 /* 日番号ヘッダー */
 .ag-row-daynum th {
-  background: var(--indigo-tint);
-  color: var(--indigo);
+  background: var(--line-soft); /* 表ヘッダ（SmartHR の HEAD 色） */
+  color: var(--ink);
   font-weight: 700;
   padding: 6px 8px;
   position: sticky;

@@ -7,7 +7,7 @@
 各モジュールのワイヤーフレーム（`*_wireframe_redesign.html` / `03_04_wireframe_redesign.html`）に実装済みの CSS を集約・体系化したものであり、今後のUI改修・新規画面追加・Claude Code によるローカル仕上げ作業の際に参照すべき基準とする。
  
 > **重要：既存の `00_portal.md` 6章「CSS 設計・デザインシステム」との関係**
-> `00_portal.md` 6章には初期検討時の汎用ブルー系トークン（`--ims-primary: #2563EB` 等）が残っているが、**実装済みワイヤーフレームは本書で定義する「和紙・墨」系デザインに全モジュール統一済み**である。両者に差異がある場合、**本書（＝実装実態）を正とする**。`00_portal.md` 6章は本書へのポインタに更新することを推奨する。
+> `00_portal.md` 6章には初期検討時の汎用ブルー系トークン（`--ims-primary: #2563EB` 等）が残っているが、**全モジュールは本書で定義するデザイン（2026-12 以降は SmartHR 風）に統一済み**である。両者に差異がある場合、**本書（＝実装実態）を正とする**。`00_portal.md` 6章は本書へのポインタに更新することを推奨する。
  
 ### 設計の基本原則
  
@@ -18,11 +18,16 @@
  
 ## 2. デザインコンセプト
  
-**「和紙・墨（washi & ink）」** を基調とした、落ち着きと品位のある業務システム。
+> **2026-12-21 改訂：** 社内打合せで旧デザイン「和紙・墨」（生成り紙＋藍＋明朝）が不評だったため、
+> **SmartHR 風（ウォームグレー＋青、ゴシック一本）** に見た目だけを差し替えた。配置・大きさ・余白は変えていない。
+> 参照元は SmartHR Design System の公開トークン（awesome-design-md-jp 収録の DESIGN.md）。SmartHR 公式の素材やロゴは使っていない。
  
-- 背景はクリーム／生成りの紙色（`--paper` / `--surface`）を基調とし、白基調の事務システムにありがちな冷たさを避ける。
-- アクセントは藍（インディゴ）を主役に、朱・金・苔の和の差し色を限定的に用いる。
-- 見出しは明朝体（Shippori Mincho）、本文はゴシック体（Zen Kaku Gothic New）で、和文の可読性と格を両立する。
+**「清潔で信頼感のある業務UI」** を基調とする。
+ 
+- 背景はウォームグレー（Stone 系）。純粋なグレー（`#808080` 等）や純黒 `#000` は使わない。
+- 操作要素（ボタン・選択中・フォーカス）は青 `#0077c7`、文字リンクは `#0071c1`。
+- 明るい水色 `#00c4cc`（ブランド色）は装飾専用。文字や小さな部品には使わない（白地で読みにくい）。
+- 見出しも本文もゴシック体（游ゴシック）。グラデーション・地紋は使わず、単色の面にする。
 - 監査・給与計算など「正確さが信頼につながる」業務特性に合わせ、装飾は最小限・情報の視認性を最優先する。
 ---
  
@@ -30,84 +35,76 @@
  
 ### 3.1. カラーパレット
  
-全モジュール共通の `:root` 定義。**この20色＋事業カラーがシステムの全色である。** 新規に色を増やさない。
+全モジュール共通の `:root` 定義（実装の正本は `assets/css/ims-tokens.css`）。**新規に色を増やさない。**
+変数名は既存 CSS との互換のため旧名（`--indigo` / `--vermillion` / `--gold` / `--moss`）のまま残し、値だけ SmartHR 系に差し替えている。
+「派生」は DESIGN.md に値が無いため指定色から明度を調整したもの（白地で WCAG AA を満たす）。
  
 ```css
 :root {
-  /* ── 基調（紙・墨） ── */
-  --paper:          #F3ECDD;  /* ページ全体の背景（生成り紙） */
-  --surface:        #FFFCF5;  /* セクション面・薄い面 */
-  --surface-raised: #FFFFFF;  /* カード・モーダルなど浮いた面 */
-  --ink:            #211D17;  /* 本文テキスト（墨） */
-  --ink-soft:       #4A4339;  /* 副次テキスト・ラベル */
-  --sub:            #897D69;  /* 補助テキスト・ヒント・プレースホルダ */
-  --line:           #E1D5B7;  /* 標準の罫線・境界 */
-  --line-soft:      #ECE3CC;  /* 淡い罫線・入力欄の枠 */
+  /* ── 基調（ウォームグレー / Stone） ── */
+  --paper:          #f8f7f6;  /* ページ背景（Stone 01） */
+  --surface:        #f8f7f6;  /* カード内の薄い面（COLUMN） */
+  --surface-raised: #ffffff;  /* カード・モーダル */
+  --ink:            #23221e;  /* 本文（Text Black） */
+  --ink-soft:       #4e4c49;  /* ラベル・副次テキスト（Stone 04） */
+  --sub:            #706d65;  /* 補足テキスト（Text Grey） */
+  --line:           #d6d3d0;  /* 罫線・入力欄の枠（Border） */
+  --line-soft:      #edebe8;  /* 淡い罫線・表ヘッダ（Stone 02 / HEAD） */
  
-  /* ── 主役カラー（藍 / インディゴ） ── */
-  --indigo:         #1E3A5F;  /* プライマリ。主要アクション・リンク・強調 */
-  --indigo-deep:    #0F2034;  /* hover時・グラデーション濃端 */
-  --indigo-soft:    #34557F;  /* フォーカス枠・サブ強調 */
-  --indigo-tint:    #EAEEF2;  /* インディゴ系の淡い背景（チップ・表ヘッダ） */
+  /* ── 主役カラー（青） ── */
+  --indigo:         #0077c7;  /* プライマリ（Product Main） */
+  --indigo-deep:    #0068ae;  /* hover（派生） */
+  --indigo-soft:    #0071c1;  /* リンク・フォーカス（Text Link） */
+  --indigo-tint:    #e6f1f9;  /* 青の淡い背景（派生） */
  
-  /* ── アクセントカラー（和の差し色） ── */
-  --vermillion:     #B8472F;  /* 朱。danger・差し戻し・警告・必須マーク */
-  --vermillion-tint:#F6E3DB;  /* 朱の淡い背景 */
-  --gold:           #A87C2E;  /* 金。パスワード認証・保留・下書き系 */
-  --moss:           #5C7A4E;  /* 苔。success・確定・在籍・承認 */
+  /* ── 意味の色 ── */
+  --vermillion:      #e01e5a;  /* 危険・差し戻し・必須（Danger） */
+  --vermillion-tint: #fce8ee;  /* 危険の淡い背景（派生） */
+  --gold:            #995c00;  /* 注意の文字・枠（派生：Orange Accent #ff9900 を暗く） */
+  --gold-tint:       #fff5d1;  /* 注意の淡い背景（派生：Warning #ffcc17） */
+  --moss:            #2d6c4b;  /* 完了・承認・在籍（派生：Chart green #4bb47d を暗く） */
+  --moss-tint:       #e9f6ef;  /* 完了の淡い背景（派生） */
  
-  /* ── 影 ── */
-  --shadow-sm: 0 1px 2px rgba(33,22,10,.08);    /* カード標準 */
-  --shadow-md: 0 10px 28px rgba(33,22,10,.12);  /* hover・浮き */
-  --shadow-lg: 0 26px 60px rgba(15,32,52,.30);  /* モーダル */
+  /* ── ブランド色（装飾専用） ── */
+  --brand:           #00c4cc;  /* ブランドストリップのみ */
+ 
+  /* ── 影（Level 1 / 2） ── */
+  --shadow-sm: 0 2px 4px rgba(0,0,0,.1);
+  --shadow-md: 0 2px 4px rgba(0,0,0,.1);
+  --shadow-lg: 0 4px 8px rgba(0,0,0,.15);
  
   /* ── 角丸 ── */
-  --r-sm: 6px;   /* ボタン・入力欄・小要素 */
-  --r-md: 14px;  /* カード・タイル・パネル */
-  --r-lg: 22px;  /* モーダル・大きな囲み */
+  --r-sm: 6px;   /* ボタン・入力欄 */
+  --r-md: 8px;   /* カード・タイル・パネル */
+  --r-lg: 8px;   /* モーダル・大きな囲み */
  
   /* ── フォント ── */
-  --f-display: 'Shippori Mincho', 'Hiragino Mincho ProN', serif;
-  --f-body:    'Zen Kaku Gothic New', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  --f-display: AdjustedYuGothic, "Yu Gothic", YuGothic, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --f-body:    AdjustedYuGothic, "Yu Gothic", YuGothic, "Hiragino Sans", "Noto Sans JP", sans-serif;
 }
 ```
  
-#### モジュール固有の追加トークン
- 
-一部モジュールでのみ使用する派生トークン。共通化のため、今後は `:root` 共通定義への昇格を推奨する。
- 
-```css
---moss-tint:  #E7EEE3;  /* 苔の淡い背景（02・05で使用。03_04は #E5EBE1） */
---gold-tint:  #F3E9D3;  /* 金の淡い背景（05で使用） */
-```
- 
-> **整合性メモ：** `--moss-tint` が `#E7EEE3`（02・05）と `#E5EBE1`（03_04）で僅かに割れている。統一作業の際は `#E7EEE3` に寄せる。
+- 表ヘッダの背景は `--line-soft`（HEAD 色）を使う。
  
 #### 事業カラー（`03_04` で定義 / 事業マスタ `wp_businesses.color_code` 相当）
  
-事業別の色分けは **DB の `wp_businesses.color_code` が正本**であり、ワイヤーフレームの値はプレビュー用。実装では DB 値を CSS 変数に流し込む。
- 
-```css
---biz-a: #B8862E;   /* 例：本社業務（黄金系・明度が高いため文字は濃色） */
---biz-b: #5C7A4E;   /* 例：氷河期支援（モス） */
---biz-c: #6E5AA6;   /* 例：障がい者雇用（紫） */
---biz-d: #B8472F;   /* 例：ジョブカフェ（朱） */
-```
+事業別の色分けは **DB の `wp_businesses.color_code` が正本**。今回の見た目の刷新では DB の値は変えていない。
  
 - **可読性ルール：** 黄色系・金系など明度の高い背景色の事業セルは、セル内テキストを濃色にして可読性を確保する（→ `03_attendance_management.md` 4.1）。
 ### 3.2. タイポグラフィ
  
 | 用途 | フォント変数 | 例 |
 |---|---|---|
-| 見出し（ロゴ・カード見出し・タイルラベル・数値強調） | `--f-display`（明朝） | ブランドマーク、`h2`、`.tile-label`、集計の大きな数字 |
+| 見出し（ロゴ・カード見出し・タイルラベル・数値強調） | `--f-display`（ゴシック） | ブランドマーク、`h2`、`.tile-label`、集計の大きな数字 |
 | 本文・UI全般 | `--f-body`（ゴシック） | 段落・ラベル・ボタン・表本文 |
  
-**Web フォント読み込み（全 HTML 共通の `<head>`）：**
+- 游ゴシックは Windows で細く見えるため、`ims-tokens.css` の `@font-face` で `AdjustedYuGothic` として Medium/Bold に読み替える。
+- 游ゴシック・ヒラギノが無い端末（Android 等）は Noto Sans JP（Google Fonts）で代替する。
+ 
+**Web フォント読み込み：**
  
 ```html
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 ```
  
 **フォントサイズの目安（実装値に基づく）：**
@@ -116,9 +113,9 @@
 |---|---|---|
 | body 標準 | 15px / line-height 1.6 | 本文基準 |
 | ブランドマーク | 22px | ヘッダーロゴ |
-| カード見出し `h2` | 16px | カードタイトル（明朝） |
+| カード見出し `h2` | 16px | カードタイトル（`--f-display`） |
 | タイルラベル | 16px（featured 24px） | 機能タイル名 |
-| 集計の数値強調 | 26px 前後 | サマリーカードの大きな数字（明朝） |
+| 集計の数値強調 | 26px 前後 | サマリーカードの大きな数字（`--f-display`） |
 | 表本文 | 13px | データテーブル |
 | 表ヘッダ | 10.5〜11px / letter-spacing .03〜.04em | 大文字寄りの小見出し |
 | フォームラベル | 11.5px / weight 700 | 入力欄ラベル |
@@ -157,16 +154,16 @@ button { font-family: inherit; }
  
 ### 4.2. ブランドストリップ
  
-ページ最上部の4pxの帯。藍→金のグラデーションでブランドを示す。
+ページ最上部の4pxの帯。ブランド色の単色（`assets/css/portal-theme.css` で上書き）。
  
 ```css
-.brand-strip { height: 4px; background: linear-gradient(90deg, var(--indigo-deep), var(--indigo) 55%, var(--gold)); }
+.brand-strip { height: 4px; background: var(--brand); }
 ```
  
 ### 4.3. ヘッダー（全画面共通・固定）
  
 - `position: sticky; top: 0; z-index: 90;` で常時上部固定。
-- 左：ブランドマーク（明朝・`--indigo`）＋サブテキスト。中央：ページチップ（`.page-chip`、淡インディゴ背景の丸ピル）。右：ユーザー名＋通知アイコン＋ログアウト。
+- 左：ブランドマーク（ゴシック・`--indigo`）＋サブテキスト。中央：ページチップ（`.page-chip`、淡インディゴ背景の丸ピル）。右：ユーザー名＋通知アイコン＋ログアウト。
 - 高さ 64px、`max-width` でセンタリング。
 - **スマホ表示時：** ページチップ・クイックリンクは `display: none`。ロゴ・通知・ユーザー名のみ残す。
 ### 4.4. 管理者レイアウト（wp-admin 内画面）
@@ -256,7 +253,7 @@ button { font-family: inherit; }
 ### 5.7. タイル `.tile`（ポータルダッシュボード）
  
 - カード同様の面に `padding 22px` / `flex-direction: column`。hover で影＋3px浮き＋枠が藍に。
-- `.tile-icon`（26px / `--indigo` / `stroke-width 1.6`）、`.tile-label`（明朝16px）、`.tile-desc`（12px / `--sub`）。
+- `.tile-icon`（26px / `--indigo` / `stroke-width 1.6`）、`.tile-label`（`--f-display` 16px）、`.tile-desc`（12px / `--sub`）。
 - `.tile-badge`：右上に朱背景の件数バッジ（`--vermillion`＋#fff）。
 - `.tile-featured`：藍グラデーション（`--indigo-deep`→`#1A3554`）の主役タイル。ラベル24px、文字白、`--gold` の脚注。
 - 初期表示時に `fadeUp` アニメーションを `nth-of-type` で順次ディレイ。
@@ -328,7 +325,7 @@ button { font-family: inherit; }
  
 | 項目 | 現状 | あるべき姿 |
 |---|---|---|
-| `00_portal.md` 6章のトークン | 旧ブルー系（`#2563EB` 等）が残存 | 本書（和紙・墨系）へ統一・参照化 |
+| `00_portal.md` 6章のトークン | 旧ブルー系（`#2563EB` 等）が残存 | 本書（SmartHR 風）へ統一・参照化 |
 | `--moss-tint` の値 | 02/05 は `#E7EEE3`、03_04 は `#E5EBE1` | `#E7EEE3` に統一 |
 | `--moss-tint` / `--gold-tint` の定義場所 | モジュール個別（`:root` 末尾に追記） | 共通 `:root` に昇格 |
 | 事業カラー | ワイヤーフレームにプレビュー値をハードコード | DB `wp_businesses.color_code` から動的注入に統一 |
