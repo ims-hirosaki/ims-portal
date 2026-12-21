@@ -11,11 +11,13 @@ namespace IMS\Module\Attendance {
     public static function year_month_for_date(string $d): string { return PayPeriodCalculator::year_month_for_date('eom',$d); } }
   final class DailyAttendanceRepository { public static function has_any_in_range(int $u,string $s,string $e): bool { return $s <= '2026-09-10' && '2026-09-10' <= $e; } }
   final class MonthlySummaryService { public static function current_status(int $u,string $ym): string { return 'draft'; } }
+  final class MonthlySummaryRepository { public static array $rows = []; public static function awaiting_approval(): array { return self::$rows; } }
 }
 namespace {
 define('ABSPATH','/'); function current_time($f){ return '2026-10-02'; } function home_url($p=''){ return 'https://ex.jp/wp'.$p; } function admin_url($p=''){ return 'https://ex.jp/wp/wp-admin/'.$p; } function untrailingslashit($s){ return rtrim($s,'/'); }
-foreach (['PayPeriodCalculator','MonthlySummaryCalculator','SubmissionReminderCalculator','AttendancePrintPage','AdminAttendanceGridPage','AdminMonthlySubmissionsPage','AdminBusinessesPage','AdminMenu'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
+foreach (['PayPeriodCalculator','MonthlySummaryCalculator','SubmissionReminderCalculator','MonthlyApprovalQueueCalculator','AttendancePrintPage','AdminAttendanceGridPage','AdminMonthlySubmissionsPage','AdminBusinessesPage','AdminMenu'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
 $ACTIONS=[]; function add_action($h,$cb,$p=10,$a=1){ global $ACTIONS; $ACTIONS[$h][]=$cb; }
+function add_filter($h,$cb,$p=10,$a=1){ }
 function do_action($h,...$args){ global $ACTIONS; foreach($ACTIONS[$h]??[] as $cb) $cb(...$args); }
 function __($s,$d=''){ return $s; }
 if(!class_exists('U')){ class U { public $caps; function __construct($c){$this->caps=$c;} function has_cap($c){ return in_array($c,$this->caps,true); } } }
@@ -32,6 +34,7 @@ $USER=new U(['ims_use_portal','ims_approve']); $m=new ReflectionProperty(IMS\Cor
 t('承認者：月次勤怠表の次に承認タイル', array_column($tiles2,'id'), ['timecard','attendance','attendance_approval','profile']);
 t('承認タイルのリンク（home からの相対）', $tiles2[2]['url'], '/wp-admin/admin.php?page=ims-monthly-submissions');
 t('承認タイルの名前', $tiles2[2]['label'], '月次勤怠の承認');
+t('承認待ちが無ければ承認タイルにバッジなし', $tiles2[2]['resolved_badge'], null);
 t('名前', $tiles[1]['label'], '月次勤怠表');
 t('リンク先', $tiles[1]['url'], '/portal/attendance/');
 t('未提出バッジ（黄）', [$tiles[1]['resolved_badge'],$tiles[1]['resolved_badge_tone']], ['未提出','warning']);
