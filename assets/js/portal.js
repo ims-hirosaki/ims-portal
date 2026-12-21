@@ -67,6 +67,8 @@
                 var scheme = link.getAttribute('data-scheme');
                 var webUrl = link.getAttribute('href');
                 if (!scheme) { return; }
+                // 念のための二重の守り：スクリプトが動く形式は起動しない（判定の正本はサーバー側 LauncherSchemeRule。A9）
+                if (/^\s*(javascript|vbscript|livescript|data|blob|file):/i.test(scheme)) { return; }
                 e.preventDefault();
 
                 // アプリ起動を試みる（隠しiframe）

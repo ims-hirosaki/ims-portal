@@ -108,3 +108,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `salary_cycle_change_test.php` | 5y-19 年月は 01〜12 だけ受け付ける（`is_valid_year_month`）／締め日の変更は、提出済み・チェック済みの月があれば確認が要る（`SalaryCycleSettings::closing_change_block`。修正管理表 A37） |
 | `google_domain_test.php` | 5y-20 Google ログインの許可ドメインの判定（`GoogleDomain`。ログイン・社員編集・CSV で共通。修正管理表 A49） |
 | `retire_guard_test.php` | 5y-22 自分自身と最後のシステム管理者は退職にしない（`RetireGuard`。修正管理表 A8） |
+| `launcher_scheme_rule_test.php` | 5y-23 ランチャーのデスクトップアプリ起動URLに保存・表示してよい値（`LauncherSchemeRule`。修正管理表 A9） |

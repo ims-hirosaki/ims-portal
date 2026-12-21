@@ -38,6 +38,10 @@ final class LauncherBar
             foreach ($apps as $a) :
                 $url    = (string) $a['url'];
                 $scheme = (string) ($a['protocol_scheme'] ?? '');
+                // 以前に保存された危険な値は、画面に渡さない（Web のリンクとしてだけ開く。A9）
+                if ($scheme !== '' && !LauncherSchemeRule::is_allowed($scheme)) {
+                    $scheme = '';
+                }
                 $name   = (string) $a['app_name'];
                 $icon   = (string) ($a['icon_url'] ?? '');
                 $is_google = self::is_google($url);

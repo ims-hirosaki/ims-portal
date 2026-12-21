@@ -283,7 +283,8 @@ final class AdminLauncherPage
 
                             <p id="ims-scheme-row" style="<?php echo $is_app ? '' : 'display:none;'; ?>">
                                 <label><strong>デスクトップアプリ起動URL</strong></label><br>
-                                <span class="ims-sub">例：<code>msteams://</code>。起動失敗時は上のリンク先URLに切り替わります。</span><br>
+                                <span class="ims-sub">例：<code>msteams://</code>・<code>zoommtg://</code>・<code>slack://</code>。起動失敗時は上のリンク先URLに切り替わります。<br>
+                                安全のため、<code>javascript:</code>・<code>data:</code>・<code>file:</code> などで始まるものは登録できません。Web のアドレスは「リンク先URL」に入れてください。</span><br>
                                 <input type="text" name="protocol_scheme" class="regular-text" placeholder="msteams://"
                                        value="<?php echo esc_attr((string) ($edit['protocol_scheme'] ?? '')); ?>">
                             </p>

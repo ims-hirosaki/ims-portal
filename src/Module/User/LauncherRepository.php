@@ -162,8 +162,10 @@ final class LauncherRepository
 
         // 起動方法が「デスクトップアプリ」のときのみ protocol_scheme を保持
         if ($method === 'app') {
-            if ($scheme === '' || !preg_match('#^[a-zA-Z][a-zA-Z0-9+.\-]*://#', $scheme)) {
-                return new \WP_Error('validation', 'デスクトップアプリ起動URL（例：msteams://）を正しく入力してください。');
+            // 危険な形式（javascript: など）は保存しない（修正管理表 A9。判定は LauncherSchemeRule）
+            $scheme_error = LauncherSchemeRule::error($scheme);
+            if ($scheme_error !== null) {
+                return new \WP_Error('validation', $scheme_error);
             }
         } else {
             $scheme = '';
