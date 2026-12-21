@@ -45,6 +45,11 @@ final class CsvSchema
             ['key' => 'commute_one_way_km',    'label' => '通勤片道距離km',           'required' => false, 'sensitive' => false], // O
             ['key' => 'first_approver_code',   'label' => '確認者社員番号',           'required' => false, 'sensitive' => false], // P
             ['key' => 'final_approver_code',   'label' => '最終承認者社員番号',       'required' => false, 'sensitive' => false], // Q
+            // 有給の計算に使う（09 §3.2。5z-1 で追加。17列のままの古いCSVも、足りない列は空欄＝変えないとして取り込める）
+            ['key' => 'hire_date',             'label' => '入社日',                   'required' => false, 'sensitive' => false], // R
+            ['key' => 'retirement_date',       'label' => '退職日',                   'required' => false, 'sensitive' => false], // S
+            ['key' => 'weekly_work_days',      'label' => '週の所定労働日数',         'required' => false, 'sensitive' => false], // T
+            ['key' => 'annual_work_days',      'label' => '年間の所定労働日数',       'required' => false, 'sensitive' => false], // U
         ];
     }
 

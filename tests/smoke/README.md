@@ -115,3 +115,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `linkage_failure_test.php` | 5y-32 決裁の連動・取消の巻き戻しに失敗したときの記録の形・エラーログの1行・人事／管理者向け Chat の文面（`LinkageFailure`・`ApprovalNotificationBuilder::linkage_failed`。修正管理表 A21）。`db/approval_decide_test.php`・`db/approval_cancel_test.php`・`db/approval_notifier_test.php` にも記録が残る・お知らせが1回出ることの確認を追加 |
 | `hourly_leave_rule_test.php` | 5y-33 時間休は1時間単位・所定労働時間より短く（`HourlyLeaveRule`・有給休暇申請の入力チェック。修正管理表 A22）。`approval_form_definition_test.php` の時間休の例を1時間単位に直し、2時間30分が通らないことの確認を追加 |
 | `db/admin_add_punch_test.php` | 5y-34 人事・管理者が社員を指定して打刻を追加する（実DB。`PunchService::add_punch_for_employee`。修正管理表 A24）：修正許可が「禁止」でも追加できる・修正履歴の修正者は操作した人・同じ規則で断る（重複・範囲・理由）・人事未満やポータルを使わない人は不可・本人の追加はこれまでどおり |
+| `employment_terms_rule_test.php` | 5z-1 入社日・退職日・週／年間の所定労働日数の入力ルール（`EmploymentTermsRule`。日付の形・範囲・退職日が入社日より前は不可・CSV は空欄を今の値で補う）と、社員CSVの R〜U 列（`CsvSchema`・`CsvImporter::terms_raw`。09 §3.2） |
