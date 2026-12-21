@@ -118,3 +118,5 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `employment_terms_rule_test.php` | 5z-1 入社日・退職日・週／年間の所定労働日数の入力ルール（`EmploymentTermsRule`。日付の形・範囲・退職日が入社日より前は不可・CSV は空欄を今の値で補う）と、社員CSVの R〜U 列（`CsvSchema`・`CsvImporter::terms_raw`。09 §3.2） |
 | `paid_leave_settings_test.php` | 5z-2 有給の設定（`PaidLeaveSettings`。09 §3.1）：初期値（全員そろえる・4月1日・9か月後）・壊れた値は初期値・ない日付（4月31日・2月29日）や範囲外は保存しない |
 | `paid_leave_calculators_test.php` | 5z-3 有給の計算（09 §4）：付与日の並び（全員そろえる・入社日ごと・月末）・付与日数（通常・比例付与・年間日数）・勤怠の行から取得・残日数（繰越分から使う・2年で消える・マイナスは次の付与から差し引く・退職）・年5日（重なる期間は月数÷12×5日を切り上げ）・時間休の年間上限 |
+| `paid_leave_opening_import_test.php` | 5z-4 移行時の残日数の CSV（`OpeningImportCalculator`。09 §5.4）：見出し・有効期限の初期値（2年）・付与日は管理を始めた日以前・切れている分は不可・0.5 刻み・重複（ファイル内／取り込み済み） |
+| `db/paid_leave_grant_repository_test.php` | 5z-4 付与の記録（実DB。`GrantRepository`）：移行時の残日数をまとめて保存・取り込み済みの判定（取り消しは除く）・途中で失敗したら1件も残さない |
