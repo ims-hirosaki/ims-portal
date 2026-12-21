@@ -54,19 +54,17 @@ final class UserRepository
 
     /**
      * 確認者・最終承認者が実際に承認できない理由の文（5x）。承認できるなら null。
-     * $kind は ApproverRoleCheck::FIRST / FINAL。判定は ApproverRoleCheck::problem()。
+     * $kind は ApproverRoleCheck::FIRST / FINAL。$short なら一覧用の短い印。判定は ApproverRoleCheck。
      */
-    public static function approver_problem(int $approver_id, string $kind): ?string
+    public static function approver_problem(int $approver_id, string $kind, bool $short = false): ?string
     {
         $user = $approver_id > 0 ? get_userdata($approver_id) : false;
-        if (!$user) {
-            return ApproverRoleCheck::problem($kind, null);
-        }
-        return ApproverRoleCheck::problem($kind, [
+        $info = $user ? [
             'name'    => (string) $user->display_name,
             'has_cap' => $user->has_cap(ApproverRoleCheck::required_cap($kind)),
             'retired' => self::is_retired($approver_id),
-        ]);
+        ] : null;
+        return $short ? ApproverRoleCheck::short_problem($kind, $info) : ApproverRoleCheck::problem($kind, $info);
     }
 
     public static function get_scheduled_work_hours(int $user_id): float

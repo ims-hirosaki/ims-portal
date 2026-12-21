@@ -26,9 +26,33 @@ final class ApproverRoleCheck
     /** 最終承認者に要る権限（人事管理担当者以上）。 */
     public const FINAL_CAP = 'ims_manage_users';
 
+    /** 確認者が未設定のときの一覧の印（月次提出状況。5x-2）。 */
+    public const FIRST_UNSET = '未設定（人事管理担当者がチェック承認します）';
+
     public static function required_cap(string $kind): string
     {
         return $kind === self::FINAL ? self::FINAL_CAP : self::FIRST_CAP;
+    }
+
+    /**
+     * 一覧に出す短い印（月次提出状況。5x-2）。承認できるなら null。直し方は画面上部の案内で説明する。
+     *
+     * @param array{name:string, has_cap:bool, retired:bool}|null $approver
+     */
+    public static function short_problem(string $kind, ?array $approver): ?string
+    {
+        if ($approver === null) {
+            return '設定された社員が見つかりません';
+        }
+        if ($approver['retired']) {
+            return '退職しているため承認できません';
+        }
+        if (!$approver['has_cap']) {
+            return $kind === self::FINAL
+                ? '権限グループが「人事管理担当者」未満のため承認できません'
+                : '権限グループが「承認者」未満のため承認できません';
+        }
+        return null;
     }
 
     /**

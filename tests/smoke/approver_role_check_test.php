@@ -19,4 +19,8 @@ t('退職者', A::problem(A::FIRST, ['name' => '元 上長', 'has_cap' => true, 
     '確認者の元 上長さんは退職しているため、承認できません。別の確認者を設定してください。');
 t('ユーザーが無い', A::problem(A::FINAL, null), '最終承認者に設定された社員が見つかりません。設定し直してください。');
 
+t('一覧の印：承認できるなら null', A::short_problem(A::FIRST, $ok), null);
+t('一覧の印：権限不足', [A::short_problem(A::FIRST, ['name' => 'x', 'has_cap' => false, 'retired' => false]), A::short_problem(A::FINAL, ['name' => 'x', 'has_cap' => false, 'retired' => false])],
+    ['権限グループが「承認者」未満のため承認できません', '権限グループが「人事管理担当者」未満のため承認できません']);
+t('一覧の印：退職・不在', [A::short_problem(A::FIRST, ['name' => 'x', 'has_cap' => true, 'retired' => true]), A::short_problem(A::FIRST, null)], ['退職しているため承認できません', '設定された社員が見つかりません']);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);
