@@ -20,9 +20,10 @@ namespace IMS\Support {
 namespace IMS\Support\Google {
   // 送信の代わりに記録する（本物は HTTP で送り、失敗時は WP-Cron で再送する）
   final class ChatNotifier {
-    public static array $sent = []; public static bool $throw = false;
+    public const RESOLVE_FILTER = 'ims_chat_retry_webhook';
+    public static array $sent = []; public static array $targets = []; public static bool $throw = false;
     public static function init(): void {}
-    public static function notify(string $url, string $text): bool { if (self::$throw) throw new \RuntimeException('接続できません'); self::$sent[] = [$url, $text]; return true; }
+    public static function notify(string $url, string $text, string $target): bool { if (self::$throw) throw new \RuntimeException('接続できません'); self::$sent[] = [$url, $text]; self::$targets[] = $target; return true; }
   }
 }
 namespace IMS\Module\Approval {
@@ -38,7 +39,8 @@ function get_userdata($id) { $n = [10 => '弘前 一郎', 20 => '上長 太郎',
 $GLOBALS['hooks'] = []; $GLOBALS['opt'] = []; $GLOBALS['logged'] = [];
 function add_action($h, $cb, $p = 10, $n = 1) { $GLOBALS['hooks'][$h][] = $cb; }
 function do_action($h, ...$a) { foreach ($GLOBALS['hooks'][$h] ?? [] as $cb) $cb(...$a); }
-function apply_filters($h, $v, ...$a) { return $v; }
+function apply_filters($h, $v, ...$a) { foreach ($GLOBALS['filters'][$h] ?? [] as $cb) $v = $cb($v, ...$a); return $v; }
+function add_filter($h, $cb, $p = 10, $n = 1) { $GLOBALS['filters'][$h][] = $cb; }
 function get_option($k, $d = false) { return $GLOBALS['opt'][$k] ?? $d; }
 function home_url($p = '') { return 'https://portal.example.jp' . $p; }
 function add_query_arg($args, $url) { return $url . '?' . http_build_query($args); }
@@ -47,6 +49,7 @@ mysqli_report(MYSQLI_REPORT_OFF);
 class NotifyTestWpdb extends MiniWpdb { public $insert_id = 0; function insert($t, $d) { $r = parent::insert($t, $d); $this->insert_id = (int) $this->get_var('SELECT LAST_INSERT_ID()'); return $r; } }
 $wpdb = new NotifyTestWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
+require IMS_SMOKE_ROOT . '/src/Support/Google/ChatRetryTarget.php';
 foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalReviewCalculator', 'ApprovalFormDefinition', 'ApprovalHistoryPresenter', 'ApprovalRepository', 'ApprovalService', 'ApprovalNotifySettings', 'ApprovalNotificationBuilder', 'ApprovalViewParts', 'ApprovalPage', 'ApprovalAdminPresenter', 'ApprovalNotifier'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalService as S;
 use IMS\Module\Approval\ApprovalNotifier;
@@ -72,6 +75,11 @@ $GLOBALS['opt']['ims_approval_notify'] = ['global' => 'enc:https://chat.googleap
 $id = S::submit(10, $ids['paid_leave'], $leave, null)['id'];
 $s = sent();
 t('提出 → 共通のルームに1通', [count($s), $s[0][0]], [1, 'https://chat.googleapis.com/global']);
+// A20：再送の予約に入るのは URL ではなく「どの申請の種類か」の目印だけ。再送の直前に設定から取り直す
+t('再送の目印は申請の種類（URL は入らない）', end(Chat::$targets), 'approval_type:' . $ids['paid_leave']);
+t('目印から通知先を取り直せる（共通）', apply_filters(Chat::RESOLVE_FILTER, '', 'approval_type', $ids['paid_leave']), 'https://chat.googleapis.com/global');
+t('目印から通知先を取り直せる（種類ごと）', apply_filters(Chat::RESOLVE_FILTER, '', 'approval_type', $ids['late_early']), 'https://chat.googleapis.com/late');
+t('ほかの種類の目印には答えない', ApprovalNotifier::resolve_retry_webhook('', 'overtime_divergence', $ids['paid_leave']), '');
 t('宛先は第1ステップの承認者', head($s[0][1]), '【稟議】上長 太郎 さんへ：承認のお願い');
 t('決裁画面への直リンク', last_line($s[0][1]), "確認・決裁はこちら：https://portal.example.jp/portal/approval/?tab=review&id=$id");
 t('要約は載せ、理由は載せない', [str_contains($s[0][1], '内容：12月24日〜12月25日（全日）'), str_contains($s[0][1], '帰省')], [true, false]);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace IMS\Module\Approval;
 
 use IMS\Support\Google\ChatNotifier;
+use IMS\Support\Google\ChatRetryTarget;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -26,6 +27,7 @@ final class ApprovalNotifier
     public static function init(): void
     {
         ChatNotifier::init(); // 再送のフック（打刻モジュールと同じもの。二重に登録しても1回になる）
+        add_filter(ChatNotifier::RESOLVE_FILTER, [self::class, 'resolve_retry_webhook'], 10, 3);
         add_action('ims_approval_submitted', [self::class, 'on_submitted'], 10, 2);
         add_action('ims_approval_decided', [self::class, 'on_decided'], 10, 4);
         add_action('ims_approval_cancelled', [self::class, 'on_cancelled'], 10, 2);
@@ -135,7 +137,23 @@ final class ApprovalNotifier
             'type_name' => (string) $row['type_name'],
             'summary'   => ApprovalHistoryPresenter::summary(ApprovalFormDefinition::form_key((string) $row['type_code']), $input, current_time('Y')),
         ]);
-        ChatNotifier::notify($url, $text);
+        // 再送の予約には URL ではなく「どの申請の種類か」だけを入れる（A20）
+        ChatNotifier::notify($url, $text, ChatRetryTarget::make(ChatRetryTarget::APPROVAL_TYPE, (int) $row['approval_type_id']));
+    }
+
+    /**
+     * 再送の直前に、稟議の通知先 URL を設定から取り直す（ChatNotifier::RESOLVE_FILTER。A20）。
+     *
+     * @param mixed $url
+     * @param mixed $kind
+     * @param mixed $id
+     */
+    public static function resolve_retry_webhook($url, $kind, $id): string
+    {
+        if ($kind !== ChatRetryTarget::APPROVAL_TYPE) {
+            return (string) $url;
+        }
+        return ApprovalNotifySettings::webhook_for((int) $id);
     }
 
     private static function safely(callable $fn): void

@@ -17,9 +17,10 @@ namespace IMS\Support {
 }
 namespace IMS\Support\Google {
   final class ChatNotifier {
-    public static $sent = []; public static $ok = true; public static $throw = false;
+    public const RESOLVE_FILTER = 'ims_chat_retry_webhook';
+    public static $sent = []; public static $targets = []; public static $ok = true; public static $throw = false;
     public static function init(): void {}
-    public static function notify(string $url, string $text): bool { if (self::$throw) throw new \RuntimeException('接続できません'); self::$sent[] = [$url, $text]; return self::$ok; }
+    public static function notify(string $url, string $text, string $target): bool { if (self::$throw) throw new \RuntimeException('接続できません'); self::$sent[] = [$url, $text]; self::$targets[] = $target; return self::$ok; }
   }
 }
 namespace IMS\Module\Approval {
@@ -33,6 +34,8 @@ function get_userdata($id) { $n = [10 => '弘前 一郎', 20 => '上長 太郎',
 $GLOBALS['opt'] = [];
 function get_option($k, $d = false) { return $GLOBALS['opt'][$k] ?? $d; }
 function add_action($h, $cb, $p = 10, $n = 1) { $GLOBALS['hooks'][$h][] = $cb; }
+function add_filter($h, $cb, $p = 10, $n = 1) { $GLOBALS['filters'][$h][] = $cb; }
+function apply_filters($h, $v, ...$a) { foreach ($GLOBALS['filters'][$h] ?? [] as $cb) $v = $cb($v, ...$a); return $v; }
 function do_action($h, ...$a) { foreach ($GLOBALS['hooks'][$h] ?? [] as $cb) $cb(...$a); }
 require __DIR__ . '/miniwpdb.php';
 mysqli_report(MYSQLI_REPORT_OFF);
@@ -40,6 +43,7 @@ class AlertWpdb extends MiniWpdb { public $insert_id = 0; function insert($t, $d
 $wpdb = new AlertWpdb;
 foreach (['Schema', 'ApprovalTypeCatalog', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalRepository', 'ApprovalNotifySettings', 'ApprovalNotificationBuilder', 'ApprovalViewParts', 'OvertimeDivergenceCalculator', 'OvertimeDivergence', 'OvertimeDivergenceAlert'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 require IMS_SMOKE_ROOT . '/src/Module/Timecard/Schema.php';
+require IMS_SMOKE_ROOT . '/src/Support/Google/ChatRetryTarget.php';
 use IMS\Module\Approval\OvertimeDivergenceAlert as A;
 use IMS\Module\Approval\ApprovalRepository as R;
 use IMS\Module\Approval\ApprovalRouteResolver as RR;
@@ -105,6 +109,13 @@ TS::$url = '';
 $GLOBALS['opt']['ims_approval_notify'] = ['global' => 'enc:https://chat.googleapis.com/v1/spaces/G/messages', 'types' => [$ot => 'enc:https://chat.googleapis.com/v1/spaces/OT/messages']];
 A::check(10, '2027-01-15', '2027-01-15 19:00:00');
 t('打刻設定が空なら稟議の通知先（残業の種類ごと）', sent()[0][0] ?? '', 'https://chat.googleapis.com/v1/spaces/OT/messages');
+// A20：再送の予約に入るのは URL ではなく目印だけ。再送の直前に、打刻設定 → 稟議の通知先の順で取り直す
+t('再送の目印は残業アラート＋残業申請の種類（URL は入らない）', end(Chat::$targets), 'overtime_divergence:' . $ot);
+t('目印から通知先を取り直せる', apply_filters(Chat::RESOLVE_FILTER, '', 'overtime_divergence', $ot), 'https://chat.googleapis.com/v1/spaces/OT/messages');
+TS::$url = 'https://chat.googleapis.com/v1/spaces/TC/messages';
+t('取り直すときも打刻設定の通知先が先', apply_filters(Chat::RESOLVE_FILTER, '', 'overtime_divergence', $ot), 'https://chat.googleapis.com/v1/spaces/TC/messages');
+TS::$url = '';
+t('ほかの種類の目印には答えない', A::resolve_retry_webhook('', 'approval_type', $ot), '');
 $GLOBALS['opt']['ims_approval_notify'] = ['global' => 'enc:https://chat.googleapis.com/v1/spaces/G/messages', 'types' => []];
 A::check(10, '2027-01-15', '2027-01-15 19:00:00');
 t('種類ごとが無ければ共通の通知先', sent()[0][0] ?? '', 'https://chat.googleapis.com/v1/spaces/G/messages');
