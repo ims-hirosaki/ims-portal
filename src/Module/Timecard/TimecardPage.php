@@ -94,6 +94,25 @@ final class TimecardPage
         ]);
     }
 
+    /** @var array<string, bool> 月度（YYYY-MM）ごとの「ボタンを出してよいか」 */
+    private static array $month_actions_cache = [];
+
+    /** その日が属する月度が、締め済み・提出済みでボタンを隠す月でないか（A40）。 */
+    private static function month_allows_row_actions(int $user_id, string $date, bool $is_manager): bool
+    {
+        $key = class_exists(\IMS\Module\Attendance\SalaryCycleSettings::class)
+            ? \IMS\Module\Attendance\SalaryCycleSettings::year_month_for_date($date)
+            : substr($date, 0, 7);
+        if (!isset(self::$month_actions_cache[$key])) {
+            self::$month_actions_cache[$key] = PunchService::month_allows_row_actions(
+                $is_manager,
+                MonthlyClosing::is_locked($user_id, $date),
+                MonthlyClosing::is_submitted($user_id, $date)
+            );
+        }
+        return self::$month_actions_cache[$key];
+    }
+
     /**
      * 現在のリクエストがこの打刻ページかを判定する。
      * Router のクエリ変数 'ims_portal_page' が slug と一致するかで見る。
@@ -298,6 +317,8 @@ final class TimecardPage
                                 $date,
                                 $correction_ctx['current_work_date']
                             );
+                            // A40：締め済み・提出済みの月はボタンを出さない（月度ごとに1回だけ調べる）
+                            $can_act = $can_act && self::month_allows_row_actions(get_current_user_id(), $date, $correction_ctx['is_always_allowed']);
                             $can_correct_row = $logs !== [] && $can_act;
                             // 2h：打刻の追加は、その日の打刻が1件もない（$logs === []）場合にこそ必要なため、
                             // $can_correct_row と違い $logs の有無を問わない。権限・締めロックの規則は

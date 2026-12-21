@@ -16,4 +16,10 @@ t('スタッフは確認しても通さない', P::submission_lock(false, true, 
 t('確認文は数字が変わることを伝える', str_contains(P::SUBMITTED_CONFIRM_MESSAGE, '承認者が確認した数字と変わります'), true);
 t('人事・管理者・未提出 → 通す', P::submission_lock(true, false), null);
 t('文言は差し戻しを案内する', str_contains(P::MONTH_SUBMITTED_MESSAGE, '差し戻しを依頼'), true);
+// A40：打刻画面の「修正」「追加」ボタンを出すか
+t('ボタン：未提出 → 出す', P::month_allows_row_actions(false, false, false), true);
+t('ボタン：スタッフ・提出済み → 出さない', P::month_allows_row_actions(false, false, true), false);
+t('ボタン：人事・提出済み → 出す（押すと確認）', P::month_allows_row_actions(true, false, true), true);
+t('ボタン：確定済み → スタッフにも出さない', P::month_allows_row_actions(false, true, false), false);
+t('ボタン：確定済み → 人事にも出さない', P::month_allows_row_actions(true, true, false), false);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

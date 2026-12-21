@@ -520,6 +520,17 @@ final class PunchService
         return $confirmed ? null : 'submitted_needs_confirmation';
     }
 
+    /**
+     * 打刻画面でその月の行に「修正」「追加」ボタンを出してよいか（修正管理表 A40）。
+     * 確定（締め済み）の月は誰にも出さない。提出済みの月は、スタッフ本人には出さず、
+     * 人事・管理者には出す（押すと確認が出る。submission_lock() と同じ規則）。
+     * 表示上の配慮で、実際の拒否は correct_punch / add_missing_punch が行う。
+     */
+    public static function month_allows_row_actions(bool $is_manager, bool $is_locked, bool $is_submitted): bool
+    {
+        return !$is_locked && self::submission_lock($is_manager, $is_submitted, true) === null;
+    }
+
     /** 修正・追加の日時が範囲外なら失敗の戻り値（A6。判定は PunchDatetimeRange）。範囲内なら null。 */
     private static function datetime_range_fail(string $work_date, int $ts): ?array
     {
