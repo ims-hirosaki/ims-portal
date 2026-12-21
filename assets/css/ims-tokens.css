@@ -2,44 +2,65 @@
  * IMS Hirosaki デザイントークン（正本）
  * 出典：07_design_system.md §3.1〜3.3
  * このファイルの値を変更する場合は、必ず 07_design_system.md も同時に更新すること。
+ *
+ * 2026-12 見た目の刷新：「和紙・墨」から SmartHR 風（ウォームグレー＋青）に変更した。
+ * 参照元は SmartHR Design System の公開トークン（awesome-design-md-jp の DESIGN.md 経由）。
+ * 変数名は既存CSSとの互換のため旧名（--indigo / --vermillion / --gold / --moss 等）のまま残し、値だけ差し替えている。
+ * 「派生」と書いた値は DESIGN.md に無いため、指定色から明度を調整して作った（白地で WCAG AA を満たす）。
  */
 
+/* 游ゴシックを Windows で細く見せないための読み替え（SmartHR 推奨） */
+@font-face {
+  font-family: AdjustedYuGothic;
+  font-weight: 400;
+  src: local("Yu Gothic Medium");
+}
+
+@font-face {
+  font-family: AdjustedYuGothic;
+  font-weight: 700;
+  src: local("Yu Gothic Bold");
+}
+
 :root {
-  /* ── 基調（紙・墨） ── */
-  --paper:          #F3ECDD;
-  --surface:        #FFFCF5;
-  --surface-raised: #FFFFFF;
-  --ink:            #211D17;
-  --ink-soft:       #4A4339;
-  --sub:            #897D69;
-  --line:           #E1D5B7;
-  --line-soft:      #ECE3CC;
+  /* ── 基調（ウォームグレー / Stone） ── */
+  --paper:          #f8f7f6;  /* ページ背景（Stone 01 / BACKGROUND） */
+  --surface:        #f8f7f6;  /* カード内の薄い面（COLUMN） */
+  --surface-raised: #ffffff;  /* カード・モーダル（White） */
+  --ink:            #23221e;  /* 本文（Text Black） */
+  --ink-soft:       #4e4c49;  /* ラベル・副次テキスト（Stone 04） */
+  --sub:            #706d65;  /* 補足テキスト（Text Grey） */
+  --line:           #d6d3d0;  /* 罫線・入力欄の枠（Border） */
+  --line-soft:      #edebe8;  /* 淡い罫線・表ヘッダ（Stone 02 / HEAD） */
 
-  /* ── 主役カラー（藍 / インディゴ） ── */
-  --indigo:         #1E3A5F;
-  --indigo-deep:    #0F2034;
-  --indigo-soft:    #34557F;
-  --indigo-tint:    #EAEEF2;
+  /* ── 主役カラー（Product Main の青） ── */
+  --indigo:         #0077c7;  /* プライマリ（Product Main） */
+  --indigo-deep:    #0068ae;  /* hover（派生：Product Main を 5% 暗く） */
+  --indigo-soft:    #0071c1;  /* リンク・フォーカス（Text Link） */
+  --indigo-tint:    #e6f1f9;  /* 青の淡い背景（派生：Product Main 10%） */
 
-  /* ── アクセントカラー（和の差し色） ── */
-  --vermillion:      #B8472F;
-  --vermillion-tint:  #F6E3DB;
-  --gold:            #A87C2E;
-  --gold-tint:       #F3E9D3;
-  --moss:            #5C7A4E;
-  --moss-tint:       #E7EEE3;
+  /* ── 意味の色 ── */
+  --vermillion:      #e01e5a;  /* 危険・差し戻し・必須（Danger） */
+  --vermillion-tint: #fce8ee;  /* 危険の淡い背景（派生：Danger 10%） */
+  --gold:            #995c00;  /* 注意の文字・枠（派生：Orange Accent を暗く。白地 5.4:1） */
+  --gold-tint:       #fff5d1;  /* 注意の淡い背景（派生：Warning #ffcc17 20%） */
+  --moss:            #2d6c4b;  /* 完了・承認（派生：Chart green #4bb47d を暗く。白地 6.3:1） */
+  --moss-tint:       #e9f6ef;  /* 完了の淡い背景（派生：#4bb47d 12%） */
 
-  /* ── 影 ── */
-  --shadow-sm: 0 1px 2px rgba(33,22,10,.08);
-  --shadow-md: 0 10px 28px rgba(33,22,10,.12);
-  --shadow-lg: 0 26px 60px rgba(15,32,52,.30);
+  /* ── ブランド色（装飾専用。文字や小さな部品には使わない） ── */
+  --brand:           #00c4cc;  /* SmartHR Blue */
+
+  /* ── 影（SmartHR の Level 1 / 2） ── */
+  --shadow-sm: 0 2px 4px rgba(0,0,0,.1);   /* Level 1：カード */
+  --shadow-md: 0 2px 4px rgba(0,0,0,.1);   /* Level 1：hover・浮き */
+  --shadow-lg: 0 4px 8px rgba(0,0,0,.15);  /* Level 2：モーダル */
 
   /* ── 角丸 ── */
-  --r-sm: 6px;
-  --r-md: 14px;
-  --r-lg: 22px;
+  --r-sm: 6px;   /* ボタン・入力欄（SmartHR 指定値） */
+  --r-md: 8px;   /* カード・タイル */
+  --r-lg: 8px;   /* モーダル・大きな囲み */
 
-  /* ── フォント ── */
-  --f-display: 'Shippori Mincho', 'Hiragino Mincho ProN', serif;
-  --f-body:    'Zen Kaku Gothic New', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  /* ── フォント（SmartHR 推奨の游ゴシック。無い端末は Noto Sans JP） ── */
+  --f-display: AdjustedYuGothic, "Yu Gothic", YuGothic, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --f-body:    AdjustedYuGothic, "Yu Gothic", YuGothic, "Hiragino Sans", "Noto Sans JP", sans-serif;
 }

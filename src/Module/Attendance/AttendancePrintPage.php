@@ -107,7 +107,7 @@ final class AttendancePrintPage
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title><?php echo esc_html($title); ?></title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="<?php echo esc_url($css('ims-tokens.css')); ?>">
 <link rel="stylesheet" href="<?php echo esc_url($css('attendance-grid.css')); ?>">
 <link rel="stylesheet" href="<?php echo esc_url($css('attendance-print.css')); ?>">

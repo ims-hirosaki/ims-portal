@@ -26,10 +26,10 @@ final class Assets
             return;
         }
 
-        // 07_design_system.md §3.2 準拠のWebフォント
+        // 07_design_system.md §3.2 準拠のWebフォント（游ゴシックが無い端末向けの代替。Windows/Mac は端末の游ゴシック・ヒラギノを使う）
         wp_enqueue_style(
             'ims-portal-fonts',
-            'https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap',
+            'https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap',
             [],
             null
         );
@@ -47,6 +47,14 @@ final class Assets
             'ims-portal-layout',
             IMS_PORTAL_URL . 'assets/css/portal.css',
             ['ims-portal-tokens'],
+            IMS_PORTAL_VERSION
+        );
+
+        // 見た目の上書き（SmartHR 風への刷新）。共有の portal.css は変更せず別ファイルにする。
+        wp_enqueue_style(
+            'ims-portal-theme',
+            IMS_PORTAL_URL . 'assets/css/portal-theme.css',
+            ['ims-portal-layout'],
             IMS_PORTAL_VERSION
         );
 

@@ -1,0 +1,23 @@
+/**
+ * ポータル共通の見た目の上書き（SmartHR 風への刷新）。
+ *
+ * ・共有の portal.css は変更せず、このファイルで装飾だけを上書きする。
+ * ・配置・大きさ・余白は変えない。色・グラデーション・質感だけを扱う。
+ * ・SmartHR はグラデーションや地紋を使わないフラットな面なので、単色に置き換える。
+ */
+
+/* §4.2 ブランドストリップ：藍→金のグラデーションをブランド色の単色に */
+.brand-strip {
+  background: var(--brand);
+}
+
+/* マイページのプロフィールヘッダー：グラデーションと斜線の地紋をやめて単色に */
+.profile-header {
+  background: var(--indigo);
+}
+.profile-header::before {
+  background-image: none;
+}
+
+/* ヘッダー内の「在籍」タグ：旧色（苔の淡色）を白抜きに揃える */
+.profile-tags .tag-active { background: rgba(255, 255, 255, .18); color: #fff; }

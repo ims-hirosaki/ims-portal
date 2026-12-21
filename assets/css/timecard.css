@@ -23,7 +23,7 @@
 /* ── 打刻コンソール（上段・藍のパネル） ───────────────── */
 
 .tc-console {
-  background: linear-gradient(160deg, var(--indigo) 0%, var(--indigo-deep) 100%);
+  background: var(--indigo);
   color: #fff;
   border-radius: var(--r-lg);
   padding: 26px 28px;
@@ -143,8 +143,8 @@
   box-shadow: 0 8px 20px rgba(0, 0, 0, .25);
 }
 
-.tc-punch-btn.is-primary:not(:disabled):hover { background: #4d6940; }
-.tc-punch-btn.is-danger:not(:disabled):hover  { background: #9c3a25; }
+.tc-punch-btn.is-primary:not(:disabled):hover { background: #255a3f; }
+.tc-punch-btn.is-danger:not(:disabled):hover  { background: #ca1b51; }
 
 .tc-punch-btn:not(:disabled):active {
   transform: scale(.97);
@@ -188,12 +188,12 @@
 }
 
 .tc-punch-hint.is-success {
-  color: #bfe3ac;
+  color: #d9f3e5;
   font-weight: 500;
 }
 
 .tc-punch-hint.is-error {
-  color: #f3b7a6;
+  color: #ffe0ea;
   font-weight: 500;
 }
 
@@ -293,7 +293,7 @@
   font-size: 12px;
   font-weight: 700;
   color: var(--ink-soft);
-  background: var(--indigo-tint);
+  background: var(--line-soft); /* 表ヘッダ（SmartHR の HEAD 色） */
   border-bottom: 1px solid var(--line);
 }
 
@@ -309,7 +309,7 @@
 .tc-col-date.is-sun { color: var(--vermillion); }
 
 .tc-table tr.is-today {
-  background: #FBF6E3; /* 薄黄ハイライト（今日） */
+  background: #fffae8; /* 薄黄ハイライト（今日） */
 }
 
 .tc-time {
