@@ -36,6 +36,32 @@ final class GrantRepository
     }
 
     /**
+     * 複数の社員の付与（取り消したものも含む）。社員ID => 付与日の古い順の行。
+     *
+     * @param array<int, int> $user_ids
+     * @return array<int, array<int, array<string, mixed>>>
+     */
+    public static function for_users(array $user_ids): array
+    {
+        global $wpdb;
+        $user_ids = array_values(array_unique(array_filter(array_map('intval', $user_ids))));
+        $out = array_fill_keys($user_ids, []);
+        if ($user_ids === []) {
+            return $out;
+        }
+        $table = Schema::grants_table();
+        $in    = implode(',', array_fill(0, count($user_ids), '%d'));
+        $rows  = $wpdb->get_results(
+            $wpdb->prepare("SELECT * FROM {$table} WHERE user_id IN ({$in}) ORDER BY grant_date ASC, id ASC", $user_ids),
+            ARRAY_A
+        );
+        foreach ((array) $rows as $r) {
+            $out[(int) $r['user_id']][] = $r;
+        }
+        return $out;
+    }
+
+    /**
      * 取り消していない移行時の残日数の「社員ID|付与日」（取り込みの重複チェック用）。
      *
      * @param array<int, int> $user_ids

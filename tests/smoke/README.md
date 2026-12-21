@@ -120,3 +120,5 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `paid_leave_calculators_test.php` | 5z-3 有給の計算（09 §4）：付与日の並び（全員そろえる・入社日ごと・月末）・付与日数（通常・比例付与・年間日数）・勤怠の行から取得・残日数（繰越分から使う・2年で消える・マイナスは次の付与から差し引く・退職）・年5日（重なる期間は月数÷12×5日を切り上げ）・時間休の年間上限 |
 | `paid_leave_opening_import_test.php` | 5z-4 移行時の残日数の CSV（`OpeningImportCalculator`。09 §5.4）：見出し・有効期限の初期値（2年）・付与日は管理を始めた日以前・切れている分は不可・0.5 刻み・重複（ファイル内／取り込み済み） |
 | `db/paid_leave_grant_repository_test.php` | 5z-4 付与の記録（実DB。`GrantRepository`）：移行時の残日数をまとめて保存・取り込み済みの判定（取り消しは除く）・途中で失敗したら1件も残さない |
+| `paid_leave_status_test.php` | 5z-5 社員1人の有給の状況（`EmployeeLeaveStatus`）：残日数・先の予定・いちばん近い有効期限・前回の付与（取り消しは飛ばす）・年5日の状態（お知らせ／期限切れは1年で色から外す）・時間休の残り、と CSV（`LedgerCsvBuilder`。一覧・管理簿の並び・取り消しの備考・先の予定・BOM／CRLF） |
+| `db/paid_leave_status_repository_test.php` | 5z-5 有給の一覧の読み出し（実DB）：複数の社員の付与をまとめて読む（`GrantRepository::for_users`）・有給系の勤怠フラグの日だけを管理を始めた日から読む（`LeaveUsageRepository`） |

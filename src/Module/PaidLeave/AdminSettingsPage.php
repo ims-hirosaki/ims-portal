@@ -27,23 +27,15 @@ final class AdminSettingsPage
 
     public static function init(): void
     {
-        add_action('admin_menu', [self::class, 'register_menu'], 9);
+        add_action('admin_menu', [self::class, 'register_menu'], 10);
         add_action('admin_enqueue_scripts', [self::class, 'enqueue']);
         add_action('admin_post_' . self::ACTION, [self::class, 'handle_save']);
     }
 
     public static function register_menu(): void
     {
-        add_menu_page(
-            '有給管理',
-            '有給管理',
-            self::CAP,
-            self::MENU_SLUG,
-            [self::class, 'render'],
-            'dashicons-calendar',
-            26.4 // 社員管理（26）と勤怠管理（26.3）の後
-        );
-        add_submenu_page(self::MENU_SLUG, '有給の設定', '設定', self::CAP, self::MENU_SLUG, [self::class, 'render']);
+        // 親メニュー「有給管理」は有給の一覧（AdminListPage。5z-5）。URL（page=ims-paid-leave-settings）は変えない。
+        add_submenu_page(AdminListPage::MENU_SLUG, '有給の設定', '設定', self::CAP, self::MENU_SLUG, [self::class, 'render']);
     }
 
     public static function enqueue(string $hook): void

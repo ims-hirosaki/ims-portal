@@ -39,7 +39,7 @@ final class AdminImportPage
 
     public static function register_menu(): void
     {
-        add_submenu_page(AdminSettingsPage::MENU_SLUG, '残日数の取り込み', '残日数の取り込み', self::CAP, self::MENU_SLUG, [self::class, 'render']);
+        add_submenu_page(AdminListPage::MENU_SLUG, '残日数の取り込み', '残日数の取り込み', self::CAP, self::MENU_SLUG, [self::class, 'render']);
     }
 
     public static function enqueue(string $hook): void
