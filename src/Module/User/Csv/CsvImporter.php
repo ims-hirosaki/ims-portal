@@ -8,6 +8,7 @@ use IMS\Module\User\AccountChangeLogRepository;
 use IMS\Module\User\Auth\GoogleDomain;
 use IMS\Module\User\Auth\GoogleOAuth;
 use IMS\Module\User\EmployeeRepository;
+use IMS\Module\User\EmploymentStatusTransition;
 use IMS\Module\User\MasterRepository;
 use IMS\Support\ApproverRoleCheck;
 use IMS\Support\UserRepository;
@@ -153,6 +154,14 @@ final class CsvImporter
                 }
             } else {
                 $result['updated']++;
+            }
+
+            // 復職した社員のパスワードは、退職時に無効にしたまま（画面での復職と同じ）。案内を出す（A10）
+            if ($apply['status_action'] === EmploymentStatusTransition::REINSTATE
+                && UserRepository::get_auth_type($uid) === 'password') {
+                $result['warnings'][] = ['row' => $line, 'code' => $fields['employee_code'], 'messages' => [
+                    '退職から戻しました。パスワードは退職時に無効にしたままなので、本人がログインできるよう「パスワードをお忘れの方」から再設定してもらうか、パスワードを設定し直して伝えてください。',
+                ]];
             }
 
             if ($fields['first_approver_code'] !== '' || $fields['final_approver_code'] !== '') {
@@ -378,8 +387,14 @@ final class CsvImporter
                 update_user_meta($uid, $key, (int) $f[$key]);
             }
         }
+        $prev_status = $created ? '' : (string) get_user_meta($uid, 'employment_status', true);
         if ($f['employment_status'] !== '') {
             update_user_meta($uid, 'employment_status', $f['employment_status']);
+        }
+        // 退職・復職のときは、社員編集画面と同じ処理を行う（全端末のログアウト・パスワードの無効化・退職処理日。A10）
+        $status_action = EmployeeRepository::apply_status_transition($uid, $prev_status, $f['employment_status'], $operator_id);
+        if ($created && $status_action === EmploymentStatusTransition::RETIRE) {
+            $temp_password = null; // パスワードは無効にしたので、仮パスワードのメールは送らない
         }
         if ($f['scheduled_work_hours'] !== '') {
             update_user_meta($uid, 'scheduled_work_hours', number_format((float) $f['scheduled_work_hours'], 2, '.', ''));
@@ -399,7 +414,7 @@ final class CsvImporter
             }
         }
 
-        return ['user_id' => $uid, 'created' => $created, 'temp_password' => $temp_password];
+        return ['user_id' => $uid, 'created' => $created, 'temp_password' => $temp_password, 'status_action' => $status_action];
     }
 
     // ── ヘルパー ───────────────────────────────────────────

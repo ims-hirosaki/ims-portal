@@ -109,3 +109,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `google_domain_test.php` | 5y-20 Google ログインの許可ドメインの判定（`GoogleDomain`。ログイン・社員編集・CSV で共通。修正管理表 A49） |
 | `retirement_guard_test.php` | 5y-27 自分自身・在籍中の最後のシステム管理者は退職にできない（`RetirementGuard`。社員編集・CSV・退職処理ボタンで共通。修正管理表 A8） |
 | `launcher_scheme_rule_test.php` | 5y-28 外部ツールランチャーの起動URLは、許可したアプリの形式だけ（`LauncherSchemeRule`。保存とダッシュボードの表示で共通。修正管理表 A9） |
+| `employment_status_transition_test.php` | 5y-29 在籍状況が変わるときの退職処理・復職処理の判定（`EmploymentStatusTransition`。社員編集・CSV で共通。修正管理表 A10） |

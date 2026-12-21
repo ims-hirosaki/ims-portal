@@ -590,13 +590,8 @@ final class AdminUserFields
         ]);
 
         // 在籍状況の遷移に伴う副作用（退職ボタン以外の経路でも確実に走らせる）
-        if ($new_status === '退職' && $prev_status !== '退職') {
-            EmployeeRepository::retire($user_id, get_current_user_id());
-        } elseif ($new_status !== '退職' && $prev_status === '退職') {
-            EmployeeRepository::reinstate($user_id);
-            // reinstate は status を「在籍」に固定するため、選択値が休職等の場合は上書きし直す
-            update_user_meta($user_id, 'employment_status', $new_status);
-        }
+        // （判定と処理は社員CSVと共通。A10）
+        EmployeeRepository::apply_status_transition($user_id, (string) $prev_status, $new_status, get_current_user_id());
 
         self::save_default_business($user_id, (int) ($_POST['ims_default_business_id'] ?? 0));
 
