@@ -747,6 +747,38 @@ final class PunchService
      */
     public static function add_missing_punch(int $user_id, string $work_date, string $punch_type, string $punched_at, string $reason, bool $confirm_submitted = false): array
     {
+        return self::add_punch_core($user_id, $user_id, $work_date, $punch_type, $punched_at, $reason, $confirm_submitted);
+    }
+
+    /**
+     * 人事・管理者が、社員を指定して打刻を追加する（修正管理表 A24。打刻ログ照会の「打刻を追加する」）。
+     *
+     * 押し忘れた社員の分を、修正許可の設定（禁止・当日のみ）に関わらず直せるようにする。
+     * 範囲（対象日 0:00〜翌日 12:00・今より前）・締め後ロック・提出済みの確認・重複・順序の矛盾は
+     * add_missing_punch() と同じ規則（add_punch_core）で確かめる。修正履歴の「修正者」には操作した人が入る。
+     *
+     * @return array{ok:bool, code:string, message:string, log_id?:int, punched_at?:string, work_date?:string, punch_type?:string}
+     */
+    public static function add_punch_for_employee(int $actor_id, int $target_user_id, string $work_date, string $punch_type, string $punched_at, string $reason, bool $confirm_submitted = false): array
+    {
+        if (!Capabilities::can_manage_users()) {
+            return self::fail('correction_not_allowed', '社員の打刻を追加できるのは、人事管理担当者・システム管理者だけです。');
+        }
+        $target = $target_user_id > 0 ? get_userdata($target_user_id) : false;
+        if (!$target || !user_can($target, 'ims_use_portal')) {
+            return self::fail('not_found', '対象の社員が見つかりません。');
+        }
+        return self::add_punch_core($actor_id, $target_user_id, $work_date, $punch_type, $punched_at, $reason, $confirm_submitted);
+    }
+
+    /**
+     * 打刻の追加の本体。$actor_id は操作した人（修正履歴の修正者）、$user_id は打刻の持ち主。
+     * スタッフ本人の追加では両方同じ。
+     *
+     * @return array{ok:bool, code:string, message:string, log_id?:int, punched_at?:string, work_date?:string, punch_type?:string}
+     */
+    private static function add_punch_core(int $actor_id, int $user_id, string $work_date, string $punch_type, string $punched_at, string $reason, bool $confirm_submitted): array
+    {
         $reason = trim($reason);
         if ($reason === '') {
             return self::fail('reason_required', '追加理由を入力してください。');
@@ -819,7 +851,7 @@ final class PunchService
             );
         }
 
-        $log_id = Repository::add_punch($user_id, $work_date, $punch_type, $new_mysql, $reason, $user_id);
+        $log_id = Repository::add_punch($user_id, $work_date, $punch_type, $new_mysql, $reason, $actor_id);
         if ($log_id === 0) {
             return self::fail('db_error', '打刻の追加に失敗しました。時間をおいて再度お試しください。', $work_date);
         }

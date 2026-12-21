@@ -9,11 +9,17 @@
  *   （PunchService::correct_punch）が判定する。
  * ・「取消」ボタンで打刻取り消しモーダルを開く。既存の打刻取り消しREST
  *   （POST ims/v1/timecard/logs/{log_id}/void・2iで追加）をそのまま使う。
+ * ・「打刻を追加する」で、社員を選んで打刻を追加するモーダルを開く（修正管理表 A24。
+ *   POST ims/v1/timecard/admin/logs/add。人事管理担当者以上だけ。判定はサーバー側）。
  */
 (function () {
     'use strict';
 
     document.addEventListener('DOMContentLoaded', function () {
+        var addBtn = document.querySelector('.ims-tc-add-btn');
+        if (addBtn) {
+            addBtn.addEventListener('click', openAddModal);
+        }
         var table = document.querySelector('.ims-tc-log-table');
         if (!table) {
             return;
@@ -343,6 +349,178 @@
 
         overlay.appendChild(modal);
         document.body.appendChild(overlay);
+    }
+
+    /** A24：社員を選んで打刻を追加する。 */
+    function openAddModal() {
+        var cfg = window.imsTimecardAdmin || {};
+        var overlay = document.createElement('div');
+        overlay.className = 'ims-tc-modal-overlay';
+        var modal = document.createElement('div');
+        modal.className = 'ims-tc-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+
+        var title = document.createElement('h2');
+        title.textContent = '打刻を追加する';
+        modal.appendChild(title);
+
+        var body = document.createElement('div');
+        body.className = 'ims-tc-modal-body';
+        modal.appendChild(body);
+
+        var info = document.createElement('p');
+        info.className = 'ims-tc-modal-info';
+        info.textContent = '押し忘れた打刻を、社員に代わって追加します。追加した記録は修正履歴に「追加」として、あなたの名前と理由つきで残ります。';
+        body.appendChild(info);
+
+        function field(labelText, input) {
+            var label = document.createElement('label');
+            label.className = 'ims-tc-modal-field';
+            var span = document.createElement('span');
+            span.textContent = labelText;
+            label.appendChild(span);
+            label.appendChild(input);
+            body.appendChild(label);
+            return input;
+        }
+
+        var userSelect = document.createElement('select');
+        var placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = '社員を選んでください';
+        userSelect.appendChild(placeholder);
+        (cfg.employees || []).forEach(function (e) {
+            var opt = document.createElement('option');
+            opt.value = String(e.id);
+            opt.textContent = e.label;
+            userSelect.appendChild(opt);
+        });
+        field('社員', userSelect);
+
+        var dateInput = document.createElement('input');
+        dateInput.type = 'date';
+        if (cfg.today) {
+            dateInput.max = cfg.today;
+        }
+        field('対象日（どの日の勤務か）', dateInput);
+
+        var typeSelect = document.createElement('select');
+        Object.keys(cfg.punchTypes || {}).forEach(function (key) {
+            var opt = document.createElement('option');
+            opt.value = key;
+            opt.textContent = cfg.punchTypes[key];
+            typeSelect.appendChild(opt);
+        });
+        field('打刻の種類', typeSelect);
+
+        var dtInput = document.createElement('input');
+        dtInput.type = 'datetime-local';
+        field('打刻の日時', dtInput);
+
+        var rangeNote = document.createElement('p');
+        rangeNote.className = 'ims-tc-modal-info';
+        rangeNote.textContent = '日時は、対象日の 0:00 から翌日の 12:00 までで入れられます（夜勤明けの退勤は翌日の日時で入れます）。';
+        body.appendChild(rangeNote);
+
+        // 対象日を選んだら、日時の入力範囲と初期値をその日に合わせる（入力の手がかり。実際の拒否はサーバー側）
+        dateInput.addEventListener('change', function () {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateInput.value)) {
+                return;
+            }
+            var d = new Date(dateInput.value + 'T00:00:00');
+            d.setDate(d.getDate() + 1);
+            var next = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+            dtInput.min = dateInput.value + 'T00:00';
+            dtInput.max = next + 'T12:00';
+            if (!dtInput.value || dtInput.value.substring(0, 10) !== dateInput.value) {
+                dtInput.value = dateInput.value + 'T09:00';
+            }
+        });
+
+        var reasonInput = document.createElement('textarea');
+        reasonInput.rows = 3;
+        reasonInput.placeholder = '例：出勤の押し忘れ（本人から申し出あり）';
+        field('追加の理由', reasonInput);
+
+        var errorEl = document.createElement('p');
+        errorEl.className = 'ims-tc-modal-error';
+        errorEl.hidden = true;
+        body.appendChild(errorEl);
+
+        var actions = document.createElement('div');
+        actions.className = 'ims-tc-modal-actions';
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'button';
+        cancelBtn.textContent = 'キャンセル';
+        var submitBtn = document.createElement('button');
+        submitBtn.type = 'button';
+        submitBtn.className = 'button button-primary';
+        submitBtn.textContent = '追加する';
+        actions.appendChild(cancelBtn);
+        actions.appendChild(submitBtn);
+        body.appendChild(actions);
+
+        function close() {
+            if (overlay.parentNode) {
+                overlay.parentNode.removeChild(overlay);
+            }
+            document.removeEventListener('keydown', onKeydown);
+        }
+        function onKeydown(e) {
+            if (e.key === 'Escape') {
+                close();
+            }
+        }
+        overlay.addEventListener('click', function (e) {
+            if (e.target === overlay) {
+                close();
+            }
+        });
+        document.addEventListener('keydown', onKeydown);
+        cancelBtn.addEventListener('click', close);
+
+        submitBtn.addEventListener('click', function () {
+            var reason = reasonInput.value.trim();
+            if (!userSelect.value || !dateInput.value || !dtInput.value || !reason) {
+                errorEl.textContent = '社員・対象日・打刻の日時・追加の理由を入力してください。';
+                errorEl.hidden = false;
+                return;
+            }
+            errorEl.hidden = true;
+            submitBtn.disabled = true;
+            cancelBtn.disabled = true;
+
+            restPost(cfg.addRoute || '', {
+                user_id: parseInt(userSelect.value, 10),
+                work_date: dateInput.value,
+                punch_type: typeSelect.value,
+                punched_at: dtInput.value.replace('T', ' ') + ':00',
+                reason: reason
+            }).then(function (res) {
+                var data = res.data || {};
+                if (res.status >= 200 && res.status < 300 && data.ok) {
+                    close();
+                    window.alert(data.message || '打刻を追加しました。');
+                    window.location.reload();
+                    return;
+                }
+                errorEl.textContent = data.message || '追加できませんでした。';
+                errorEl.hidden = false;
+                submitBtn.disabled = false;
+                cancelBtn.disabled = false;
+            }).catch(function () {
+                errorEl.textContent = '通信に失敗しました。もう一度お試しください。';
+                errorEl.hidden = false;
+                submitBtn.disabled = false;
+                cancelBtn.disabled = false;
+            });
+        });
+
+        overlay.appendChild(modal);
+        document.body.appendChild(overlay);
+        userSelect.focus();
     }
 
     function buildSteps() {

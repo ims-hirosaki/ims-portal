@@ -86,7 +86,31 @@ final class AdminLogSearchPage
             'correctRoute' => 'timecard/logs/{log_id}/correct',
             // {log_id} はJS側でログIDに置換する（2iのREST取り消しエンドポイントを流用）
             'voidRoute'    => 'timecard/logs/{log_id}/void',
+            // A24：人事・管理者が社員を指定して打刻を追加する
+            'addRoute'     => 'timecard/admin/logs/add',
+            'employees'    => self::employee_choices(),
+            'punchTypes'   => self::PUNCH_TYPE_LABELS,
+            'today'        => current_time('Y-m-d'),
         ]);
+    }
+
+    /**
+     * 「打刻を追加する」で選べる社員（在籍中で、ポータルを使える人。社員番号順）。
+     *
+     * @return array<int, array{id:int, label:string}>
+     */
+    private static function employee_choices(): array
+    {
+        $out = [];
+        foreach (EmployeeRepository::list_employees(false) as $u) {
+            if (!user_can($u, 'ims_use_portal')) {
+                continue;
+            }
+            $code  = (string) get_user_meta($u->ID, 'employee_code', true);
+            $out[] = ['id' => (int) $u->ID, 'code' => $code, 'label' => ($code !== '' ? $code . ' ' : '') . $u->display_name];
+        }
+        usort($out, static fn(array $a, array $b): int => [$a['code'] === '', $a['code'], $a['id']] <=> [$b['code'] === '', $b['code'], $b['id']]);
+        return array_map(static fn(array $e): array => ['id' => $e['id'], 'label' => $e['label']], $out);
     }
 
     public static function render(): void
@@ -100,8 +124,10 @@ final class AdminLogSearchPage
         ?>
         <div class="wrap ims-admin">
             <h1 class="wp-heading-inline">打刻ログ照会</h1>
+            <button type="button" class="page-title-action ims-tc-add-btn">打刻を追加する</button>
             <hr class="wp-header-end">
             <p class="ims-sub">労働基準監督署の調査対応・打刻の疑義確認・自動補完や修正履歴の証跡確認のための監査用画面です。日常的な打刻修正は各自の打刻コンソールをご利用ください。</p>
+            <p class="ims-sub">社員が打刻を押し忘れたときは、「打刻を追加する」から理由を付けて追加できます（修正の許可設定に関わらず、人事管理担当者・システム管理者だけが使えます）。</p>
 
             <?php self::render_search_form($filters); ?>
 
