@@ -103,3 +103,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/final_approve_totals_test.php` | 5y-9 最終承認のときに月の合計を計算し直す（実DB。提出後に直した分が入る・確定の取り消し後の再承認でも計算し直す・差し戻しでは書き換えない。修正管理表 A4） |
 | `punch_datetime_range_test.php` | 5y-10 打刻の修正・追加で入れられる日時（対象日 0:00〜翌日 12:00、かつ今より前。`PunchDatetimeRange`。修正管理表 A6） |
 | `deferred_profile_save_test.php` | 5y-12 社員編集画面の業務項目は、エラーが無いときだけ保存する（`DeferredProfileSave`。修正管理表 A7） |
+| `db/open_shift_voided_test.php` | 5y-13 日をまたぐ勤務の判定（`Repository::open_shift`）で、取り消した打刻を数えない（実DB。修正管理表 A19） |

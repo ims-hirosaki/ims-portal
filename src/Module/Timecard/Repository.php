@@ -190,6 +190,7 @@ final class Repository
      * 出勤時刻（clock_in_at）も併せて返す。
      *
      * 日またぎ勤務で、深夜の休憩・退勤打刻を出勤日側へ寄せるために使う。
+     * 取り消した打刻は数えない（修正管理表 A19。取り消した退勤で勤務が閉じたことにならないように）。
      *
      * **経過時間による足切り（N時間以内か）はここでは行わない。**
      * SQL に埋め込むと WordPress 無しでテストできなくなるため、この関数は候補を返すことに徹し、
@@ -212,6 +213,7 @@ final class Repository
                  FROM {$table}
                  WHERE user_id = %d
                    AND work_date BETWEEN %s AND %s
+                   AND voided_at IS NULL
                  GROUP BY work_date
                  HAVING clock_in_at IS NOT NULL
                     AND SUM(punch_type = 'clock_out') = 0
