@@ -69,6 +69,7 @@ final class RestController
         'not_found'                 => 404,
         'invalid_datetime'          => 400,
         'month_closed'              => 403,
+        'month_submitted'           => 403,
         'correction_not_allowed'    => 403,
         'inconsistent'              => 400,
         'already_voided'            => 409,

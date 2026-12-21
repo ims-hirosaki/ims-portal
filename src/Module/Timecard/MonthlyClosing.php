@@ -43,4 +43,25 @@ final class MonthlyClosing
         return $summary !== null
             && (string) $summary['status'] === \IMS\Module\Attendance\MonthlySummaryCalculator::CONFIRMED;
     }
+
+    /**
+     * 指定ユーザー・work_date の月度が提出済み（提出済み・チェック承認済み。確定は is_locked）かどうか（修正管理表 A5）。
+     * 03 §3.4「提出済：スタッフの編集がロックされる」。差し戻されると false に戻る。テーブル不在時は false。
+     */
+    public static function is_submitted(int $user_id, string $work_date): bool
+    {
+        global $wpdb;
+        $table = $wpdb->prefix . 'monthly_summary';
+
+        $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table));
+        if ($exists !== $table) {
+            return false;
+        }
+
+        $year_month = \IMS\Module\Attendance\SalaryCycleSettings::year_month_for_date($work_date);
+        $status     = \IMS\Module\Attendance\MonthlySummaryService::current_status($user_id, $year_month);
+
+        return !in_array($status, \IMS\Module\Attendance\MonthlySummaryCalculator::SUBMITTABLE_FROM, true)
+            && $status !== \IMS\Module\Attendance\MonthlySummaryCalculator::CONFIRMED;
+    }
 }

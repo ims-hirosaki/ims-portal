@@ -493,6 +493,25 @@ final class PunchService
 
     // ── 打刻修正（2e） ──────────────────────────────────────
 
+    /** 提出済みの月をスタッフ本人が直そうとしたときの文言（修正管理表 A5） */
+    public const MONTH_SUBMITTED_MESSAGE = 'この月の勤怠は提出済みのため、打刻を変更できません。直す必要があるときは、承認者に差し戻しを依頼してください。';
+
+    /**
+     * 提出済みの月の打刻を、この操作者が変えてよいか（修正管理表 A5。純粋関数）。
+     * スタッフ本人（ims_manage_users を持たない人）は、提出してから差し戻されるまで変えられない（03 §3.4）。
+     * 人事・管理者は変えられる。止めるときは失敗コード、通すときは null。
+     *
+     * @param bool $is_manager   ims_manage_users を持つか（hr_admin / administrator）
+     * @param bool $is_submitted 対象の月が提出済み・チェック承認済みか（確定は締め後ロックで別に止める）
+     */
+    public static function submission_lock(bool $is_manager, bool $is_submitted): ?string
+    {
+        if ($is_submitted && !$is_manager) {
+            return 'month_submitted';
+        }
+        return null;
+    }
+
     /**
      * 打刻修正が許可されるかを判定する純粋ロジック（§3.4「修正許可レベルの動作」）。
      * DB/WPに触れない。締め後ロック（MonthlyClosing）はこれより優先して呼び出し側で
@@ -560,6 +579,10 @@ final class PunchService
         // 締め後ロックはすべての操作者に優先して効く（§3.4）。
         if (MonthlyClosing::is_locked($log['user_id'], $log['work_date'])) {
             return self::fail('month_closed', 'この月度は締め処理が完了しているため修正できません。', $log['work_date']);
+        }
+        // 提出済みの月は、スタッフ本人は変えられない（A5。差し戻されると変えられる）。
+        if (self::submission_lock(Capabilities::can_manage_users(), MonthlyClosing::is_submitted($log['user_id'], $log['work_date'])) !== null) {
+            return self::fail('month_submitted', self::MONTH_SUBMITTED_MESSAGE, $log['work_date']);
         }
 
         $allowed = self::can_correct_punch(
@@ -653,6 +676,10 @@ final class PunchService
         if (MonthlyClosing::is_locked($user_id, $work_date)) {
             return self::fail('month_closed', 'この月度は締め処理が完了しているため追加できません。', $work_date);
         }
+        // 提出済みの月は、スタッフ本人は変えられない（A5。差し戻されると変えられる）。
+        if (self::submission_lock(Capabilities::can_manage_users(), MonthlyClosing::is_submitted($user_id, $work_date)) !== null) {
+            return self::fail('month_submitted', self::MONTH_SUBMITTED_MESSAGE, $work_date);
+        }
 
         $allowed = self::can_correct_punch(
             Capabilities::can_manage_users(),
@@ -741,6 +768,10 @@ final class PunchService
 
         if (MonthlyClosing::is_locked($log['user_id'], $log['work_date'])) {
             return self::fail('month_closed', 'この月度は締め処理が完了しているため取り消せません。', $log['work_date']);
+        }
+        // 提出済みの月は、スタッフ本人は変えられない（A5。差し戻されると変えられる）。
+        if (self::submission_lock(Capabilities::can_manage_users(), MonthlyClosing::is_submitted($log['user_id'], $log['work_date'])) !== null) {
+            return self::fail('month_submitted', self::MONTH_SUBMITTED_MESSAGE, $log['work_date']);
         }
 
         $allowed = self::can_correct_punch(

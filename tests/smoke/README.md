@@ -99,3 +99,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `account_change_log_test.php` | 5y-2 ログイン情報（メールアドレス・認証方式）の変更履歴の判定・追記・表示文（`AccountChangeLog`。修正管理表 A1） |
 | `account_protection_test.php` | 5y-4 システム管理者のアカウントはシステム管理者以外が編集・削除・権限変更できない／人事が選べる権限グループ／新規追加の権限グループの初期値（5y-5）（`AccountProtectionRules`。修正管理表 A2） |
 | `daily_metrics_to_save_test.php` | 5y-6 打刻を取り消して出勤・退勤が欠けた日は、保存済みの労働時間を空にする（`AttendanceFlagCalculator::metrics_to_save`。修正管理表 A3） |
+| `punch_submission_lock_test.php` | 5y-7 提出済みの月は、スタッフ本人は打刻の修正・追加・取り消しができない（`PunchService::submission_lock`。修正管理表 A5） |
