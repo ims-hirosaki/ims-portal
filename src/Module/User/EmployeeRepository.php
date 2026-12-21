@@ -235,6 +235,39 @@ final class EmployeeRepository
     }
 
     /**
+     * 入社日・退職日・週の所定労働日数・年間の所定労働日数を保存する（09 §3.2）。
+     * 値は EmploymentTermsRule::validate() で確かめたもの。
+     *
+     * @param array<string, string> $values       項目キー => 値（'' は空欄）
+     * @param bool                  $blank_clears true：空欄は未登録にする（社員編集画面）／false：空欄は変えない（社員CSV）
+     */
+    public static function save_employment_terms(int $user_id, array $values, bool $blank_clears): void
+    {
+        foreach (array_keys(EmploymentTermsRule::LABELS) as $key) {
+            $value = (string) ($values[$key] ?? '');
+            if ($value !== '') {
+                update_user_meta($user_id, $key, $value);
+            } elseif ($blank_clears) {
+                delete_user_meta($user_id, $key);
+            }
+        }
+    }
+
+    /**
+     * 今の入社日などの値（項目キー => 値。未登録は ''）。
+     *
+     * @return array<string, string>
+     */
+    public static function employment_terms(int $user_id): array
+    {
+        $values = [];
+        foreach (array_keys(EmploymentTermsRule::LABELS) as $key) {
+            $values[$key] = (string) get_user_meta($user_id, $key, true);
+        }
+        return $values;
+    }
+
+    /**
      * 承認者設定を保存する。自己承認禁止・権限レベル検証つき。
      * @return true|\WP_Error
      */

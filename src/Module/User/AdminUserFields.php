@@ -18,7 +18,8 @@ if (!defined('ABSPATH')) {
  *
  * カード構成：
  *   ① 基本情報・ログイン設定（社員番号・認証方式）
- *   ② 所属情報（所属/部署/役職/職種/雇用形態/在籍状況/所定労働時間）
+ *   ② 所属情報（所属/部署/役職/職種/雇用形態/在籍状況/所定労働時間/
+ *      入社日・退職日・週の所定労働日数・年間の所定労働日数 … 有給の計算に使う。09 §3.2）
  *   ③ 申請の承認者設定（確認者・最終承認者）
  *   ④ 給与・手当設定（ims_view_salary 権限保有者のみ表示・保存）
  *
@@ -176,10 +177,63 @@ final class AdminUserFields
                     <td><input type="number" step="0.25" min="0" max="24" id="ims_scheduled_work_hours"
                                name="ims_scheduled_work_hours" value="<?php echo esc_attr($hours); ?>" class="small-text"> 時間</td>
                 </tr>
+                <?php self::render_employment_terms_rows($uid); ?>
                 <?php self::render_default_business_row($uid); ?>
             </table>
         </div>
         <?php
+    }
+
+    /**
+     * 入社日・退職日・週の所定労働日数・年間の所定労働日数（09 §3.2。有給の付与日数・付与日・消える日の計算に使う）。
+     */
+    private static function render_employment_terms_rows(int $uid): void
+    {
+        $v      = EmployeeRepository::employment_terms($uid);
+        $notice = EmploymentTermsRule::missing_notice($v['hire_date'], $v['weekly_work_days'], $v['annual_work_days']);
+        ?>
+        <tr>
+            <th><label for="ims_hire_date">入社日</label></th>
+            <td><input type="date" id="ims_hire_date" name="ims_hire_date" value="<?php echo esc_attr($v['hire_date']); ?>">
+                <p class="description">有給を付与する日と日数の計算に使います。</p>
+                <?php if ($notice !== null) : ?>
+                    <p class="description ims-terms-notice">⚠ <?php echo esc_html($notice); ?></p>
+                <?php endif; ?>
+            </td>
+        </tr>
+        <tr>
+            <th><label for="ims_weekly_work_days">週の所定労働日数</label></th>
+            <td><input type="number" min="1" max="7" step="1" id="ims_weekly_work_days" name="ims_weekly_work_days"
+                       value="<?php echo esc_attr($v['weekly_work_days']); ?>" class="small-text"> 日
+                <p class="description">1週間に働く約束の日数です。週4日以下の人は、有給の日数が少なくなることがあります（比例付与）。</p></td>
+        </tr>
+        <tr>
+            <th><label for="ims_annual_work_days">年間の所定労働日数</label></th>
+            <td><input type="number" min="1" max="366" step="1" id="ims_annual_work_days" name="ims_annual_work_days"
+                       value="<?php echo esc_attr($v['annual_work_days']); ?>" class="small-text"> 日
+                <p class="description">週ごとの日数が決まっていない人だけ入れます。入れると、週の所定労働日数より優先します。</p></td>
+        </tr>
+        <tr>
+            <th><label for="ims_retirement_date">退職日</label></th>
+            <td><input type="date" id="ims_retirement_date" name="ims_retirement_date" value="<?php echo esc_attr($v['retirement_date']); ?>">
+                <p class="description">実際に退職する日です。この日の翌日から、残っている有給は使えなくなります。
+                    退職の手続き（在籍状況を「退職」にする）の前でも後でも入れられます。</p></td>
+        </tr>
+        <?php
+    }
+
+    /**
+     * 画面の入社日などの入力を確かめる（EmploymentTermsRule）。
+     *
+     * @return array{values: array<string, string>, errors: array<int, string>}
+     */
+    private static function employment_terms_input(): array
+    {
+        $raw = [];
+        foreach (array_keys(EmploymentTermsRule::LABELS) as $key) {
+            $raw[$key] = sanitize_text_field(wp_unslash((string) ($_POST['ims_' . $key] ?? '')));
+        }
+        return EmploymentTermsRule::validate($raw);
     }
 
     private static function render_approver_card(\WP_User $user): void
@@ -434,6 +488,13 @@ final class AdminUserFields
             $errors->add('ims_auth_type', '<strong>エラー</strong>：Google アカウント認証には ' . esc_html(GoogleDomain::label($domain)) . ' のメールアドレスが必要です。');
         }
 
+        // 入社日・退職日・週の所定労働日数・年間の所定労働日数（09 §3.2）
+        if (isset($_POST['ims_hire_date'])) {
+            foreach (self::employment_terms_input()['errors'] as $message) {
+                $errors->add('ims_employment_terms', '<strong>エラー</strong>：' . esc_html($message));
+            }
+        }
+
         // 承認者の自己参照・権限レベル
         $first = (int) ($_POST['ims_first_approver_id'] ?? 0);
         $final = (int) ($_POST['ims_final_approver_id'] ?? 0);
@@ -594,6 +655,7 @@ final class AdminUserFields
         EmployeeRepository::apply_status_transition($user_id, (string) $prev_status, $new_status, get_current_user_id());
 
         self::save_default_business($user_id, (int) ($_POST['ims_default_business_id'] ?? 0));
+        self::save_employment_terms($user_id);
 
         EmployeeRepository::save_approvers($user_id, [
             'first_approver_id' => $_POST['ims_first_approver_id'] ?? 0,
@@ -613,6 +675,19 @@ final class AdminUserFields
                 'allowance_date'              => isset($_POST['ims_allowance_date']) && is_array($_POST['ims_allowance_date']) ? wp_unslash($_POST['ims_allowance_date']) : [],
             ], get_current_user_id());
         }
+    }
+
+    /** 入社日などを保存する。空欄は未登録にする。正しくない入力は保存しない（validate でエラーを出している）。 */
+    private static function save_employment_terms(int $user_id): void
+    {
+        if (!isset($_POST['ims_hire_date'])) {
+            return; // 欄が出ていない画面からの保存では触らない
+        }
+        $checked = self::employment_terms_input();
+        if ($checked['errors'] !== []) {
+            return;
+        }
+        EmployeeRepository::save_employment_terms($user_id, $checked['values'], true);
     }
 
     /** デフォルト事業を保存する。0・存在しない・無効な事業なら「設定しない」にする。 */

@@ -68,7 +68,7 @@ final class CsvExporter
                 'commute_one_way_km'   => self::num(UserRepository::get_commute_one_way_km($uid)),
                 'first_approver_code'  => self::approver_code($first_approver_id),
                 'final_approver_code'  => self::approver_code($final_approver_id),
-            ];
+            ] + EmployeeRepository::employment_terms($uid); // 入社日・退職日・週／年間の所定労働日数（R〜U。09 §3.2）
 
             // CsvSchema の列順に並べる
             $ordered = [];

@@ -9,6 +9,7 @@ use IMS\Module\User\Auth\GoogleDomain;
 use IMS\Module\User\Auth\GoogleOAuth;
 use IMS\Module\User\EmployeeRepository;
 use IMS\Module\User\EmploymentStatusTransition;
+use IMS\Module\User\EmploymentTermsRule;
 use IMS\Module\User\MasterRepository;
 use IMS\Support\ApproverRoleCheck;
 use IMS\Support\UserRepository;
@@ -29,6 +30,8 @@ if (!defined('ABSPATH')) {
  * ・承認者（P/Q）は社員番号参照。取り込み内での前後関係に強くするため 2 パスで解決する
  *   （1パス目で全行の社員を作成/更新し code→id を確定 → 2パス目で承認者を設定）。
  * ・システム管理者のアカウントは、システム管理者以外の操作では変更しない（修正管理表 A1。判定は CsvAccountGuard）。
+ * ・R〜U 列（入社日・退職日・週の所定労働日数・年間の所定労働日数。09 §3.2）は EmploymentTermsRule で確かめる。
+ *   列が足りない古いCSV（17列）は、足りない列を空欄（＝変えない）として扱う。
  *
  * 検証の一部（CSVパース・列マッピング・形式チェック）は WordPress 非依存に切り出し、
  * 単体テスト可能にしている。
@@ -101,8 +104,9 @@ final class CsvImporter
             $line = $i + 1; // 表示用の行番号（1始まり、ヘッダ含む）
             $result['total']++;
 
-            // 17列にそろえる
-            $cells = array_pad(array_slice($cells, 0, 17), 17, '');
+            // 列数をそろえる（足りない列は空欄）
+            $width = count($keys);
+            $cells = array_pad(array_slice($cells, 0, $width), $width, '');
             $cells = array_map(static fn ($v): string => trim((string) $v), $cells);
             $data  = array_combine($keys, $cells);
 
@@ -124,6 +128,17 @@ final class CsvImporter
                 $result['errors'][] = ['row' => $line, 'code' => (string) $data['employee_code'], 'messages' => [$protected]];
                 continue;
             }
+
+            // 入社日・退職日など（09 §3.2）。空欄は今の値のままなので、今の値と合わせて確かめる
+            $terms = EmploymentTermsRule::validate(
+                self::terms_raw($data),
+                $existing_uid !== null ? EmployeeRepository::employment_terms($existing_uid) : []
+            );
+            if ($terms['errors'] !== []) {
+                $result['errors'][] = ['row' => $line, 'code' => (string) $data['employee_code'], 'messages' => $terms['errors']];
+                continue;
+            }
+            $fields['employment_terms'] = $terms['values'];
 
             // 自分自身・最後のシステム管理者は退職にできない（A8）
             if ($existing_uid !== null && $fields['employment_status'] === '退職' && !EmployeeRepository::is_retired($existing_uid)) {
@@ -293,6 +308,21 @@ final class CsvImporter
         return $f;
     }
 
+    /**
+     * R〜U 列の値（項目キー => 値）。WordPress 非依存。
+     *
+     * @param array<string,string> $data
+     * @return array<string,string>
+     */
+    public static function terms_raw(array $data): array
+    {
+        $raw = [];
+        foreach (array_keys(EmploymentTermsRule::LABELS) as $key) {
+            $raw[$key] = (string) ($data[$key] ?? '');
+        }
+        return $raw;
+    }
+
     private function validate_number(string $raw, string $label, array &$errors): string
     {
         if ($raw === '') {
@@ -405,6 +435,7 @@ final class CsvImporter
         if ($f['commute_one_way_km'] !== '') {
             update_user_meta($uid, 'commute_one_way_km', number_format((float) $f['commute_one_way_km'], 2, '.', ''));
         }
+        EmployeeRepository::save_employment_terms($uid, (array) ($f['employment_terms'] ?? []), false); // 空欄は変えない
 
         // 基本給：値あり かつ 権限あり のときのみ、現在値と異なれば履歴追記
         if ($f['base_salary'] !== '' && $can_view_salary) {

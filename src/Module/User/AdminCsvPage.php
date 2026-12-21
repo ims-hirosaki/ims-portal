@@ -160,7 +160,7 @@ final class AdminCsvPage
             </div>
 
             <div class="ims-card" style="max-width:820px;">
-                <h2>列の形式（A〜Q の17列固定）</h2>
+                <h2>列の形式（A〜U の21列）</h2>
                 <table class="wp-list-table widefat fixed striped">
                     <thead><tr><th style="width:60px;">列</th><th>項目</th><th style="width:80px;">必須</th></tr></thead>
                     <tbody>
@@ -183,6 +183,8 @@ final class AdminCsvPage
                     認証方式は <code>google_sso</code> または <code>password</code>。<code>google_sso</code> のメールは
                     <code><?php echo esc_html(\IMS\Module\User\Auth\GoogleDomain::label(\IMS\Module\User\Auth\GoogleOAuth::allowed_domain())); ?></code> ドメイン必須です。
                     <code>password</code> の新規作成時は仮パスワードを自動発行しメール送信します。
+                    入社日・退職日は <code>2026-04-01</code> または <code>2026/4/1</code> の形で入れます。
+                    以前の17列（A〜Q）のファイルもそのまま取り込めます（R〜U 列は変えません）。
                 </p>
             </div>
         </div>
