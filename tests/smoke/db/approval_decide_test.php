@@ -1,4 +1,5 @@
 <?php
+namespace IMS\Module\Approval { function error_log($m) { $GLOBALS['logged'][] = $m; return true; } }
 namespace {
 // コマンドライン専用（プラグインと一緒にサーバーへ配置されても、Webからは何もしない）
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
@@ -19,6 +20,7 @@ namespace {
 // 5h 決裁（実DB。ApprovalService::decide・ApprovalRepository::apply_decision）：現在の承認者だけ・コメント必須・同時操作の防止・決裁完了の連動で失敗したら戻す
 class WP_Error { private $c; private $m; private $d; function __construct($c = '', $m = '', $d = null) { $this->c = $c; $this->m = $m; $this->d = $d; } function get_error_code() { return $this->c; } function get_error_message() { return $this->m; } function get_error_data() { return $this->d; } }
 function is_wp_error($x) { return $x instanceof WP_Error; }
+function wp_json_encode($v, $o = 0) { return json_encode($v, $o); }
 $GLOBALS['now'] = '2026-12-17 10:00:00';
 function current_time($f) { return $f === 'Y-m-d' ? '2026-12-17' : $GLOBALS['now']; }
 function get_userdata($id) { return in_array($id, [10, 20, 30, 40], true) ? (object) ['ID' => $id] : false; }
@@ -36,6 +38,7 @@ mysqli_report(MYSQLI_REPORT_OFF);
 class DecideTestWpdb extends MiniWpdb { public $insert_id = 0; function insert($t, $d) { $r = parent::insert($t, $d); $this->insert_id = (int) $this->get_var('SELECT LAST_INSERT_ID()'); return $r; } }
 $wpdb = new DecideTestWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
+require IMS_SMOKE_ROOT . '/src/Module/Approval/LinkageFailure.php';
 foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalReviewCalculator', 'ApprovalFormDefinition', 'ApprovalRepository', 'ApprovalService'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalService as S;
 use IMS\Module\Approval\ApprovalRepository as R;
@@ -104,9 +107,15 @@ t('連動が失敗したら決裁しない（理由を返す）', S::decide(30, 
 t('ステータス・ステップは承認前のまま', [st($id3), R::find($id3)['confirmed_at']], [['pending', 2], null]);
 t('最終承認のログも残らない', lastlog($id3)['action'], 'step_approved');
 t('連動が書いたものも残らない', (int) $wpdb->get_var("SELECT COUNT(*) FROM wp_approval_meta WHERE approval_id = $id3 AND meta_key = '_linked'"), 0);
-t('お知らせも出さない', $GLOBALS['fired'], []);
+t('決裁のお知らせは出さない（連動失敗のお知らせだけ）', array_column($GLOBALS['fired'], 0), ['ims_approval_linkage_failed']);
+// A21：失敗は記録に残り、人事・管理者向けのお知らせが1回出る
+$fail = json_decode((string) $wpdb->get_var("SELECT meta_value FROM wp_approval_meta WHERE approval_id = $id3 AND meta_key = '_linkage_failure' ORDER BY id DESC LIMIT 1"), true);
+t('A21：失敗の記録（操作・だれ・コード・内容・日時）', $fail, ['at' => $GLOBALS['now'], 'operation' => 'confirm', 'actor_id' => 30, 'code' => 'linkage_failed', 'message' => '有給の反映に失敗しました。']);
+t('A21：お知らせに申請番号と記録を渡す', $GLOBALS['fired'][0], ['ims_approval_linkage_failed', $id3, $fail]);
+t('A21：エラーログにも1行残す', str_contains((string) end($GLOBALS['logged']), "稟議 #$id3 の決裁完了の連動（勤怠・経費への反映）に失敗"), true);
 $GLOBALS['linkage'] = false;
 t('連動が false を返したときも戻す', S::decide(30, $id3, 'approve', '', 2)->get_error_code(), 'linkage_failed');
+t('A21：失敗するたびに記録が増える（上書きしない）', (int) $wpdb->get_var("SELECT COUNT(*) FROM wp_approval_meta WHERE approval_id = $id3 AND meta_key = '_linkage_failure'"), 2);
 $GLOBALS['linkage'] = true;
 t('連動が直れば決裁できる', S::decide(30, $id3, 'approve', '', 2)['status'], 'confirmed');
 

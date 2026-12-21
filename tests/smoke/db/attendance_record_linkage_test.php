@@ -1,4 +1,5 @@
 <?php
+namespace IMS\Module\Approval { function error_log($m) { $GLOBALS['logged'][] = $m; return true; } }
 namespace {
 // コマンドライン専用（プラグインと一緒にサーバーへ配置されても、Webからは何もしない）
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
@@ -19,6 +20,8 @@ namespace {
 // 5k 遅刻・早退／残業の決裁完了で勤怠に記録（実DB。AttendanceRecordLinkage・ApprovalRepository::apply_decision・DailyAttendanceRepository::save_approval_fields）
 class WP_Error { private $c; private $m; private $d; function __construct($c = '', $m = '', $d = null) { $this->c = $c; $this->m = $m; $this->d = $d; } function get_error_code() { return $this->c; } function get_error_message() { return $this->m; } function get_error_data() { return $this->d; } }
 function is_wp_error($x) { return $x instanceof WP_Error; }
+function wp_json_encode($v, $o = 0) { return json_encode($v, $o); }
+function do_action($hook, ...$a) { $GLOBALS['fired'][] = [$hook, ...$a]; }
 function current_time($f) { return '2026-12-17 10:00:00'; }
 $GLOBALS['fail_snapshot'] = false;
 function apply_filters($hook, $value, ...$a) { return $hook === 'ims_approval_confirm_linkage' ? \IMS\Module\Approval\AttendanceRecordLinkage::filter_confirm_linkage($value, ...$a) : $value; }
@@ -30,6 +33,7 @@ class RecWpdb extends MiniWpdb {
 }
 $wpdb = new RecWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
+require IMS_SMOKE_ROOT . '/src/Module/Approval/LinkageFailure.php';
 foreach (['Attendance/Schema', 'Attendance/AttendanceFlagCalculator', 'Attendance/DailyAttendanceRepository', 'Attendance/HolidayCalendar',
           'Approval/Schema', 'Approval/ApprovalTypeCatalog', 'Approval/ApprovalStateMachine', 'Approval/ApprovalFormDefinition', 'Approval/ApprovalRepository',
           'Approval/PaidLeaveCheck', 'Approval/AttendanceRecordCalculator', 'Approval/AttendanceRecordLinkage'] as $c) require IMS_SMOKE_ROOT . "/src/Module/$c.php";

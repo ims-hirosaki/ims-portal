@@ -611,11 +611,17 @@ final class ApprovalRepository
             $linked = apply_filters('ims_approval_confirm_linkage', true, $row);
             if ($linked !== true) {
                 DbTransaction::rollback();
-                return $linked instanceof \WP_Error ? $linked : new \WP_Error('linkage_failed', '決裁に伴う処理に失敗したため、承認を取り消しました。管理者に連絡してください。');
+                $error = $linked instanceof \WP_Error ? $linked : new \WP_Error('linkage_failed', '決裁に伴う処理に失敗したため、承認を取り消しました。管理者に連絡してください。');
+                self::report_linkage_failure($id, LinkageFailure::CONFIRM, $actor_id, $error);
+                return $error;
             }
         }
         if (!DbTransaction::commit()) {
-            return new \WP_Error('linkage_failed', '決裁に伴う処理に失敗したため、承認を取り消しました。管理者に連絡してください。');
+            $error = new \WP_Error('linkage_failed', '決裁に伴う処理に失敗したため、承認を取り消しました。管理者に連絡してください。');
+            if ($new_status === ApprovalStateMachine::CONFIRMED) {
+                self::report_linkage_failure($id, LinkageFailure::CONFIRM, $actor_id, $error);
+            }
+            return $error;
         }
         return true;
     }
@@ -672,12 +678,43 @@ final class ApprovalRepository
         $restored = apply_filters('ims_approval_cancel_linkage', true, $row);
         if ($restored !== true) {
             DbTransaction::rollback();
-            return $restored instanceof \WP_Error ? $restored : new \WP_Error('linkage_failed', '勤怠を元に戻す処理に失敗したため、取消をやめました。管理者に連絡してください。');
+            $error = $restored instanceof \WP_Error ? $restored : new \WP_Error('linkage_failed', '勤怠を元に戻す処理に失敗したため、取消をやめました。管理者に連絡してください。');
+            self::report_linkage_failure($id, LinkageFailure::CANCEL, $actor_id, $error);
+            return $error;
         }
         if (!DbTransaction::commit()) {
-            return new \WP_Error('linkage_failed', '勤怠を元に戻す処理に失敗したため、取消をやめました。管理者に連絡してください。');
+            $error = new \WP_Error('linkage_failed', '勤怠を元に戻す処理に失敗したため、取消をやめました。管理者に連絡してください。');
+            self::report_linkage_failure($id, LinkageFailure::CANCEL, $actor_id, $error);
+            return $error;
         }
         return true;
+    }
+
+    /**
+     * 連動・巻き戻しの失敗を記録し、知らせる（修正管理表 A21）。トランザクションを戻した後に呼ぶ
+     * （戻す前に書くと、記録も一緒に消えるため）。
+     * ・申請の内部データ '_linkage_failure' に追記する（消さない。後から原因を追えるように）。
+     * ・error_log に1行残す。
+     * ・`ims_approval_linkage_failed` を発火する（ApprovalNotifier がチャットルームに1回知らせる）。
+     * どれかが失敗しても、操作した人の画面にはエラーを返すだけで、ここでは止めない。
+     */
+    private static function report_linkage_failure(int $id, string $operation, int $actor_id, \WP_Error $error): void
+    {
+        global $wpdb;
+        $record = LinkageFailure::record($operation, $actor_id, (string) $error->get_error_code(), (string) $error->get_error_message(), current_time('mysql'));
+        $wpdb->insert(Schema::meta_table(), [
+            'approval_id' => $id,
+            'meta_key'    => LinkageFailure::META_KEY,
+            'meta_value'  => (string) wp_json_encode($record, JSON_UNESCAPED_UNICODE),
+        ]);
+        error_log(LinkageFailure::log_line($id, $record));
+        /**
+         * 決裁の連動・取消の巻き戻しに失敗し、全体を元に戻した（A21）。
+         *
+         * @param int   $approval_id
+         * @param array $record LinkageFailure::record() の結果
+         */
+        do_action('ims_approval_linkage_failed', $id, $record);
     }
 
     /** 承認ログを1行書く（§6.5。削除しない）。時刻はサイトの時刻。 */

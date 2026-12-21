@@ -29,11 +29,13 @@ namespace IMS\Support\Google {
 namespace IMS\Module\Approval {
   // 名前空間の中の error_log() はこちらが先に呼ばれる（組み込みの error_log は上書きできないため）
   function error_log($m) { $GLOBALS['logged'][] = $m; return true; }
+  final class AdminApprovalsPage { public static function url(array $a = []): string { return 'https://portal.example.jp/wp-admin/admin.php?page=ims-approvals&id=' . ($a['id'] ?? ''); } }
 }
 namespace {
 // 5i・5l-3 通知（実DB）：提出・承認・決裁完了・差し戻し・却下・管理者取消で、だれ宛てに・どのルームへ送るか／未設定なら送らない／送信で例外が起きても業務処理は止めない
 class WP_Error { private $c; private $m; private $d; function __construct($c = '', $m = '', $d = null) { $this->c = $c; $this->m = $m; $this->d = $d; } function get_error_code() { return $this->c; } function get_error_message() { return $this->m; } function get_error_data() { return $this->d; } }
 function is_wp_error($x) { return $x instanceof WP_Error; }
+function wp_json_encode($v, $o = 0) { return json_encode($v, $o); }
 function current_time($f) { return $f === 'Y-m-d' ? '2026-12-17' : ($f === 'Y' ? '2026' : '2026-12-17 10:00:00'); }
 function get_userdata($id) { $n = [10 => '弘前 一郎', 20 => '上長 太郎', 30 => '人事 さくら']; return isset($n[$id]) ? (object) ['ID' => $id, 'display_name' => $n[$id]] : false; }
 $GLOBALS['hooks'] = []; $GLOBALS['opt'] = []; $GLOBALS['logged'] = [];
@@ -50,8 +52,10 @@ class NotifyTestWpdb extends MiniWpdb { public $insert_id = 0; function insert($
 $wpdb = new NotifyTestWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
 require IMS_SMOKE_ROOT . '/src/Support/Google/ChatRetryTarget.php';
+require IMS_SMOKE_ROOT . '/src/Module/Approval/LinkageFailure.php';
 foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalReviewCalculator', 'ApprovalFormDefinition', 'ApprovalHistoryPresenter', 'ApprovalRepository', 'ApprovalService', 'ApprovalNotifySettings', 'ApprovalNotificationBuilder', 'ApprovalViewParts', 'ApprovalPage', 'ApprovalAdminPresenter', 'ApprovalNotifier'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalService as S;
+use IMS\Module\Approval\ApprovalRepository as R;
 use IMS\Module\Approval\ApprovalNotifier;
 use IMS\Module\Approval\RouteRepository;
 use IMS\Module\Approval\Seeder;
@@ -130,6 +134,24 @@ t('送信で例外が起きても提出は終わる', is_array($r) && $r['id'] >
 t('例外は記録だけする', str_contains(end($GLOBALS['logged']), '稟議の通知でエラーが起きました'), true);
 t('決裁も止まらない', S::decide(20, $r['id'], 'approve', '', 1)['status'], 'pending');
 Chat::$throw = false;
+
+// A21：決裁の連動に失敗したら、稟議の通知先に1回だけ知らせる
+$id5 = S::submit(10, $ids['paid_leave'], $leave, null)['id'];
+S::decide(20, $id5, 'approve', '', 1); sent();
+$GLOBALS['filters']['ims_approval_confirm_linkage'] = [fn($v) => new WP_Error('paid_leave_conflict', "2026-12-24 はすでに有給があります。\n管理者に連絡してください。")];
+$r = S::decide(30, $id5, 'approve', '', 2);
+$s = sent();
+t('A21：決裁は戻り、理由を返す', [$r->get_error_code(), R::find($id5)['status']], ['paid_leave_conflict', 'pending']);
+t('A21：送るのは連動失敗の1通だけ', count($s), 1);
+$lines = explode("\n", $s[0][1]);
+t('A21：通知先は種類の（共通の）ルーム', $s[0][0], 'https://chat.googleapis.com/global');
+t('A21：宛先・申請番号・操作・エラー', [$lines[0], $lines[1], $lines[2], $lines[4]], ['【稟議】人事管理担当者・システム管理者の方へ：決裁の連動に失敗しました', "申請：#$id5 有給休暇申請（弘前 一郎 さん）", '操作：人事 さくら さんの最終承認', 'エラー：2026-12-24 はすでに有給があります。 管理者に連絡してください。']);
+t('A21：管理画面の申請へのリンク', end($lines), "申請の確認はこちら：https://portal.example.jp/wp-admin/admin.php?page=ims-approvals&id=$id5");
+t('A21：再送の目印は種類（URL は入らない）', end(Chat::$targets), 'approval_type:' . $ids['paid_leave']);
+$GLOBALS['opt']['ims_approval_notify'] = [];
+S::decide(30, $id5, 'approve', '', 2);
+t('A21：通知先が無ければ送らない（記録は残る）', [sent(), (int) $wpdb->get_var("SELECT COUNT(*) FROM wp_approval_meta WHERE approval_id = $id5 AND meta_key = '_linkage_failure'")], [[], 2]);
+unset($GLOBALS['filters']['ims_approval_confirm_linkage']);
 
 foreach (['wp_approval_types', 'wp_approval_routes', 'wp_approvals', 'wp_approval_meta', 'wp_approval_logs'] as $tb) $wpdb->query("DELETE FROM $tb");
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

@@ -1,4 +1,5 @@
 <?php
+namespace IMS\Module\Approval { function error_log($m) { $GLOBALS['logged'][] = $m; return true; } }
 namespace {
 // コマンドライン専用（プラグインと一緒にサーバーへ配置されても、Webからは何もしない）
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
@@ -36,6 +37,8 @@ namespace {
 // 5j-3 有給の決裁完了で勤怠に反映（実DB。PaidLeaveGuard::filter_confirm_linkage・ApprovalRepository::apply_decision・DbTransaction）
 class WP_Error { private $c; private $m; private $d; function __construct($c = '', $m = '', $d = null) { $this->c = $c; $this->m = $m; $this->d = $d; } function get_error_code() { return $this->c; } function get_error_message() { return $this->m; } function get_error_data() { return $this->d; } }
 function is_wp_error($x) { return $x instanceof WP_Error; }
+function wp_json_encode($v, $o = 0) { return json_encode($v, $o); }
+function do_action($hook, ...$a) { $GLOBALS['fired'][] = [$hook, ...$a]; }
 function current_time($f) { return '2026-12-17 10:00:00'; }
 $OPT = [];
 function get_option($k, $d = false) { global $OPT; return $OPT[$k] ?? $d; }
@@ -47,6 +50,7 @@ mysqli_report(MYSQLI_REPORT_OFF);
 class LinkWpdb extends MiniWpdb { public $insert_id = 0; function insert($t, $d) { $r = parent::insert($t, $d); $this->insert_id = (int) $this->get_var('SELECT LAST_INSERT_ID()'); return $r; } }
 $wpdb = new LinkWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
+require IMS_SMOKE_ROOT . '/src/Module/Approval/LinkageFailure.php';
 foreach (['Attendance/Schema', 'Attendance/AttendanceFlagCalculator', 'Attendance/DailyAttendanceRepository', 'Attendance/HolidayCalendar', 'Attendance/HolidaySettings',
           'Approval/Schema', 'Approval/ApprovalTypeCatalog', 'Approval/ApprovalStateMachine', 'Approval/ApprovalRepository', 'Approval/PaidLeaveCheck', 'Approval/PaidLeaveTravelNoticeCalculator', 'Approval/PaidLeaveTravelNotice', 'Approval/PaidLeaveGuard'] as $c) require IMS_SMOKE_ROOT . "/src/Module/$c.php";
 use IMS\Module\Approval\ApprovalRepository as R;

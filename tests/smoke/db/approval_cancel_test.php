@@ -1,4 +1,5 @@
 <?php
+namespace IMS\Module\Approval { function error_log($m) { $GLOBALS['logged'][] = $m; return true; } }
 namespace {
 // コマンドライン専用（プラグインと一緒にサーバーへ配置されても、Webからは何もしない）
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
@@ -40,6 +41,8 @@ namespace {
 // 5l-2 管理者取消と勤怠の巻き戻し（実DB。ApprovalRepository::apply_cancel・PaidLeaveGuard / AttendanceRecordLinkage の取消フィルタ）
 class WP_Error { private $c; private $m; private $d; function __construct($c = '', $m = '', $d = null) { $this->c = $c; $this->m = $m; $this->d = $d; } function get_error_code() { return $this->c; } function get_error_message() { return $this->m; } function get_error_data() { return $this->d; } }
 function is_wp_error($x) { return $x instanceof WP_Error; }
+function wp_json_encode($v, $o = 0) { return json_encode($v, $o); }
+function do_action($hook, ...$a) { $GLOBALS['fired'][] = [$hook, ...$a]; }
 function current_time($f) { return '2026-12-17 10:00:00'; }
 $OPT = [];
 function get_option($k, $d = false) { global $OPT; return $OPT[$k] ?? $d; }
@@ -63,6 +66,7 @@ mysqli_report(MYSQLI_REPORT_OFF);
 class CancelWpdb extends MiniWpdb { public $insert_id = 0; function insert($t, $d) { $r = parent::insert($t, $d); $this->insert_id = (int) $this->get_var('SELECT LAST_INSERT_ID()'); return $r; } }
 $wpdb = new CancelWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
+require IMS_SMOKE_ROOT . '/src/Module/Approval/LinkageFailure.php';
 foreach (['Attendance/Schema', 'Attendance/AttendanceFlagCalculator', 'Attendance/DailyAttendanceRepository', 'Attendance/HolidayCalendar', 'Attendance/HolidaySettings',
           'Approval/Schema', 'Approval/ApprovalTypeCatalog', 'Approval/ApprovalStateMachine', 'Approval/ApprovalFormDefinition', 'Approval/ApprovalRepository',
           'Approval/PaidLeaveCheck', 'Approval/PaidLeaveTravelNoticeCalculator', 'Approval/PaidLeaveTravelNotice', 'Approval/PaidLeaveGuard', 'Approval/AttendanceRecordCalculator', 'Approval/AttendanceRecordLinkage'] as $c) require IMS_SMOKE_ROOT . "/src/Module/$c.php";
@@ -116,6 +120,9 @@ AFS::$fail_on = '2027-02-11';
 $e = $cancel($a);
 t('戻す途中で失敗：linkage_failed', [$e->get_error_code(), str_contains($e->get_error_message(), '取消はしていません')], ['linkage_failed', true]);
 t('戻す途中で失敗：1日目も戻らない（トランザクション）', [(string) $row($a)['status'], $flags(), $hours(), $logs($a)], ['confirmed', ['2027-02-10' => 'paid_leave', '2027-02-11' => 'paid_leave'], 2, ['final_approved']]);
+$fail = json_decode((string) $wpdb->get_var("SELECT meta_value FROM wp_approval_meta WHERE approval_id = $a AND meta_key = '_linkage_failure' ORDER BY id DESC LIMIT 1"), true);
+t('A21：取消の巻き戻しの失敗も記録に残す', [$fail['operation'] ?? null, $fail['code'] ?? null], ['cancel', 'linkage_failed']);
+t('A21：お知らせ（ims_approval_linkage_failed）を出す', end($GLOBALS['fired'])[0] ?? null, 'ims_approval_linkage_failed');
 AFS::$fail_on = null; AFS::$restored = [];
 
 // 他の受け口が失敗しても全部戻す
