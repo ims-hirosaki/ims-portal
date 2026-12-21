@@ -6,6 +6,8 @@ namespace IMS\Module\User\Csv;
 
 use IMS\Module\User\EmployeeRepository;
 use IMS\Module\User\MasterRepository;
+use IMS\Support\ApproverRoleCheck;
+use IMS\Support\UserRepository;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -150,6 +152,11 @@ final class CsvImporter
                     $notes[] = '確認者に本人が指定されていたため未設定にしました。';
                 } else {
                     update_user_meta($pa['user_id'], 'first_approver_id', $fid);
+                    // CSV では権限グループを変えられないので、承認できない人が確認者になっていないか知らせる（5x）
+                    $problem = UserRepository::approver_problem($fid, ApproverRoleCheck::FIRST);
+                    if ($problem !== null) {
+                        $notes[] = $problem;
+                    }
                 }
             }
             if ($pa['final'] !== '') {
@@ -160,6 +167,10 @@ final class CsvImporter
                     $notes[] = '最終承認者に本人が指定されていたため未設定にしました。';
                 } else {
                     update_user_meta($pa['user_id'], 'final_approver_id', $lid);
+                    $problem = UserRepository::approver_problem($lid, ApproverRoleCheck::FINAL);
+                    if ($problem !== null) {
+                        $notes[] = $problem;
+                    }
                 }
             }
             if ($notes !== []) {
