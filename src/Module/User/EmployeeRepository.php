@@ -119,6 +119,39 @@ final class EmployeeRepository
         return get_user_meta($user_id, 'employment_status', true) === '退職';
     }
 
+    /**
+     * $target_id を退職にしてはいけない理由（A8）。退職にしてよければ null。
+     * 判定は RetirementGuard。ここでは本人か・管理者か・ほかの在籍中の管理者の人数を集める。
+     */
+    public static function retirement_block_reason(int $target_id, int $operator_id): ?string
+    {
+        $target_is_admin = \IMS\Support\UserRepository::is_system_admin($target_id);
+        return RetirementGuard::block_reason(
+            $target_id === $operator_id,
+            $target_is_admin,
+            $target_is_admin ? self::count_other_active_admins($target_id) : 0
+        );
+    }
+
+    /**
+     * $exclude_id を除いた、在籍中（退職以外）のシステム管理者の人数。
+     * UserRepository::is_system_admin と同じく、administrator ロールか ims_manage_system 権限で数える。
+     */
+    private static function count_other_active_admins(int $exclude_id): int
+    {
+        $ids = array_merge(
+            get_users(['role' => 'administrator', 'fields' => 'ID']),
+            get_users(['capability' => 'ims_manage_system', 'fields' => 'ID'])
+        );
+        $count = 0;
+        foreach (array_unique(array_map('intval', $ids)) as $id) {
+            if ($id !== $exclude_id && !self::is_retired($id)) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
     // ── 承認者候補 ─────────────────────────────────────────
 
     /**

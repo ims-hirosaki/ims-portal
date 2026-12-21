@@ -55,8 +55,10 @@ final class AdminRetiredPage
         $user_id = (int) ($_POST['user_id'] ?? $_GET['user_id'] ?? 0);
         check_admin_referer('ims_retire_' . $user_id);
 
-        if ($user_id === get_current_user_id()) {
-            wp_die(esc_html__('自分自身を退職処理することはできません。', 'ims-portal'), '', ['response' => 400]);
+        // 自分自身・最後のシステム管理者は退職にできない（A8。判定は社員編集・CSV と同じ）
+        $blocked = $user_id > 0 ? EmployeeRepository::retirement_block_reason($user_id, get_current_user_id()) : null;
+        if ($blocked !== null) {
+            wp_die(esc_html($blocked), '', ['response' => 400]);
         }
         if ($user_id > 0) {
             EmployeeRepository::retire($user_id, get_current_user_id());
