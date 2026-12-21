@@ -26,7 +26,7 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `yayoi_csv_builder_test.php` / `yayoi_csv_export_test.php` | 3i 弥生CSV |
 | `admin_attendance_grid_test.php` | 3j 勤務表の確認（権限・色分け・タブ・取り消し履歴） |
 | `attendance_print_test.php` | 3k 印刷用勤務表（事業別明細・権限） |
-| `monthly_statement_test.php` / `staff_tabs_test.php` | 3l 集計表タブ |
+| `monthly_statement_test.php` / `staff_tabs_test.php` | 3l 集計表タブ。5z-8 ほかのモジュールが足すタブ（`ims_attendance_extra_tabs`。組み込みのタブは上書きできない） |
 | `submission_reminder_test.php` / `dashboard_tile_test.php` / `tile_badge_test.php` | 3m・3p-3 タイルと未提出バッジ |
 | `confirmation_cancel_settings_test.php` / `db/confirmation_cancel_test.php` / `db/confirmation_cancel_ui_test.php` | 3n 確定の取り消し |
 | `rejection_comment_test.php` | 4al 差し戻し理由は差し戻し中だけ表示（`MonthlySummaryCalculator::visible_rejection_comment()`・`status_summary()`） |
@@ -124,3 +124,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/paid_leave_status_repository_test.php` | 5z-5 有給の一覧の読み出し（実DB）：複数の社員の付与をまとめて読む（`GrantRepository::for_users`）・有給系の勤怠フラグの日だけを管理を始めた日から読む（`LeaveUsageRepository`） |
 | `paid_leave_grant_edit_test.php` | 5z-6 付与の取消・会社独自の追加付与の入力ルール（`GrantEditRule`。09 §5.5）：付与日は管理を始めた日以降・1年先まで・0.5 刻み・有効期限は2年以内・名目と理由は必須、と管理を始めた日は付与があれば変えられない（§3.1） |
 | `paid_leave_due_grant_test.php` | 5z-7 付与の確認（`DueGrantCalculator`。09 §5.3）：30日前から出す・済んだもの（0日の記録・移行時の残日数）は出さない／取り消したら出る・管理を始めた日より前と退職日より後は出さない・未登録・比例付与・48日未満・出勤率を確かめる期間・日数を変えたら理由・付与しない理由・保存する行・勤続の月数 |
+| `paid_leave_staff_summary_test.php` | 5z-8 本人の有給タブの中身（`StaffLeaveSummary`。09 §5.1）：残日数・先の予定・有効期限・次の付与（見込み／確認待ち・退職日より後は出さない）・年5日・時間休・履歴（新しい順・取り消しは出さない・付与なし）・管理前、とタイルのバッジ（グレー／お知らせ中とマイナスは金／付与が無い人は出さない） |

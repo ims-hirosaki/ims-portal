@@ -1,0 +1,27 @@
+/**
+ * スタッフ画面 勤怠 >「有給」タブ（09 §5.1。Phase 5z-8。StaffPortal）専用スタイル。
+ * クラスはすべて `.pl-staff` で始め、共有CSSは変更しない。色・角丸は 07_design_system.md のトークン経由。
+ */
+.pl-staff { margin-top: 12px; }
+.pl-staff-empty { padding: 16px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--surface-raised, #fff); color: var(--ink-soft); }
+.pl-staff-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.pl-staff-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-md, 10px); background: var(--surface-raised, #fff); }
+.pl-staff-card strong { font-size: 1.15em; font-variant-numeric: tabular-nums; }
+.pl-staff-card small { color: var(--ink-soft); font-size: 0.85em; line-height: 1.5; }
+.pl-staff-label { color: var(--ink-soft); font-size: 0.85em; }
+.pl-staff-card.is-main { border-color: var(--brand, var(--indigo)); }
+.pl-staff-big { font-size: 2em !important; line-height: 1.2; color: var(--brand, var(--indigo)); }
+.pl-staff-big.is-negative { color: var(--vermillion); }
+.pl-staff-five { margin: 14px 0 0; padding: 10px 14px; border-left: 4px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--surface-raised, #fff); }
+.pl-staff-five p { margin: 4px 0; }
+.pl-staff-five.is-met { border-left-color: var(--moss); }
+.pl-staff-five.is-todo { border-left-color: var(--line); }
+.pl-staff-five.is-notice { border-left-color: var(--gold); background: var(--gold-tint); }
+.pl-staff-history { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 18px; }
+.pl-staff-history h3 { margin: 0 0 6px; font-size: 1em; }
+.pl-staff-table { width: 100%; border-collapse: collapse; background: var(--surface-raised, #fff); }
+.pl-staff-table th, .pl-staff-table td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.pl-staff-table thead th { color: var(--ink-soft); font-weight: 500; font-size: 0.9em; }
+.pl-staff-table td small { display: block; color: var(--ink-soft); font-size: 0.8em; }
+.pl-staff-table tr.is-scheduled td { color: var(--ink-soft); }
+.pl-staff-note { margin: 12px 0 0; color: var(--ink-soft); font-size: 0.9em; }
