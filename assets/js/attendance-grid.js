@@ -60,6 +60,27 @@
       return;
     }
 
+    // 5w：有給・半日休・時間休は有給休暇申請から付ける。確認や時間数の入力を出さずにサーバーへ問い合わせ、
+    // 受け付けない理由（requires_application）と申請画面の URL を受け取って案内する（判定はサーバー側の1か所）。
+    var applicationFlags = imsAttendanceGrid.applicationFlags || [];
+    if (applicationFlags.indexOf(newFlag) !== -1) {
+      select.value = oldFlag;
+      postJson(routeFor('flag', date), { flag: newFlag })
+        .then(function (res) {
+          if (res.ok) {
+            window.location.reload();
+          } else if (res.data.code === 'requires_application') {
+            showApplyDialog(res.data.message, res.data.apply_url || '');
+          } else {
+            window.alert(res.data.message || '保存に失敗しました。');
+          }
+        })
+        .catch(function () {
+          window.alert('通信に失敗しました。時間をおいて再度お試しください。');
+        });
+      return;
+    }
+
     var oldLabel = imsAttendanceGrid.flags[oldFlag] || oldFlag;
     var newLabel = imsAttendanceGrid.flags[newFlag] || newFlag;
     if (!window.confirm('勤怠フラグを「' + oldLabel + '」から「' + newLabel + '」に変更します。よろしいですか？')) {
@@ -93,6 +114,60 @@
         window.alert('通信に失敗しました。時間をおいて再度お試しください。');
         select.value = oldFlag;
       });
+  }
+
+  /**
+   * 有給休暇申請への案内（5w）。［申請画面を開く］［やめる］。申請画面の URL が無ければ案内だけ出す。
+   */
+  function showApplyDialog(message, applyUrl) {
+    var dialog = document.createElement('div');
+    dialog.className = 'ag-apply-dialog';
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+
+    var box = document.createElement('div');
+    box.className = 'ag-apply-dialog-box';
+
+    var text = document.createElement('p');
+    text.className = 'ag-apply-dialog-text';
+    text.textContent = message;
+    box.appendChild(text);
+
+    var actions = document.createElement('div');
+    actions.className = 'ag-apply-dialog-actions';
+    if (applyUrl) {
+      var open = document.createElement('a');
+      open.className = 'btn btn-primary';
+      open.href = applyUrl;
+      open.textContent = '申請画面を開く';
+      actions.appendChild(open);
+    }
+    var cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'btn btn-secondary';
+    cancel.textContent = applyUrl ? 'やめる' : '閉じる';
+    actions.appendChild(cancel);
+    box.appendChild(actions);
+    dialog.appendChild(box);
+
+    function close() {
+      document.removeEventListener('keydown', onKey);
+      dialog.remove();
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        close();
+      }
+    }
+    cancel.addEventListener('click', close);
+    dialog.addEventListener('click', function (e) {
+      if (e.target === dialog) {
+        close();
+      }
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(dialog);
+    (actions.querySelector('a') || cancel).focus();
   }
 
   // ── 事業別時間割当てモーダル ──────────────────────────────

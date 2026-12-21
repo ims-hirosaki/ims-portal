@@ -25,6 +25,8 @@ if (!defined('ABSPATH')) {
  * ・ims_approval_confirm_linkage（05 の決裁完了・5j-3）… 上の3つにあたれば決裁させない。あたらなければ対象日の勤怠フラグを
  *   有給・半日休・時間休に書き換え、書き換える前の値を '_rollback_snapshot' に残す（5l の取消で元に戻す）。
  *   決裁と同じトランザクションの中で動き、1日でも失敗したら全体を戻す。
+ * ・ims_attendance_flag_locks（03 の月次勤務表・5w）… 決裁済みの有給休暇申請の日は、勤務表からフラグを変えさせない。
+ * ・ims_attendance_paid_leave_apply_url（03 の月次勤務表・5w）… 有給などを選んだときに開く申請画面の URL。
  * ・ims_approval_cancel_linkage（05 の管理者取消・5l-2）… '_rollback_snapshot' の値に勤怠フラグを戻す。
  *   勤怠を提出済みの月度にかかる、または決裁のあとで勤怠が書き換えられた日があれば、取り消させない。
  * 03 の作りは変えない（03 にもとからある提出チェックの受け口を使う）。
@@ -37,6 +39,34 @@ final class PaidLeaveGuard
         add_filter('ims_monthly_summary_submit_check', [self::class, 'filter_monthly_submit'], 20, 3);
         add_filter('ims_approval_confirm_linkage', [self::class, 'filter_confirm_linkage'], 10, 2);
         add_filter('ims_approval_cancel_linkage', [self::class, 'filter_cancel_linkage'], 10, 2);
+        add_filter('ims_attendance_flag_locks', [self::class, 'filter_flag_locks'], 10, 4);
+        add_filter('ims_attendance_paid_leave_apply_url', [self::class, 'filter_apply_url'], 10, 3);
+    }
+
+    /**
+     * 03 の月次勤務表で、決裁済みの有給休暇申請の日はフラグを変えられないようにする（03 §3.2・5w）。
+     *
+     * @param mixed $locks
+     * @return array<string, string>
+     */
+    public static function filter_flag_locks($locks, int $user_id, string $start, string $end): array
+    {
+        $locks = is_array($locks) ? $locks : [];
+        return $locks + PaidLeaveCheck::flag_locks(ApprovalRepository::confirmed_paid_leaves_for_user($user_id, $start, $end), $start, $end);
+    }
+
+    /**
+     * 03 の月次勤務表で有給・半日休・時間休を選んだときに開く、有給休暇申請の画面（対象日・区分を入れた状態。5w）。
+     *
+     * @param mixed $url
+     */
+    public static function filter_apply_url($url, string $date, string $flag): string
+    {
+        $leave_type = PaidLeaveCheck::leave_type_for_flag($flag);
+        if ($leave_type === null) {
+            return is_string($url) ? $url : '';
+        }
+        return ApprovalPage::url(['apply' => ApprovalTypeCatalog::PAID_LEAVE, 'leave_type' => $leave_type, 'date' => $date]);
     }
 
     /**

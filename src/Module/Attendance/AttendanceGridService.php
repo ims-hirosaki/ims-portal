@@ -69,6 +69,7 @@ final class AttendanceGridService
 
         $days            = [];
         $business_totals = [];
+        $flag_locks      = AttendanceFlagLocks::for_range($user_id, $period['start'], $period['end']); // 5w
 
         $cursor_ts = strtotime($period['start']);
         $end_ts    = strtotime($period['end']);
@@ -77,7 +78,7 @@ final class AttendanceGridService
             $logs = $period_logs[$date] ?? [];
             $day_number = (int) date('j', $cursor_ts);
 
-            $days[$date] = self::build_day($user_id, $date, $logs, $scheduled_minutes, $day_number);
+            $days[$date] = self::build_day($user_id, $date, $logs, $scheduled_minutes, $day_number, $flag_locks[$date] ?? null);
 
             foreach ($days[$date]['allocations'] as $a) {
                 $business_totals[$a['business_id']] = ($business_totals[$a['business_id']] ?? 0)
@@ -133,14 +134,15 @@ final class AttendanceGridService
         $logs = TimecardRepository::logs_for_date($user_id, $work_date);
         $day  = (int) date('j', strtotime($work_date));
 
-        return self::build_day($user_id, $work_date, $logs, $scheduled_minutes, $day);
+        return self::build_day($user_id, $work_date, $logs, $scheduled_minutes, $day, AttendanceFlagLocks::for_date($user_id, $work_date));
     }
 
     /**
      * @param array<int, array{punch_type:string, punched_at:string}> $logs
+     * @param string|null $flag_lock 勤怠フラグを変えられない理由（決裁済みの有給休暇申請の日。5w）。変えられるなら null
      * @return array<string, mixed>
      */
-    private static function build_day(int $user_id, string $date, array $logs, int $scheduled_minutes, int $day): array
+    private static function build_day(int $user_id, string $date, array $logs, int $scheduled_minutes, int $day, ?string $flag_lock = null): array
     {
         $punch = WorkTimeCalculator::punch_times($logs, $date);
         $raw   = WorkTimeCalculator::calculate_day($logs, $date, $scheduled_minutes, TimeRoundingSettings::minutes());
@@ -188,6 +190,7 @@ final class AttendanceGridService
             'rounded_actual_minutes' => $raw['actual_minutes'] ?? null,
             'allocations'            => $allocations,
             'needs_allocation'       => self::needs_allocation($flag, $raw, $allocations, $scheduled_minutes),
+            'flag_lock'              => $flag_lock, // 5w：決裁済みの有給休暇申請の日は、勤務表からフラグを変えられない
         ];
     }
 

@@ -404,6 +404,33 @@ final class ApprovalRepository
     }
 
     /**
+     * 本人の、決裁済みの有給休暇申請のうち、期間（両端を含む）に1日でも重なるもの（5w）。
+     * 月次勤務表で、その日の勤怠フラグを変えられないようにするために使う。取り消した申請は含まない。
+     *
+     * @return array<int, array{id:string, start_date:?string, end_date:?string}>
+     */
+    public static function confirmed_paid_leaves_for_user(int $user_id, string $start, string $end): array
+    {
+        global $wpdb;
+        $m = Schema::meta_table();
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT a.id, ms.meta_value AS start_date, COALESCE(me.meta_value, ms.meta_value) AS end_date'
+            . ' FROM ' . Schema::approvals_table() . ' a'
+            . ' JOIN ' . Schema::types_table() . ' t ON t.id = a.approval_type_id'
+            . " JOIN {$m} ms ON ms.approval_id = a.id AND ms.meta_key = 'leave_start_date'"
+            . " LEFT JOIN {$m} me ON me.approval_id = a.id AND me.meta_key = 'leave_end_date'"
+            . ' WHERE a.user_id = %d AND t.type_code = %s AND a.status = %s'
+            . ' AND ms.meta_value <= %s AND COALESCE(me.meta_value, ms.meta_value) >= %s ORDER BY a.id',
+            $user_id,
+            ApprovalTypeCatalog::PAID_LEAVE,
+            ApprovalStateMachine::CONFIRMED,
+            $end,
+            $start
+        ), ARRAY_A);
+        return is_array($rows) ? $rows : [];
+    }
+
+    /**
      * 稟議管理画面（§5.3。5l-1）の一覧。下書きは出さない（本人だけのもの）。提出日の新しい順。
      * 対象期間は、申請の種類ごとの日付（有給の開始〜終了・対象日・出張の開始〜終了・手当の対象期間）が1日でも重なるもの。
      *

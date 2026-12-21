@@ -70,4 +70,28 @@ t('取消：時間休の分が変わっていれば食い違い', P::rollback_pl
 t('取消：食い違いのメッセージ', [P::changed_after_message([]), P::changed_after_message(['a', 'b'])], [null, '決裁のあとで勤怠が書き換えられている日があります：a、b。勤怠を確認してから取り消してください。']);
 t('取消：提出済みのメッセージ', [P::cancel_locked_message([]), P::cancel_locked_message(['2027-02'])], [null, '2027年2月度の勤怠はすでに提出されているため、勤怠を元に戻せません。先に勤怠を差し戻してから取り消してください。']);
 t('取消：まとめ', [P::cancel_block_message([]), P::cancel_block_message(['A', 'B'])], [null, 'この申請は取り消せません。A B']);
+
+// 月次勤務表でフラグを変えられない日（5w）
+$lock9 = '申請番号12で決裁された有給休暇の日のため、ここでは変えられません。取り消すときは、人事担当者に申請の取り消しを依頼してください。';
+t('ロック：期間の中の日だけ', P::flag_locks([['id' => 12, 'start_date' => '2026-11-09', 'end_date' => '2026-11-11']], '2026-11-10', '2026-11-30'),
+    ['2026-11-10' => $lock9, '2026-11-11' => $lock9]);
+t('ロック：終了日なしは1日', array_keys(P::flag_locks([['id' => 3, 'start_date' => '2026-11-09', 'end_date' => null]], '2026-11-01', '2026-11-30')), ['2026-11-09']);
+t('ロック：重なりは先の申請', str_starts_with(P::flag_locks([['id' => 3, 'start_date' => '2026-11-09', 'end_date' => '2026-11-09'], ['id' => 4, 'start_date' => '2026-11-09', 'end_date' => '2026-11-10']], '2026-11-01', '2026-11-30')['2026-11-09'], '申請番号3で決裁'), true);
+t('ロック：申請なし', P::flag_locks([], '2026-11-01', '2026-11-30'), []);
+t('フラグ → 区分', [P::leave_type_for_flag('paid_leave'), P::leave_type_for_flag('half_day_am'), P::leave_type_for_flag('half_day_pm'), P::leave_type_for_flag('hourly_leave'), P::leave_type_for_flag('holiday_work')], ['full', 'half_am', 'half_pm', 'hourly', null]);
+t('申請画面の初期値', P::prefill_values('half_am', '2026-12-11'), ['leave_type' => 'half_am', 'leave_start_date' => '2026-12-11', 'leave_end_date' => '2026-12-11']);
+t('初期値：区分が不正なら空', P::prefill_values('xxx', '2026-12-11'), []);
+t('初期値：日付が不正なら空', [P::prefill_values('full', '2026-02-30'), P::prefill_values('full', '12/11')], [[], []]);
+
+// スタッフのフラグ変更の可否（03 §3.2・5w）
+use IMS\Module\Attendance\AttendanceFlagCalculator as F;
+t('有給を付ける → 申請へ', F::staff_change_error('none', 'paid_leave', null)['code'] ?? null, 'requires_application');
+t('申請へのメッセージ', F::staff_change_error('none', 'half_day_am', null)['message'] ?? null, '半日休（午前）は、有給休暇申請から登録します。決裁されると、勤怠に自動で入ります。');
+t('時間休・半日休（午後）も申請へ', [F::staff_change_error('none', 'hourly_leave', null)['code'] ?? null, F::staff_change_error('none', 'half_day_pm', null)['code'] ?? null], ['requires_application', 'requires_application']);
+t('休日出勤・振替休は付けられる', [F::staff_change_error('none', 'holiday_work', null), F::staff_change_error('none', 'legal_substitute', null), F::staff_change_error('none', 'scheduled_substitute', null)], [null, null, null]);
+t('申請を通さない有給は外せる', F::staff_change_error('paid_leave', 'none', null), null);
+t('申請を通さない有給を半日休へは申請へ', F::staff_change_error('paid_leave', 'half_day_am', null)['code'] ?? null, 'requires_application');
+t('決裁済みの日は外せない', F::staff_change_error('paid_leave', 'none', $lock9), ['code' => 'flag_locked', 'message' => $lock9]);
+t('決裁済みの日を休日出勤にもできない', F::staff_change_error('paid_leave', 'holiday_work', $lock9)['code'] ?? null, 'flag_locked');
+t('同じフラグのままなら何も言わない', [F::staff_change_error('paid_leave', 'paid_leave', $lock9), F::staff_change_error('none', 'none', null)], [null, null]);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

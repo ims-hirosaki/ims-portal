@@ -148,6 +148,20 @@ final class ApprovalPage
             }
         }
         $current_type = $draft !== null ? (int) $draft['approval_type_id'] : ($resubmit !== null ? (int) $resubmit['approval_type_id'] : 0);
+        // 月次勤務表の「申請画面を開く」から来たとき（5w）：有給休暇申請を選んで日付・区分を入れておく
+        if ($draft === null && $resubmit === null && isset($_GET['apply']) && $_GET['apply'] === 'paid_leave') {
+            $prefill = PaidLeaveCheck::prefill_values(
+                sanitize_key((string) ($_GET['leave_type'] ?? '')),
+                sanitize_text_field((string) wp_unslash($_GET['date'] ?? ''))
+            );
+            foreach ($types as $t) {
+                if ($t['type_code'] === 'paid_leave') {
+                    $current_type = (int) $t['id'];
+                    $values       = $prefill;
+                    break;
+                }
+            }
+        }
         $saved = isset($_GET['saved']);
         $submitted = isset($_GET['submitted']) ? ApprovalRepository::find_owned((int) $_GET['submitted'], $user_id) : null;
         ?>
