@@ -520,6 +520,14 @@ final class PunchService
         return $confirmed ? null : 'submitted_needs_confirmation';
     }
 
+    /** 修正・追加の日時が範囲外なら失敗の戻り値（A6。判定は PunchDatetimeRange）。範囲内なら null。 */
+    private static function datetime_range_fail(string $work_date, int $ts): ?array
+    {
+        $boundary = Settings::date_boundary_hour();
+        $code = PunchDatetimeRange::error($work_date, $ts, (int) current_time('timestamp'), $boundary);
+        return $code === null ? null : self::fail('datetime_out_of_range', PunchDatetimeRange::message($code, $work_date, $boundary), $work_date);
+    }
+
     /** submission_lock() の結果を失敗の戻り値にする。通すなら null。 */
     private static function submission_lock_fail(?string $code, string $work_date): ?array
     {
@@ -592,6 +600,11 @@ final class PunchService
         $corrected_ts = strtotime($corrected_datetime);
         if ($corrected_ts === false) {
             return self::fail('invalid_datetime', '修正後の日時が不正です。', $log['work_date']);
+        }
+        // 対象日 0:00 〜 翌日 12:00、かつ今より前だけ（A6。すべての操作者）
+        $range_fail = self::datetime_range_fail($log['work_date'], $corrected_ts);
+        if ($range_fail !== null) {
+            return $range_fail;
         }
 
         // 締め後ロックはすべての操作者に優先して効く（§3.4）。
@@ -692,6 +705,11 @@ final class PunchService
         $new_ts = strtotime($punched_at);
         if ($new_ts === false) {
             return self::fail('invalid_datetime', '追加する打刻の日時が不正です。', $work_date);
+        }
+        // 対象日 0:00 〜 翌日 12:00、かつ今より前だけ（A6。すべての操作者）
+        $range_fail = self::datetime_range_fail($work_date, $new_ts);
+        if ($range_fail !== null) {
+            return $range_fail;
         }
 
         // 締め後ロックはすべての操作者に優先して効く（§3.4。correct_punch() と同方針）。

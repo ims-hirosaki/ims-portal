@@ -68,6 +68,7 @@ final class RestController
         'reason_required'           => 400,
         'not_found'                 => 404,
         'invalid_datetime'          => 400,
+        'datetime_out_of_range'     => 400,
         'month_closed'              => 403,
         'month_submitted'           => 403,
         'submitted_needs_confirmation' => 409,

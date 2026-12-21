@@ -101,3 +101,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `daily_metrics_to_save_test.php` | 5y-6 打刻を取り消して出勤・退勤が欠けた日は、保存済みの労働時間を空にする（`AttendanceFlagCalculator::metrics_to_save`。修正管理表 A3） |
 | `punch_submission_lock_test.php` | 5y-7 提出済みの月は、スタッフ本人は打刻の修正・追加・取り消しができない／5y-8 人事・管理者は確認を経て直せる（`PunchService::submission_lock`。修正管理表 A5） |
 | `db/final_approve_totals_test.php` | 5y-9 最終承認のときに月の合計を計算し直す（実DB。提出後に直した分が入る・確定の取り消し後の再承認でも計算し直す・差し戻しでは書き換えない。修正管理表 A4） |
+| `punch_datetime_range_test.php` | 5y-10 打刻の修正・追加で入れられる日時（対象日 0:00〜翌日 12:00、かつ今より前。`PunchDatetimeRange`。修正管理表 A6） |
