@@ -52,6 +52,7 @@ final class AdminUserFields
         wp_enqueue_style('ims-admin', IMS_PORTAL_URL . 'assets/css/admin.css', ['ims-portal-tokens'], IMS_PORTAL_VERSION);
         wp_enqueue_script('ims-admin', IMS_PORTAL_URL . 'assets/js/admin.js', [], IMS_PORTAL_VERSION, true);
         wp_enqueue_style('ims-user-compensation', IMS_PORTAL_URL . 'assets/css/user-compensation.css', ['ims-admin'], IMS_PORTAL_VERSION);
+        wp_enqueue_style('ims-user-account-log', IMS_PORTAL_URL . 'assets/css/user-account-log.css', ['ims-admin'], IMS_PORTAL_VERSION);
     }
 
     // ── 描画 ───────────────────────────────────────────────
@@ -89,6 +90,7 @@ final class AdminUserFields
                             </p>
                         </td>
                     </tr>
+                    <?php self::render_account_change_log_row($uid); ?>
                 </table>
             </div>
 
@@ -99,6 +101,42 @@ final class AdminUserFields
             <?php endif; ?>
             <?php AdminRetiredPage::account_control_card($user); ?>
         </div>
+        <?php
+    }
+
+    /**
+     * ログイン情報（メールアドレス・ログイン方法）の変更履歴（修正管理表 A1）。履歴が無ければ何も出さない。新しい順。
+     */
+    private static function render_account_change_log_row(int $uid): void
+    {
+        $log = AccountChangeLogRepository::all($uid);
+        if ($log === []) {
+            return;
+        }
+        ?>
+        <tr class="ims-account-log">
+            <th>ログイン情報の変更履歴</th>
+            <td>
+                <details class="ims-history">
+                    <summary>変更履歴（<?php echo count($log); ?>件）</summary>
+                    <ul>
+                        <?php foreach (array_reverse($log) as $entry) :
+                            $operator = get_userdata((int) ($entry['by'] ?? 0));
+                            ?>
+                            <li>
+                                <span class="ims-account-log-line"><?php echo esc_html(AccountChangeLog::describe($entry)); ?></span>
+                                <span class="ims-account-log-meta"><?php echo esc_html(implode('・', [
+                                    substr((string) ($entry['at'] ?? ''), 0, 16),
+                                    $operator ? (string) $operator->display_name : '（不明）',
+                                    (string) ($entry['source'] ?? ''),
+                                ])); ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </details>
+                <p class="description">社員CSVの取り込みでメールアドレスやログイン方法が変わったときの記録です。消すことはできません。</p>
+            </td>
+        </tr>
         <?php
     }
 

@@ -97,18 +97,25 @@ final class MonthlySummaryRepository
      * 最終承認：checked → confirmed。給与スナップショット（3g）も同じ更新で書き込む。
      * $base_salary が null（基本給の履歴が無い）の場合は snapshot_base_salary を NULL のままにする。
      * $travel_json は 04（交通費・車両借り上げ）の事業別集計のスナップショット（4s。無ければ NULL）。
+     * $totals は最終承認の時点で計算し直した月の合計（修正管理表 A4。total_* 列）。null なら提出時の値のまま。
+     *
+     * @param array<string, int|float>|null $totals MonthlySummaryCalculator::aggregate() の結果
      */
-    public static function final_approve(int $id, int $actor_id, ?int $base_salary, string $allowances_json, ?string $travel_json = null): bool
+    public static function final_approve(int $id, int $actor_id, ?int $base_salary, string $allowances_json, ?string $travel_json = null, ?array $totals = null): bool
     {
         global $wpdb;
-        return $wpdb->update(self::table(), [
+        $data = [
             'status'               => MonthlySummaryCalculator::CONFIRMED,
             'final_approved_by'    => $actor_id,
             'final_approved_at'    => current_time('mysql'),
             'snapshot_base_salary' => $base_salary,
             'snapshot_allowances'  => $allowances_json,
             'snapshot_travel'      => $travel_json,
-        ], ['id' => $id]) !== false;
+        ];
+        if ($totals !== null) {
+            $data = array_merge($data, $totals);
+        }
+        return $wpdb->update(self::table(), $data, ['id' => $id]) !== false;
     }
 
     /**

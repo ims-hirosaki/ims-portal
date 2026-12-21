@@ -493,6 +493,43 @@ final class PunchService
 
     // ── 打刻修正（2e） ──────────────────────────────────────
 
+    /** 提出済みの月をスタッフ本人が直そうとしたときの文言（修正管理表 A5） */
+    public const MONTH_SUBMITTED_MESSAGE = 'この月の勤怠は提出済みのため、打刻を変更できません。直す必要があるときは、承認者に差し戻しを依頼してください。';
+
+    /** 人事・管理者が提出済みの月を直すときの確認（修正管理表 A5。画面はこの文で確認ダイアログを出す） */
+    public const SUBMITTED_CONFIRM_MESSAGE = 'この月の勤怠は提出済みです。直すと、承認者が確認した数字と変わります。このまま続けますか？';
+
+    /**
+     * 提出済みの月の打刻を、この操作者が変えてよいか（修正管理表 A5。純粋関数）。
+     * ・スタッフ本人（ims_manage_users を持たない人）は、提出してから差し戻されるまで変えられない（03 §3.4）→ 'month_submitted'
+     * ・人事・管理者は変えられるが、確認を経ていなければ確認を求める → 'submitted_needs_confirmation'
+     * 通すときは null。
+     *
+     * @param bool $is_manager   ims_manage_users を持つか（hr_admin / administrator）
+     * @param bool $is_submitted 対象の月が提出済み・チェック承認済みか（確定は締め後ロックで別に止める）
+     * @param bool $confirmed    画面で「提出済みの月を直す」確認に OK したか
+     */
+    public static function submission_lock(bool $is_manager, bool $is_submitted, bool $confirmed = false): ?string
+    {
+        if (!$is_submitted) {
+            return null;
+        }
+        if (!$is_manager) {
+            return 'month_submitted';
+        }
+        return $confirmed ? null : 'submitted_needs_confirmation';
+    }
+
+    /** submission_lock() の結果を失敗の戻り値にする。通すなら null。 */
+    private static function submission_lock_fail(?string $code, string $work_date): ?array
+    {
+        return match ($code) {
+            null                           => null,
+            'submitted_needs_confirmation' => self::fail($code, self::SUBMITTED_CONFIRM_MESSAGE, $work_date),
+            default                        => self::fail('month_submitted', self::MONTH_SUBMITTED_MESSAGE, $work_date),
+        };
+    }
+
     /**
      * 打刻修正が許可されるかを判定する純粋ロジック（§3.4「修正許可レベルの動作」）。
      * DB/WPに触れない。締め後ロック（MonthlyClosing）はこれより優先して呼び出し側で
@@ -537,7 +574,7 @@ final class PunchService
      *
      * @return array{ok:bool, code:string, message:string, work_date?:string}
      */
-    public static function correct_punch(int $user_id, int $log_id, string $corrected_datetime, string $reason): array
+    public static function correct_punch(int $user_id, int $log_id, string $corrected_datetime, string $reason, bool $confirm_submitted = false): array
     {
         $reason = trim($reason);
         if ($reason === '') {
@@ -560,6 +597,14 @@ final class PunchService
         // 締め後ロックはすべての操作者に優先して効く（§3.4）。
         if (MonthlyClosing::is_locked($log['user_id'], $log['work_date'])) {
             return self::fail('month_closed', 'この月度は締め処理が完了しているため修正できません。', $log['work_date']);
+        }
+        // 提出済みの月は、スタッフ本人は変えられない。人事・管理者は確認を経て変えられる（A5）。
+        $submitted_fail = self::submission_lock_fail(
+            self::submission_lock(Capabilities::can_manage_users(), MonthlyClosing::is_submitted($log['user_id'], $log['work_date']), $confirm_submitted),
+            $log['work_date']
+        );
+        if ($submitted_fail !== null) {
+            return $submitted_fail;
         }
 
         $allowed = self::can_correct_punch(
@@ -629,7 +674,7 @@ final class PunchService
      *
      * @return array{ok:bool, code:string, message:string, log_id?:int, punched_at?:string, work_date?:string, punch_type?:string}
      */
-    public static function add_missing_punch(int $user_id, string $work_date, string $punch_type, string $punched_at, string $reason): array
+    public static function add_missing_punch(int $user_id, string $work_date, string $punch_type, string $punched_at, string $reason, bool $confirm_submitted = false): array
     {
         $reason = trim($reason);
         if ($reason === '') {
@@ -652,6 +697,14 @@ final class PunchService
         // 締め後ロックはすべての操作者に優先して効く（§3.4。correct_punch() と同方針）。
         if (MonthlyClosing::is_locked($user_id, $work_date)) {
             return self::fail('month_closed', 'この月度は締め処理が完了しているため追加できません。', $work_date);
+        }
+        // 提出済みの月は、スタッフ本人は変えられない。人事・管理者は確認を経て変えられる（A5）。
+        $submitted_fail = self::submission_lock_fail(
+            self::submission_lock(Capabilities::can_manage_users(), MonthlyClosing::is_submitted($user_id, $work_date), $confirm_submitted),
+            $work_date
+        );
+        if ($submitted_fail !== null) {
+            return $submitted_fail;
         }
 
         $allowed = self::can_correct_punch(
@@ -721,7 +774,7 @@ final class PunchService
      *
      * @return array{ok:bool, code:string, message:string, log_id?:int, work_date?:string}
      */
-    public static function void_punch(int $user_id, int $log_id, string $reason): array
+    public static function void_punch(int $user_id, int $log_id, string $reason, bool $confirm_submitted = false): array
     {
         $reason = trim($reason);
         if ($reason === '') {
@@ -741,6 +794,14 @@ final class PunchService
 
         if (MonthlyClosing::is_locked($log['user_id'], $log['work_date'])) {
             return self::fail('month_closed', 'この月度は締め処理が完了しているため取り消せません。', $log['work_date']);
+        }
+        // 提出済みの月は、スタッフ本人は変えられない。人事・管理者は確認を経て変えられる（A5）。
+        $submitted_fail = self::submission_lock_fail(
+            self::submission_lock(Capabilities::can_manage_users(), MonthlyClosing::is_submitted($log['user_id'], $log['work_date']), $confirm_submitted),
+            $log['work_date']
+        );
+        if ($submitted_fail !== null) {
+            return $submitted_fail;
         }
 
         $allowed = self::can_correct_punch(

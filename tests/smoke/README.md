@@ -95,3 +95,9 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/paid_leave_travel_notice_test.php` | 5o-3 有給で通勤交通費を0円にしたお知らせ（実DB。`PaidLeaveTravelNotice`）：決裁の連動の間だけ集める・最終承認で本人に足す・決裁が戻ったら残らない・途中の承認では足さない・管理者取消と「確認しました」で消す |
 | `badge_response_test.php` | 5p ヘッダーの🔔（`SummaryAggregator::badge_response`）：件数は合計・開く画面は件数のあるキーのうち order の小さいもの・0件なら開く画面なし・壊れた寄与は無視 |
 | `db/approval_receipt_test.php` | 5m-1 経費精算の領収書（実DB。`ApprovalService`・`ReceiptStore`）：アップロードした本人だけが付けられる・付けたら使い回せない・差し替え・再提出では付いているものを使える・上限の設定 |
+| `csv_account_guard_test.php` | 5y-1 社員CSVの取り込みで、システム管理者のアカウントはシステム管理者以外が変更できない（`CsvAccountGuard`。修正管理表 A1） |
+| `account_change_log_test.php` | 5y-2 ログイン情報（メールアドレス・認証方式）の変更履歴の判定・追記・表示文（`AccountChangeLog`。修正管理表 A1） |
+| `account_protection_test.php` | 5y-4 システム管理者のアカウントはシステム管理者以外が編集・削除・権限変更できない／人事が選べる権限グループ／新規追加の権限グループの初期値（5y-5）（`AccountProtectionRules`。修正管理表 A2） |
+| `daily_metrics_to_save_test.php` | 5y-6 打刻を取り消して出勤・退勤が欠けた日は、保存済みの労働時間を空にする（`AttendanceFlagCalculator::metrics_to_save`。修正管理表 A3） |
+| `punch_submission_lock_test.php` | 5y-7 提出済みの月は、スタッフ本人は打刻の修正・追加・取り消しができない／5y-8 人事・管理者は確認を経て直せる（`PunchService::submission_lock`。修正管理表 A5） |
+| `db/final_approve_totals_test.php` | 5y-9 最終承認のときに月の合計を計算し直す（実DB。提出後に直した分が入る・確定の取り消し後の再承認でも計算し直す・差し戻しでは書き換えない。修正管理表 A4） |

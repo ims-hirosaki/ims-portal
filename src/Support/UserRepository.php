@@ -40,6 +40,20 @@ final class UserRepository
         return self::get_employment_status($user_id) === '退職';
     }
 
+    /**
+     * システム管理者（WordPress の administrator）のアカウントか（修正管理表 A1）。
+     * ロールと、administrator だけが持つ ims_manage_system の両方で見る
+     * （権限の付け直し漏れがあっても管理者を管理者として扱うため）。
+     */
+    public static function is_system_admin(int $user_id): bool
+    {
+        $user = $user_id > 0 ? get_userdata($user_id) : false;
+        if (!$user) {
+            return false;
+        }
+        return in_array('administrator', (array) $user->roles, true) || $user->has_cap('ims_manage_system');
+    }
+
     public static function get_first_approver_id(int $user_id): ?int
     {
         $value = get_user_meta($user_id, 'first_approver_id', true);

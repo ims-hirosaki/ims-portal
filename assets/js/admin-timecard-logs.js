@@ -64,6 +64,30 @@
     }
 
     function restPost(path, body) {
+        return withSubmittedConfirm(function (b) { return restPostOnce(path, b); }, body);
+    }
+
+    /**
+     * 提出済みの月を人事・管理者が直すとき、サーバーは確認を求めて 409 'submitted_needs_confirmation' を返す（修正管理表 A5）。
+     * 確認ダイアログで OK なら confirm_submitted を付けて送り直す。やめたら status 0 で返す。
+     */
+    function withSubmittedConfirm(send, body) {
+        return send(body).then(function (res) {
+            var data = res.data || {};
+            if (data.code !== 'submitted_needs_confirmation') {
+                return res;
+            }
+            if (!window.confirm(data.message || 'この月の勤怠は提出済みです。このまま続けますか？')) {
+                return { status: 0, data: { ok: false, code: 'cancelled', message: '変更をやめました。' } };
+            }
+            var again = {};
+            Object.keys(body || {}).forEach(function (k) { again[k] = body[k]; });
+            again.confirm_submitted = true;
+            return send(again);
+        });
+    }
+
+    function restPostOnce(path, body) {
         var cfg = window.imsTimecardAdmin || {};
         return fetch(cfg.restUrl + path, {
             method: 'POST',

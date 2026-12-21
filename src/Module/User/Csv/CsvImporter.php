@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IMS\Module\User\Csv;
 
+use IMS\Module\User\AccountChangeLogRepository;
 use IMS\Module\User\EmployeeRepository;
 use IMS\Module\User\MasterRepository;
 use IMS\Support\ApproverRoleCheck;
@@ -24,6 +25,7 @@ if (!defined('ABSPATH')) {
  * ・auth_type=password の新規作成時は仮パスワードを自動生成してメール送信する。
  * ・承認者（P/Q）は社員番号参照。取り込み内での前後関係に強くするため 2 パスで解決する
  *   （1パス目で全行の社員を作成/更新し code→id を確定 → 2パス目で承認者を設定）。
+ * ・システム管理者のアカウントは、システム管理者以外の操作では変更しない（修正管理表 A1。判定は CsvAccountGuard）。
  *
  * 検証の一部（CSVパース・列マッピング・形式チェック）は WordPress 非依存に切り出し、
  * 単体テスト可能にしている。
@@ -80,7 +82,8 @@ final class CsvImporter
             $header_offset = 1;
         }
 
-        $can_view_salary = current_user_can('ims_view_salary');
+        $can_view_salary   = current_user_can('ims_view_salary');
+        $operator_is_admin = UserRepository::is_system_admin($operator_id);
         $this->build_master_index();
 
         // ── 1パス目：社員の作成/更新（承認者以外） ──
@@ -105,6 +108,17 @@ final class CsvImporter
 
             if ($errors !== []) {
                 $result['errors'][] = ['row' => $line, 'code' => (string) $data['employee_code'], 'messages' => $errors];
+                continue;
+            }
+
+            // システム管理者のアカウントは、システム管理者以外は変更できない（A1）
+            $existing_uid = EmployeeRepository::user_id_by_employee_code($fields['employee_code']);
+            $protected    = CsvAccountGuard::protected_account_error(
+                $existing_uid !== null && UserRepository::is_system_admin($existing_uid),
+                $operator_is_admin
+            );
+            if ($protected !== null) {
+                $result['errors'][] = ['row' => $line, 'code' => (string) $data['employee_code'], 'messages' => [$protected]];
                 continue;
             }
 
@@ -333,6 +347,7 @@ final class CsvImporter
         } else {
             // ── 既存更新 ──
             $uid = $existing;
+            $before_login = AccountChangeLogRepository::snapshot($uid); // ログイン情報の変更履歴用（A1）
             wp_update_user([
                 'ID'           => $uid,
                 'user_email'   => $f['email'],
@@ -341,6 +356,8 @@ final class CsvImporter
                 'display_name' => trim($f['last_name'] . ' ' . $f['first_name']),
             ]);
             update_user_meta($uid, 'auth_type', $f['auth_type']);
+            // メールアドレス・認証方式が実際に変わったら、変更前後を記録する（A1）
+            AccountChangeLogRepository::record_if_changed($uid, $before_login, $operator_id, 'CSV取り込み');
             // ロール・パスワードは更新しない（CSVに含めない）
         }
 

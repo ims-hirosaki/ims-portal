@@ -77,6 +77,9 @@ t('提出したことのある申請（submitted_at あり）は削除できな�
 t('リポジトリも提出歴のある行は消さない', R::delete_draft($was, 10), false);
 
 // 下書きの一覧
+// 更新日時はすべて固定する（$was を作った瞬間の実際の時刻のままにすると、実際の日付が 12/17 を過ぎた日に
+// $was が一番新しくなり、並びの確認が失敗していた）。
+$wpdb->query("UPDATE wp_approvals SET updated_at = '2026-12-15 09:00:00' WHERE id = $was");
 $wpdb->query("UPDATE wp_approvals SET updated_at = '2026-12-17 09:00:00' WHERE id = $id");
 $d2 = S::save_draft(10, $ids['late_early'], [], null)['id'];
 $wpdb->query("UPDATE wp_approvals SET updated_at = '2026-12-17 09:30:00' WHERE id = $d2");

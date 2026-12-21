@@ -112,6 +112,32 @@ final class AttendanceFlagCalculator
         }
     }
 
+    /** 労働時間が空の状態（打刻が揃っていない日。フラグを一度も付けていない日と同じ） */
+    public const EMPTY_METRICS = [
+        'actual_minutes'       => null,
+        'overtime_legal_min'   => null,
+        'overtime_illegal_min' => null,
+        'late_night_minutes'   => null,
+    ];
+
+    /**
+     * 打刻が変わったときの再計算で、保存する労働時間を決める（修正管理表 A3）。
+     * ・計算できた（$metrics あり）→ そのまま保存する。
+     * ・計算できない（打刻が揃っていない）で、すでに保存済みの日 → 労働時間を空にして保存し直す。
+     *   打刻を取り消して出勤か退勤が欠けた日に、古い労働時間が月の合計や弥生CSVに残らないようにする。
+     * ・計算できない、まだ記録の無い日（勤務中など）→ 何もしない（null）。
+     *
+     * @param array<string,int>|null $metrics apply() の結果
+     * @return array<string,int|null>|null 保存する値。null は保存しない
+     */
+    public static function metrics_to_save(?array $metrics, bool $row_exists): ?array
+    {
+        if ($metrics !== null) {
+            return $metrics;
+        }
+        return $row_exists ? self::EMPTY_METRICS : null;
+    }
+
     /** 勤怠フラグの日本語ラベル（§3.2 の表）。3e（画面実装）で使う想定。 */
     public static function label(string $flag): string
     {
