@@ -3,6 +3,7 @@
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 define('IMS_SMOKE_ROOT', dirname(__DIR__, 2));
 define('ABSPATH', '/');
+require IMS_SMOKE_ROOT . '/src/Module/Attendance/HourlyLeaveRule.php';
 foreach (['Attendance/AttendanceFlagCalculator', 'Attendance/HolidayCalendar', 'Approval/ApprovalStateMachine', 'Approval/ApprovalTypeCatalog', 'Approval/ApprovalFormDefinition', 'Approval/PaidLeaveCheck', 'Approval/AttendanceRecordCalculator'] as $c) { require IMS_SMOKE_ROOT . "/src/Module/$c.php"; }
 use IMS\Module\Approval\AttendanceRecordCalculator as C;
 $f = 0; function t($n, $a, $e) { global $f; if ($a === $e) { echo "OK  $n\n"; } else { $f++; echo "NG  $n: " . var_export($a, true) . ' != ' . var_export($e, true) . "\n"; } }

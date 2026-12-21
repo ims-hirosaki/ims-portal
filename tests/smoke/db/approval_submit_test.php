@@ -11,6 +11,7 @@ namespace IMS\Module\Attendance {
 namespace IMS\Support {
   // 申請者10：確認者20・最終管理者30。30は退職にできる。
   final class UserRepository {
+    public static function get_scheduled_work_hours(int $u): float { return 8.0; }
     public static array $first = [10 => 20];
     public static array $final = [10 => 30, 20 => 30];
     public static array $retired = [];
@@ -41,6 +42,7 @@ class SubmitTestWpdb extends MiniWpdb {
 }
 $wpdb = new SubmitTestWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
+require IMS_SMOKE_ROOT . '/src/Module/Attendance/HourlyLeaveRule.php';
 foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalFormDefinition', 'ApprovalRepository', 'ApprovalService', 'ReceiptRules', 'ReceiptStore'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalService as S;
 use IMS\Module\Approval\ApprovalRepository as R;

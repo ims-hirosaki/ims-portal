@@ -8,6 +8,9 @@ define('ABSPATH', '/'); define('ARRAY_A', 'ARRAY_A');
 namespace IMS\Module\Attendance {
   final class BusinessRepository { public static function all(bool $inactive = true): array { return [['business_id' => 1, 'business_name' => '本社業務'], ['business_id' => 2, 'business_name' => '氷河期支援']]; } }
 }
+namespace IMS\Support {
+  final class UserRepository { public static function get_scheduled_work_hours(int $u): float { return 8.0; } }
+}
 namespace {
 // 5f-1 下書きの保存・更新・削除（実DB。ApprovalService・ApprovalRepository）：本人だけ・下書きだけ・システムの記録は消さない・無効な種別は不可
 class WP_Error { private $c; private $m; private $d; function __construct($c = '', $m = '', $d = null) { $this->c = $c; $this->m = $m; $this->d = $d; } function get_error_code() { return $this->c; } function get_error_message() { return $this->m; } function get_error_data() { return $this->d; } }
@@ -19,6 +22,7 @@ mysqli_report(MYSQLI_REPORT_OFF);
 class DraftTestWpdb extends MiniWpdb { public $insert_id = 0; function insert($t, $d) { $r = parent::insert($t, $d); $this->insert_id = (int) $this->get_var('SELECT LAST_INSERT_ID()'); return $r; } }
 $wpdb = new DraftTestWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
+require IMS_SMOKE_ROOT . '/src/Module/Attendance/HourlyLeaveRule.php';
 foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalFormDefinition', 'ApprovalRepository', 'ApprovalService', 'ReceiptRules', 'ReceiptStore'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalService as S;
 use IMS\Module\Approval\ApprovalRepository as R;
@@ -100,7 +104,7 @@ $wpdb->insert('wp_approvals', ['user_id' => 10, 'approval_type_id' => $ids['busi
 $wpdb->insert('wp_approvals', ['user_id' => 11, 'approval_type_id' => $ids['business_trip'], 'status' => 'confirmed']);
 $trips = R::linkable_trips(10);
 t('紐付けられるのは本人の審査中・決裁完了の出張申請だけ', [array_column($trips, 'id'), $trips[0]['destination'], $trips[0]['trip_start_date'], $trips[0]['trip_end_date']], [[$t1], '東京', '2027-01-10', '']);
-t('入力チェックの情報にも入る（領収書は経費精算のときだけ読む）', S::form_context(10), ['today' => '2026-12-17', 'business_ids' => [1, 2], 'trip_ids' => [$t1], 'receipts' => []]);
+t('入力チェックの情報にも入る（領収書は経費精算のときだけ読む）', S::form_context(10), ['today' => '2026-12-17', 'business_ids' => [1, 2], 'trip_ids' => [$t1], 'receipts' => [], 'scheduled_minutes' => 480]);
 
 foreach (['wp_approval_types', 'wp_approvals', 'wp_approval_meta'] as $tb) $wpdb->query("DELETE FROM $tb");
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

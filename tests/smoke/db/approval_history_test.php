@@ -10,6 +10,7 @@ namespace IMS\Module\Attendance {
 }
 namespace IMS\Support {
   final class UserRepository {
+    public static function get_scheduled_work_hours(int $u): float { return 8.0; }
     public static array $first = [10 => 20];
     public static function get_first_approver_id(int $u): ?int { return self::$first[$u] ?? null; }
     public static function get_final_approver_id(int $u): ?int { return 30; }
@@ -34,6 +35,7 @@ class HistTestWpdb extends MiniWpdb {
 }
 $wpdb = new HistTestWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
+require IMS_SMOKE_ROOT . '/src/Module/Attendance/HourlyLeaveRule.php';
 foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalFormDefinition', 'ApprovalRepository', 'ApprovalService'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalService as S;
 use IMS\Module\Approval\ApprovalRepository as R;
