@@ -140,6 +140,25 @@ final class MonthlySummaryRepository
     }
 
     /**
+     * 承認待ち（提出済み・チェック済み）の月次の行（5x-3。承認待ちの件数を数えるため。全社員分）。
+     *
+     * @return array<int, array{user_id:int, status:string}>
+     */
+    public static function awaiting_approval(): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                'SELECT user_id, status FROM ' . self::table() . ' WHERE status IN (%s, %s)',
+                MonthlySummaryCalculator::SUBMITTED,
+                MonthlySummaryCalculator::CHECKED
+            ),
+            ARRAY_A
+        ) ?: [];
+        return array_map(static fn(array $r): array => ['user_id' => (int) $r['user_id'], 'status' => (string) $r['status']], $rows);
+    }
+
+    /**
      * 指定社員・年月の確定取り消し記録（新しい順）。
      *
      * @return array<int, array<string, mixed>>

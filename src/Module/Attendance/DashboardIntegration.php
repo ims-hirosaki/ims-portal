@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IMS\Module\Attendance;
 
+use IMS\Support\ApproverRoleCheck;
 use IMS\Support\UserRepository;
 
 if (!defined('ABSPATH')) {
@@ -27,6 +28,7 @@ final class DashboardIntegration
     public static function init(): void
     {
         add_action('ims_portal_register_tile', [self::class, 'register_tile']);
+        add_filter('ims_portal_summary_contribute', [self::class, 'contribute_summary'], 10, 2);
     }
 
     public static function register_tile(string $registry_class): void
@@ -52,7 +54,62 @@ final class DashboardIntegration
             'desc'     => __('担当する社員の月次勤怠のチェック承認', 'ims-portal'),
             'priority' => 25, // 「月次勤怠表」（20）の次
             'caps'     => ['ims_approve'],
+            'badge'    => static function (int $user_id): ?array {
+                return MonthlyApprovalQueueCalculator::tile_badge(self::pending_approval_count($user_id));
+            },
         ]);
+    }
+
+    /**
+     * 🔔 への寄与（5x-3。00 §3.3）：月次勤怠の承認待ちの件数。押したときは 勤怠管理 > 月次提出状況 を開く
+     * （稟議の承認待ち・差し戻し（order 10）の次、打刻漏れ（30）より先）。
+     */
+    public static function contribute_summary(array $summary, int $user_id): array
+    {
+        if ($user_id <= 0 || !user_can($user_id, 'ims_approve') || UserRepository::is_retired($user_id)) {
+            return $summary;
+        }
+        if (!isset($summary['badge_count']) || !is_array($summary['badge_count'])) {
+            $summary['badge_count'] = [];
+        }
+        $summary['badge_count']['attendance_approval'] = self::pending_approval_count($user_id);
+        $summary['badge_links']['attendance_approval'] = [
+            'url'   => admin_url('admin.php?page=' . AdminMenu::ATTENDANCE_PARENT),
+            'order' => 20,
+        ];
+        return $summary;
+    }
+
+    /** @var array<int, int> 1回の表示の中で何度も数えないためのキャッシュ */
+    private static array $pending_cache = [];
+
+    /**
+     * 月次勤怠の承認待ちの件数（5x-3）。判定は MonthlyApprovalQueueCalculator。
+     */
+    public static function pending_approval_count(int $user_id): int
+    {
+        if (isset(self::$pending_cache[$user_id])) {
+            return self::$pending_cache[$user_id];
+        }
+        $user = get_userdata($user_id);
+        if (!$user || !$user->has_cap('ims_approve') || UserRepository::is_retired($user_id)) {
+            return self::$pending_cache[$user_id] = 0;
+        }
+        $ok   = [];
+        $rows = [];
+        foreach (MonthlySummaryRepository::awaiting_approval() as $r) {
+            $first = (int) UserRepository::get_first_approver_id($r['user_id']);
+            if ($first > 0 && !isset($ok[$first])) {
+                $ok[$first] = UserRepository::approver_problem($first, ApproverRoleCheck::FIRST) === null;
+            }
+            $rows[] = $r + ['first_id' => $first, 'first_ok' => $first > 0 && $ok[$first]];
+        }
+        return self::$pending_cache[$user_id] = MonthlyApprovalQueueCalculator::pending_count(
+            $rows,
+            $user_id,
+            true,
+            $user->has_cap('ims_run_closing') // 最終承認の権限（MonthlySummaryService::can_final_approve と同じ）
+        );
     }
 
     /**

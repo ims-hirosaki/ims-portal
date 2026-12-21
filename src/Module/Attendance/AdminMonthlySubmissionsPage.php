@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace IMS\Module\Attendance;
 
 use IMS\Module\User\EmployeeRepository;
+use IMS\Support\ApproverRoleCheck;
+use IMS\Support\UserRepository;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -62,6 +64,7 @@ final class AdminMonthlySubmissionsPage
         }
         wp_enqueue_style('ims-portal-tokens', IMS_PORTAL_URL . 'assets/css/ims-tokens.css', [], IMS_PORTAL_VERSION);
         wp_enqueue_style('ims-admin', IMS_PORTAL_URL . 'assets/css/admin.css', ['ims-portal-tokens'], IMS_PORTAL_VERSION);
+        wp_enqueue_style('ims-monthly-submissions', IMS_PORTAL_URL . 'assets/css/monthly-submissions.css', ['ims-admin'], IMS_PORTAL_VERSION);
     }
 
     // ── フォーム処理（admin-post.php） ─────────────────────────
@@ -181,6 +184,8 @@ final class AdminMonthlySubmissionsPage
         $year_month = self::resolve_month();
         $employees  = EmployeeRepository::list_employees();
         $actor_id   = get_current_user_id();
+        // 確認者の印（5x-2）：直せるのは人事管理担当者以上なので、その人にだけ出す
+        $approver_notes = MonthlySummaryService::can_final_approve() ? self::approver_notes($employees) : [];
         ?>
         <div class="wrap ims-admin">
             <h1>月次提出状況</h1>
@@ -189,6 +194,13 @@ final class AdminMonthlySubmissionsPage
                 最終承認は人事管理担当者以上が行えます。自分自身の月度は承認できません。
             </p>
             <?php self::render_notice(); ?>
+            <?php if ($approver_notes !== []) : ?>
+                <div class="notice notice-warning inline ims-ms-approver-notice"><p>
+                    <strong><?php echo esc_html(sprintf('確認者に注意が必要な社員が %d 人います。', count($approver_notes))); ?></strong><br>
+                    「承認できません」の社員は、このままではチェック承認が止まります。確認者の編集画面で、権限グループを「承認者」以上に変えてください（退職している場合は、別の確認者を選んでください）。<br>
+                    「未設定」の社員は、人事管理担当者がチェック承認します。上長に任せる場合は、その社員の編集画面の「申請の承認者設定」で確認者を選んでください。
+                </p></div>
+            <?php endif; ?>
             <?php self::render_month_nav($year_month); ?>
             <?php self::render_csv_download($year_month); ?>
 
@@ -197,6 +209,7 @@ final class AdminMonthlySubmissionsPage
                     <tr>
                         <th>社員番号</th>
                         <th>氏名</th>
+                        <th>確認者</th>
                         <th>ステータス</th>
                         <th>差し戻し理由</th>
                         <th class="col-ops">操作</th>
@@ -204,7 +217,7 @@ final class AdminMonthlySubmissionsPage
                 </thead>
                 <tbody>
                     <?php if (empty($employees)) : ?>
-                        <tr><td colspan="5" class="ims-empty">該当する社員がいません。</td></tr>
+                        <tr><td colspan="6" class="ims-empty">該当する社員がいません。</td></tr>
                     <?php endif; ?>
                     <?php foreach ($employees as $u) :
                         $target_id = $u->ID;
@@ -219,6 +232,7 @@ final class AdminMonthlySubmissionsPage
                                     <br><a href="<?php echo esc_url(AdminAttendanceGridPage::url($target_id, $year_month)); ?>">勤務表を見る</a>
                                 <?php endif; ?>
                             </td>
+                            <td><?php self::render_approver_cell($target_id, $approver_notes[$target_id] ?? null); ?></td>
                             <td>
                                 <span class="ims-chip" style="<?php echo esc_attr(self::status_chip_style($status['status'])); ?>">
                                     <?php echo esc_html($status['label']); ?>
@@ -232,6 +246,49 @@ final class AdminMonthlySubmissionsPage
             </table>
         </div>
         <?php
+    }
+
+    /**
+     * 確認者が未設定か、承認できない状態の社員（5x-2）。退職者は除く。
+     * 未設定の印は、一般社員・承認者にだけ出す（人事管理担当者以上の本人は除く）。
+     *
+     * @param array<int, \WP_User> $employees
+     * @return array<int, string> 社員の user_id => 一覧に出す短い印
+     */
+    private static function approver_notes(array $employees): array
+    {
+        $notes = [];
+        foreach ($employees as $u) {
+            $uid = (int) $u->ID;
+            if (UserRepository::is_retired($uid)) {
+                continue;
+            }
+            $first = (int) UserRepository::get_first_approver_id($uid);
+            if ($first > 0) {
+                $note = UserRepository::approver_problem($first, ApproverRoleCheck::FIRST, true);
+            } else {
+                // 人事管理担当者以上の本人の月は、ほかの人事管理担当者が承認する運用が多いので、未設定でも印を出さない
+                $note = $u->has_cap(ApproverRoleCheck::FINAL_CAP) ? null : ApproverRoleCheck::FIRST_UNSET;
+            }
+            if ($note !== null) {
+                $notes[$uid] = $note;
+            }
+        }
+        return $notes;
+    }
+
+    private static function render_approver_cell(int $target_id, ?string $note): void
+    {
+        $first = (int) UserRepository::get_first_approver_id($target_id);
+        $user  = $first > 0 ? get_userdata($first) : false;
+        if ($user) {
+            echo esc_html((string) $user->display_name);
+        } elseif ($note === null) {
+            echo '<span class="ims-sub">未設定</span>';
+        }
+        if ($note !== null) {
+            echo '<p class="ims-ms-approver-warn">' . esc_html($note) . '</p>';
+        }
     }
 
     /** 弥生給与計算CSVのダウンロード欄（人事管理担当者以上のみ表示。3i-2）。 */

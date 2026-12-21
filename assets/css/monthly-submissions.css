@@ -1,0 +1,12 @@
+/* 月次提出状況（wp-admin）の画面固有スタイル。共有の admin.css は変えない（5x-2）。 */
+
+/* 確認者が未設定・承認できない状態の印 */
+.ims-admin .ims-ms-approver-warn {
+  margin: 4px 0 0;
+  padding: 4px 8px;
+  border-left: 3px solid var(--gold, #A87C2E);
+  background: var(--gold-tint, #F3E9D3);
+  color: var(--ink, #2B2620);
+  font-size: 12px;
+  line-height: 1.6;
+}
