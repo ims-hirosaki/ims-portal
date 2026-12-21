@@ -57,7 +57,11 @@ final class AdminSettingsPage
         foreach (['grant_mode', 'uniform_month', 'uniform_day', 'notice_after_months', 'start_date'] as $key) {
             $input[$key] = sanitize_text_field(wp_unslash((string) ($_POST[$key] ?? '')));
         }
-        $errors = PaidLeaveSettings::save($input);
+        // 付与の記録があるときは、管理を始めた日を変えさせない（5z-6。09 §3.1）
+        $current = (string) PaidLeaveSettings::get()['start_date'];
+        $checked = PaidLeaveSettings::validate($input);
+        $guard   = $checked['errors'] === [] ? GrantEditRule::start_date_change_error($current, (string) $checked['values']['start_date'], GrantRepository::count_active()) : null;
+        $errors  = $guard !== null ? [$guard] : PaidLeaveSettings::save($input);
         if ($errors !== []) {
             set_transient(self::ERRORS . get_current_user_id(), ['errors' => $errors, 'input' => $input], 300);
         }
@@ -156,6 +160,9 @@ final class AdminSettingsPage
                             <input type="date" id="ims_pl_start" name="start_date" value="<?php echo esc_attr((string) $v['start_date']); ?>">
                             <p class="description">ポータルで有給の残日数を管理し始めた日です。今の残日数を取り込むときに、その時点の日付を入れます。
                                 この日より前に取った有給は、残日数の計算に数えません（取り込んだ残日数に含まれているため）。</p>
+                            <?php if ((string) $v['start_date'] !== '' && GrantRepository::count_active() > 0) : ?>
+                                <p class="description ims-pl-locked">付与の記録があるため、この日は変えられません（変えると残日数がずれるため）。</p>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 </table>

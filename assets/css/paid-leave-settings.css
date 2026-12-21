@@ -3,3 +3,4 @@
  */
 .ims-pl-settings .ims-pl-choice { display: block; margin: 0 0 12px; max-width: 760px; }
 .ims-pl-settings .ims-pl-desc { display: block; margin: 2px 0 0 24px; color: var(--sub); font-size: 13px; }
+.ims-pl-settings .ims-pl-locked { color: var(--gold); font-weight: 700; }

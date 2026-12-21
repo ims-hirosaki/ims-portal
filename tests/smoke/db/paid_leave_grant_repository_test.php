@@ -39,4 +39,20 @@ $bad = [['user_id' => 4, 'grant_date' => '2026-04-01', 'expires_on' => '2028-03-
 $r = R::insert_openings($bad, 9, '2027-03-01 10:00:00');
 t('失敗はエラーで返す', $r instanceof WP_Error, true);
 t('1件も残さない', (int) $wpdb->get_var('SELECT COUNT(*) FROM wp_ims_paid_leave_grants'), $before);
+
+// 5z-6 追加付与・取消・件数
+$wpdb->query("SET SESSION sql_mode = ''");
+$wpdb->query('DELETE FROM wp_ims_paid_leave_grants');
+t('付与が無ければ0件', R::count_active(), 0);
+$id = R::insert_extra(5, ['grant_date' => '2027-01-15', 'expires_on' => '2029-01-14', 'granted_days' => 2.5, 'note' => '創立記念'], 9, '2027-01-10 09:00:00');
+$g  = R::find((int) $id);
+t('追加付与を保存', [$g['grant_type'], $g['grant_date'], $g['expires_on'], $g['granted_days'], (int) $g['granted_hours'], $g['note'], (int) $g['created_by']], ['extra', '2027-01-15', '2029-01-14', '2.5', 0, '創立記念', 9]);
+t('取り消していない件数', R::count_active(), 1);
+t('別の社員としては取り消せない', R::void((int) $id, 6, 9, '理由', '2027-01-11 00:00:00'), false);
+t('取り消す', R::void((int) $id, 5, 8, '入れ間違い', '2027-01-11 10:00:00'), true);
+$g = R::find((int) $id);
+t('取り消しの記録（物理削除しない）', [$g['voided_at'], (int) $g['voided_by'], $g['void_reason']], ['2027-01-11 10:00:00', 8, '入れ間違い']);
+t('2回目は取り消せない（最初の記録を残す）', [R::void((int) $id, 5, 9, '別の理由', '2027-01-12 00:00:00'), R::find((int) $id)['void_reason']], [false, '入れ間違い']);
+t('取り消したら件数に入らない', R::count_active(), 0);
+t('見つからない', R::find(999999), null);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

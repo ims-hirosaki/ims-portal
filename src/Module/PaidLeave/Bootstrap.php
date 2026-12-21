@@ -14,6 +14,7 @@ if (!defined('ABSPATH')) {
  * 5z-2：骨格と設定画面（PaidLeaveSettings・AdminSettingsPage。09 §3.1）。
  * 5z-3：計算（GrantScheduleCalculator・GrantDaysCalculator・LeaveUsage・BalanceCalculator・FiveDayObligationCalculator・HourlyAllowanceCalculator。09 §4）。
  * 5z-4：付与の記録のテーブル（Schema・GrantRepository）と、移行時の残日数の取り込み（OpeningImportCalculator・AdminImportPage。§5.4）。
+ * 5z-6：付与の取消と会社独自の追加付与（GrantEditRule・AdminGrantActions。§5.5）と、付与があるときに管理を始めた日を変えさせない（§3.1）。
  * 5z-5：有給の一覧・社員ごとの詳細・管理簿の印刷・CSV（EmployeeLeaveStatus・PaidLeaveStatusService・LedgerCsvBuilder・AdminListPage。§5.2・§5.5）。見るだけ。
  *
  * 依存の向き：09 は 01（社員情報）・03（勤怠フラグ）を読むだけ。05 は 09 の計算を呼ぶ。03 は 09 を知らない。
@@ -27,6 +28,7 @@ final class Bootstrap
 
         if (is_admin()) {
             AdminListPage::init();     // 有給管理（親メニュー）> 有給の一覧・詳細・印刷・CSV（5z-5）
+            AdminGrantActions::init(); // 社員ごとの詳細からの付与の取消・追加付与（5z-6）
             AdminImportPage::init();   // 有給管理 > 残日数の取り込み（5z-4）
             AdminSettingsPage::init(); // 有給管理 > 設定（5z-2）
         }

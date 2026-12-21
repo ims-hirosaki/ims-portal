@@ -14,7 +14,7 @@
 .ims-pl-list .ims-pl-table tr.is-overdue td { background: var(--vermillion-tint); }
 .ims-pl-list .ims-pl-table tr.is-overdue td:last-child { color: var(--vermillion); font-weight: 700; }
 .ims-pl-list .ims-pl-table tr.is-voided td { color: var(--sub); text-decoration: line-through; }
-.ims-pl-list .ims-pl-table tr.is-voided td:last-child { text-decoration: none; }
+.ims-pl-list .ims-pl-table tr.is-voided td:nth-last-child(-n+2) { text-decoration: none; }
 .ims-pl-list .ims-pl-num { font-variant-numeric: tabular-nums; font-weight: 700; }
 .ims-pl-list .is-negative { color: var(--vermillion); }
 .ims-pl-list .ims-pl-missing { color: var(--gold); font-weight: 700; }
@@ -26,3 +26,12 @@
 .ims-pl-detail .ims-pl-card span { color: var(--sub); font-size: 12px; }
 .ims-pl-detail .ims-pl-card strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 .ims-pl-detail .ims-pl-card small { color: var(--sub); }
+
+/* 付与の取消・追加付与（Phase 5z-6） */
+.ims-pl-detail .ims-pl-void summary { cursor: pointer; color: var(--vermillion); white-space: nowrap; }
+.ims-pl-detail .ims-pl-void form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.ims-pl-detail .ims-pl-void input[type="text"] { width: 14em; }
+.ims-pl-detail .ims-pl-extra { margin: 12px 0 0; padding: 10px 16px; max-width: 900px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--r-md, 8px); }
+.ims-pl-detail .ims-pl-extra summary { cursor: pointer; font-weight: 700; }
+.ims-pl-detail .ims-pl-extra .form-table th { width: 120px; }
+.ims-pl-detail .ims-pl-table td:first-child, .ims-pl-detail .ims-pl-table td:nth-child(7) { white-space: nowrap; }

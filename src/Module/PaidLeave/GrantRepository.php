@@ -61,6 +61,62 @@ final class GrantRepository
         return $out;
     }
 
+    /** 1件（取り消したものも）。 */
+    public static function find(int $id): ?array
+    {
+        global $wpdb;
+        $table = Schema::grants_table();
+        $row   = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d", $id), ARRAY_A);
+        return is_array($row) ? $row : null;
+    }
+
+    /** 取り消していない付与の件数（全社員。管理を始めた日を変えてよいかの判定用）。 */
+    public static function count_active(): int
+    {
+        global $wpdb;
+        $table = Schema::grants_table();
+        return (int) $wpdb->get_var("SELECT COUNT(*) FROM {$table} WHERE voided_at IS NULL"); // テーブル名は内部定義
+    }
+
+    /**
+     * 会社独自の追加付与を1件保存する（09 §5.5。Phase 5z-6）。
+     *
+     * @param array{grant_date:string, expires_on:string, granted_days:float, note:string} $values GrantEditRule::validate_extra の values
+     * @return int|false 付与のID
+     */
+    public static function insert_extra(int $user_id, array $values, int $created_by, string $now)
+    {
+        global $wpdb;
+        $ok = $wpdb->insert(Schema::grants_table(), [
+            'user_id'       => $user_id,
+            'leave_kind'    => 'annual',
+            'grant_type'    => self::TYPE_EXTRA,
+            'grant_date'    => $values['grant_date'],
+            'expires_on'    => $values['expires_on'],
+            'granted_days'  => number_format((float) $values['granted_days'], 1, '.', ''),
+            'granted_hours' => 0,
+            'note'          => $values['note'],
+            'created_by'    => $created_by,
+            'created_at'    => $now,
+        ], ['%d', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s']);
+        return $ok === false ? false : (int) $wpdb->insert_id;
+    }
+
+    /**
+     * 付与を取り消す（物理削除しない。voided_at・voided_by・void_reason を入れる）。
+     * 社員IDも条件に入れる（別の社員の付与を取り消さない）。すでに取り消してあれば false。
+     */
+    public static function void(int $id, int $user_id, int $voided_by, string $reason, string $now): bool
+    {
+        global $wpdb;
+        $table = Schema::grants_table();
+        $n = $wpdb->query($wpdb->prepare(
+            "UPDATE {$table} SET voided_at = %s, voided_by = %d, void_reason = %s WHERE id = %d AND user_id = %d AND voided_at IS NULL",
+            $now, $voided_by, $reason, $id, $user_id
+        ));
+        return $n === 1;
+    }
+
     /**
      * 取り消していない移行時の残日数の「社員ID|付与日」（取り込みの重複チェック用）。
      *

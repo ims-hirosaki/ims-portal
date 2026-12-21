@@ -198,6 +198,7 @@ final class AdminListPage
             <a class="page-title-action" href="<?php echo esc_url(self::print_url($uid)); ?>" target="_blank" rel="noopener">管理簿を印刷</a>
             <a class="page-title-action" href="<?php echo esc_url(self::csv_url('ledger', $uid, [])); ?>">管理簿を CSV で保存</a>
             <hr class="wp-header-end">
+            <?php $back = AdminGrantActions::render_notice(); // 追加付与・取消の結果（5z-6） ?>
 
             <div class="ims-pl-cards">
                 <div class="ims-pl-card"><span>残日数（今日の時点）</span><strong class="<?php echo $b['remaining'] < 0 ? 'is-negative' : ''; ?>"><?php echo esc_html(BalanceCalculator::label((int) $b['remaining'], $dh)); ?></strong>
@@ -216,9 +217,9 @@ final class AdminListPage
 
             <h2>付与</h2>
             <table class="widefat striped ims-pl-table">
-                <thead><tr><th>付与日</th><th>種別</th><th>付与した日数</th><th>使った分</th><th>消えた分</th><th>残り</th><th>有効期限</th><th>根拠・備考</th></tr></thead>
+                <thead><tr><th>付与日</th><th>種別</th><th>付与した日数</th><th>使った分</th><th>消えた分</th><th>残り</th><th>有効期限</th><th>根拠・備考</th><th></th></tr></thead>
                 <tbody>
-                <?php if ($s['grants'] === []) : ?><tr><td colspan="8">付与の記録はありません。</td></tr><?php endif; ?>
+                <?php if ($s['grants'] === []) : ?><tr><td colspan="9">付与の記録はありません。</td></tr><?php endif; ?>
                 <?php foreach ($s['grants'] as $g) :
                     $calc   = $used_by_grant[(int) $g['id']] ?? null;
                     $voided = !empty($g['voided_at']);
@@ -232,10 +233,12 @@ final class AdminListPage
                         <td><?php echo $voided ? '取り消し済み' : ($calc ? esc_html($calc['status'] === 'future' ? '（付与日前）' : BalanceCalculator::label((int) $calc['remaining'], $dh)) : '—'); ?></td>
                         <td><?php echo esc_html(self::date_label((string) $g['expires_on'])); ?></td>
                         <td><?php echo esc_html(self::grant_note($g)); ?></td>
+                        <td><?php AdminGrantActions::render_void_form($g, $back['notice'] === 'void_invalid' && (int) ($back['input']['grant_id'] ?? 0) === (int) $g['id']); ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>
+            <?php AdminGrantActions::render_extra_form($uid, $back['notice'] === 'add_invalid' ? $back['input'] : [], $back['notice'] === 'add_invalid'); ?>
 
             <h2>年5日の取得状況</h2>
             <table class="widefat striped ims-pl-table">
@@ -310,7 +313,8 @@ final class AdminListPage
     {
         $parts = [];
         if (!empty($g['voided_at'])) {
-            $parts[] = '取り消し ' . substr((string) $g['voided_at'], 0, 10) . (empty($g['void_reason']) ? '' : '：' . $g['void_reason']);
+            $by      = get_userdata((int) ($g['voided_by'] ?? 0));
+            $parts[] = '取り消し ' . substr((string) $g['voided_at'], 0, 10) . ($by ? '（' . $by->display_name . '）' : '') . (empty($g['void_reason']) ? '' : '：' . $g['void_reason']);
         }
         if (($g['grant_type'] ?? '') === GrantRepository::TYPE_STATUTORY && $g['service_months'] !== null) {
             $parts[] = '勤続' . (int) $g['service_months'] . 'か月' . ((int) $g['is_proportional'] === 1 ? '・比例付与' : '');
