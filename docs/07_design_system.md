@@ -43,7 +43,7 @@
 :root {
   /* ── 基調（ウォームグレー / Stone） ── */
   --paper:          #f8f7f6;  /* ページ背景（Stone 01） */
-  --surface:        #f8f7f6;  /* カード内の薄い面（COLUMN） */
+  --surface:        #ffffff;  /* 入力欄・小さな面。ページ背景と同じ色だと埋もれるため白（2026-12-21 修正） */
   --surface-raised: #ffffff;  /* カード・モーダル */
   --ink:            #23221e;  /* 本文（Text Black） */
   --ink-soft:       #4e4c49;  /* ラベル・副次テキスト（Stone 04） */

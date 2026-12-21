@@ -28,7 +28,7 @@
 :root {
   /* ── 基調（ウォームグレー / Stone） ── */
   --paper:          #f8f7f6;  /* ページ背景（Stone 01 / BACKGROUND） */
-  --surface:        #f8f7f6;  /* カード内の薄い面（COLUMN） */
+  --surface:        #ffffff;  /* 入力欄・小さな面（White）。ページ背景と同じ色にすると埋もれるため白にする */
   --surface-raised: #ffffff;  /* カード・モーダル（White） */
   --ink:            #23221e;  /* 本文（Text Black） */
   --ink-soft:       #4e4c49;  /* ラベル・副次テキスト（Stone 04） */

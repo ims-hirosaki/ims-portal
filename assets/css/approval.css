@@ -64,7 +64,7 @@
 }
 .ap-type-row { display: flex; flex-direction: column; gap: 6px; }
 .ap-type-label { font-family: var(--f-display); font-weight: 700; font-size: 16px; color: var(--ink); }
-.ap-type-select { font-size: 16px; padding: 10px 12px; max-width: 420px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--paper); color: var(--ink); }
+.ap-type-select { font-size: 16px; padding: 10px 12px; max-width: 420px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px); background: var(--surface-raised); color: var(--ink); }
 
 .ap-fields { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
 .ap-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -73,7 +73,7 @@
 .ap-req { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; background: var(--vermillion-tint); color: var(--vermillion); font-weight: 700; }
 .ap-field input, .ap-field select, .ap-field textarea {
   font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm, 8px);
-  background: var(--paper); color: var(--ink); width: 100%; box-sizing: border-box;
+  background: var(--surface-raised); color: var(--ink); width: 100%; box-sizing: border-box;
 }
 .ap-field input:focus, .ap-field select:focus, .ap-field textarea:focus, .ap-type-select:focus { outline: 2px solid var(--indigo); outline-offset: 1px; }
 .ap-field.has-error input, .ap-field.has-error select, .ap-field.has-error textarea { border-color: var(--vermillion); }
@@ -85,7 +85,7 @@
 .ap-pill input { position: absolute; opacity: 0; pointer-events: none; }
 .ap-pill span {
   display: inline-block; padding: 6px 16px; border-radius: 999px; border: 1px solid var(--line);
-  background: var(--paper); color: var(--ink-soft); cursor: pointer;
+  background: var(--surface-raised); color: var(--ink-soft); cursor: pointer;
 }
 .ap-pill input:checked + span { background: var(--indigo); border-color: var(--indigo); color: #fff; font-weight: 700; }
 .ap-pill input:focus-visible + span { outline: 2px solid var(--indigo); outline-offset: 2px; }
