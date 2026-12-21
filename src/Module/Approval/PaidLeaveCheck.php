@@ -154,6 +154,43 @@ final class PaidLeaveCheck
     }
 
     /**
+     * 決裁済みの有給休暇申請の日 => 月次勤務表でフラグを変えられない理由（03 §3.2・5w）。
+     * 期間（$start〜$end）の外の日は含めない。
+     *
+     * @param array<int, array{id:int|string, start_date:?string, end_date:?string}> $confirmed
+     * @return array<string, string>
+     */
+    public static function flag_locks(array $confirmed, string $start, string $end): array
+    {
+        $locks = [];
+        foreach ($confirmed as $app) {
+            $from = (string) ($app['start_date'] ?? '');
+            $to   = (string) ($app['end_date'] ?? '') !== '' ? (string) $app['end_date'] : $from;
+            foreach (self::dates_between($from, $to) as $date) {
+                if ($date >= $start && $date <= $end && !isset($locks[$date])) {
+                    $locks[$date] = '申請番号' . $app['id'] . 'で決裁された有給休暇の日のため、ここでは変えられません。'
+                        . '取り消すときは、人事担当者に申請の取り消しを依頼してください。';
+                }
+            }
+        }
+        ksort($locks);
+        return $locks;
+    }
+
+    /**
+     * 勤怠フラグ → 有給休暇申請の区分（月次勤務表から申請画面を開くとき。5w）。知らないフラグは null。
+     */
+    public static function leave_type_for_flag(string $flag): ?string
+    {
+        return [
+            AttendanceFlagCalculator::PAID_LEAVE   => 'full',
+            AttendanceFlagCalculator::HALF_DAY_AM  => 'half_am',
+            AttendanceFlagCalculator::HALF_DAY_PM  => 'half_pm',
+            AttendanceFlagCalculator::HOURLY_LEAVE => 'hourly',
+        ][$flag] ?? null;
+    }
+
+    /**
      * 有給の区分 → 勤怠フラグ（5j-3）。知らない区分は null。
      */
     public static function target_flag(string $leave_type): ?string

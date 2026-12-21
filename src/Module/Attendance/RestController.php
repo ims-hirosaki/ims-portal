@@ -124,6 +124,19 @@ final class RestController
         $minutes_param = $request->get_param('hourly_leave_minutes');
         $hourly_leave_minutes = ($minutes_param !== null && $minutes_param !== '') ? (int) $minutes_param : null;
 
+        // 5w：有給・半日休・時間休は有給休暇申請（05）の決裁でだけ付ける。決裁済みの有給の日は変えられない。
+        // 05 の決裁は AttendanceFlagService を直接呼ぶので、この制限を受けない。
+        $previous = DailyAttendanceRepository::find($user_id, $date);
+        $old_flag = $previous !== null ? (string) $previous['attendance_flag'] : AttendanceFlagCalculator::NONE;
+        $error    = AttendanceFlagCalculator::staff_change_error($old_flag, $flag, AttendanceFlagLocks::for_date($user_id, $date));
+        if ($error !== null) {
+            $data = ['ok' => false, 'code' => $error['code'], 'message' => $error['message']];
+            if ($error['code'] === 'requires_application') {
+                $data['apply_url'] = AttendanceFlagLocks::apply_url($date, $flag);
+            }
+            return new \WP_REST_Response($data, 409);
+        }
+
         $result = AttendanceFlagService::set_flag($user_id, $date, $flag, $hourly_leave_minutes);
 
         return self::respond($result, $user_id, $date);

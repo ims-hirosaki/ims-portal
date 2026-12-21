@@ -128,6 +128,45 @@ final class AttendanceFlagCalculator
         };
     }
 
+    /**
+     * 有給休暇申請（05）の決裁でだけ付けるフラグ（§3.2「申請が必要なフラグ」。Phase 5w）。
+     * スタッフが月次勤務表で直接付けることはできない。
+     */
+    public const APPLICATION_FLAGS = [self::PAID_LEAVE, self::HALF_DAY_AM, self::HALF_DAY_PM, self::HOURLY_LEAVE];
+
+    /** 月次勤務表で直接付けられず、有給休暇申請が要るフラグか（Phase 5w）。 */
+    public static function requires_application(string $flag): bool
+    {
+        return in_array($flag, self::APPLICATION_FLAGS, true);
+    }
+
+    /**
+     * スタッフが月次勤務表でフラグを変えてよいか（§3.2。Phase 5w）。よければ null、だめなら理由。
+     *
+     * ・決裁済みの有給休暇申請の日（$lock_message がある日）は、どのフラグにも変えられない
+     *   （申請と勤怠が食い違い、管理者の取消で元に戻せなくなるため）。
+     * ・有給・半日休・時間休は、有給休暇申請の決裁でだけ付ける。月次勤務表からは付けられない。
+     *   申請を通さずに付いている有給などを「フラグなし」や休日出勤・振替休に変えるのはよい。
+     *
+     * @return array{code:string, message:string}|null
+     */
+    public static function staff_change_error(string $old_flag, string $new_flag, ?string $lock_message): ?array
+    {
+        if ($old_flag === $new_flag) {
+            return null;
+        }
+        if ($lock_message !== null && $lock_message !== '') {
+            return ['code' => 'flag_locked', 'message' => $lock_message];
+        }
+        if (self::requires_application($new_flag)) {
+            return [
+                'code'    => 'requires_application',
+                'message' => self::label($new_flag) . 'は、有給休暇申請から登録します。決裁されると、勤怠に自動で入ります。',
+            ];
+        }
+        return null;
+    }
+
     /** この勤怠フラグの日は事業別時間割当てが不要か（§3.2「事業別割当て要否」列。3dで使用）。 */
     public static function requires_no_allocation(string $flag): bool
     {
