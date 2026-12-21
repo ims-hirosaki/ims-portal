@@ -404,6 +404,33 @@ final class ApprovalRepository
     }
 
     /**
+     * 本人の、審査中・差し戻しの有給休暇申請と入力（区分・期間・時間数）。$exclude_id の申請は除く（5z-9。09 の「申請中」の分）。
+     *
+     * @return array<int, array{id:string, leave_type:?string, start_date:?string, end_date:?string, leave_hours:?string}>
+     */
+    public static function open_paid_leave_inputs_for_user(int $user_id, int $exclude_id = 0): array
+    {
+        global $wpdb;
+        $m = Schema::meta_table();
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT a.id, mk.meta_value AS leave_type, ms.meta_value AS start_date, COALESCE(me.meta_value, ms.meta_value) AS end_date, mh.meta_value AS leave_hours'
+            . ' FROM ' . Schema::approvals_table() . ' a'
+            . ' JOIN ' . Schema::types_table() . ' t ON t.id = a.approval_type_id'
+            . " LEFT JOIN {$m} mk ON mk.approval_id = a.id AND mk.meta_key = 'leave_type'"
+            . " LEFT JOIN {$m} ms ON ms.approval_id = a.id AND ms.meta_key = 'leave_start_date'"
+            . " LEFT JOIN {$m} me ON me.approval_id = a.id AND me.meta_key = 'leave_end_date'"
+            . " LEFT JOIN {$m} mh ON mh.approval_id = a.id AND mh.meta_key = 'leave_hours'"
+            . ' WHERE a.user_id = %d AND t.type_code = %s AND a.status IN (%s, %s) AND a.id <> %d ORDER BY a.id',
+            $user_id,
+            ApprovalTypeCatalog::PAID_LEAVE,
+            ApprovalStateMachine::PENDING,
+            ApprovalStateMachine::REJECTED,
+            $exclude_id
+        ), ARRAY_A);
+        return is_array($rows) ? $rows : [];
+    }
+
+    /**
      * 本人の、決裁済みの有給休暇申請のうち、期間（両端を含む）に1日でも重なるもの（5w）。
      * 月次勤務表で、その日の勤怠フラグを変えられないようにするために使う。取り消した申請は含まない。
      *

@@ -168,8 +168,9 @@ final class ApprovalService
          * @param int                   $user_id  申請者
          * @param string                $form_key フォームのキー（ApprovalFormDefinition::form_key）
          * @param array<string, string> $meta     入力チェック済みの入力
+         * @param int|null              $approval_id 下書き・差し戻しから出すときの申請ID（新しく出すときは null。5z-9）
          */
-        $blocked = apply_filters('ims_approval_submit_check', null, $user_id, $type['form_key'], $result['meta']);
+        $blocked = apply_filters('ims_approval_submit_check', null, $user_id, $type['form_key'], $result['meta'], $approval_id);
         if (is_wp_error($blocked)) {
             return $blocked;
         }

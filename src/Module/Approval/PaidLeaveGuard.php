@@ -30,12 +30,18 @@ if (!defined('ABSPATH')) {
  * ・ims_approval_cancel_linkage（05 の管理者取消・5l-2）… '_rollback_snapshot' の値に勤怠フラグを戻す。
  *   勤怠を提出済みの月度にかかる、または決裁のあとで勤怠が書き換えられた日があれば、取り消させない。
  * 03 の作りは変えない（03 にもとからある提出チェックの受け口を使う）。
+ *
+ * 5z-9（09 有給管理とのつながり。09 §6）：09 の PaidLeaveRequestService を呼ぶ（09 は 05 を知らない）。
+ * ・ims_paid_leave_pending（09）… 本人の審査中・差し戻しの有給休暇申請の分を「申請中」として渡す。
+ * ・提出時と決裁時 … 時間休の年間上限（5日分）を超える申請は受け付けない／決裁させない。
+ * ・残日数が足りない申請は止めない。提出したあとの画面と、承認待ちの詳細画面に注意を出す（balance_warning）。
  */
 final class PaidLeaveGuard
 {
     public static function init(): void
     {
-        add_filter('ims_approval_submit_check', [self::class, 'filter_approval_submit'], 10, 4);
+        add_filter('ims_approval_submit_check', [self::class, 'filter_approval_submit'], 10, 5);
+        add_filter('ims_paid_leave_pending', [self::class, 'filter_pending'], 10, 3);
         add_filter('ims_monthly_summary_submit_check', [self::class, 'filter_monthly_submit'], 20, 3);
         add_filter('ims_approval_confirm_linkage', [self::class, 'filter_confirm_linkage'], 10, 2);
         add_filter('ims_approval_cancel_linkage', [self::class, 'filter_cancel_linkage'], 10, 2);
@@ -76,7 +82,7 @@ final class PaidLeaveGuard
      * @param array<string, string> $meta     入力チェック済みの入力
      * @return mixed|\WP_Error
      */
-    public static function filter_approval_submit($result, int $user_id, string $form_key, array $meta)
+    public static function filter_approval_submit($result, int $user_id, string $form_key, array $meta, ?int $approval_id = null)
     {
         if (is_wp_error($result) || $form_key !== ApprovalTypeCatalog::PAID_LEAVE) {
             return $result;
@@ -86,10 +92,15 @@ final class PaidLeaveGuard
 
         $message = PaidLeaveCheck::legal_holiday_message(self::legal_dates($start, $end))
             ?? PaidLeaveCheck::locked_month_message(self::locked_months($user_id, $start, $end));
-        if ($message === null) {
-            return $result;
+        if ($message !== null) {
+            return new \WP_Error('validation', '入力内容を確認してください。', ['errors' => ['leave_start_date' => $message]]);
         }
-        return new \WP_Error('validation', '入力内容を確認してください。', ['errors' => ['leave_start_date' => $message]]);
+        // 時間休の年間上限（09 §4.5・§6）。本人のほかの申請中の分も含めて数える。
+        $hourly = self::hourly_limit_message($user_id, $meta, (int) $approval_id, true);
+        if ($hourly !== null) {
+            return new \WP_Error('validation', '入力内容を確認してください。', ['errors' => ['leave_time_start' => $hourly]]);
+        }
+        return $result;
     }
 
     /**
@@ -142,6 +153,7 @@ final class PaidLeaveGuard
             PaidLeaveCheck::legal_holiday_message(self::legal_dates($start, $end)),
             PaidLeaveCheck::locked_month_message(self::locked_months($user_id, $start, $end)),
             PaidLeaveCheck::flag_conflict_message(PaidLeaveCheck::flag_conflicts(DailyAttendanceRepository::flags_in_range($user_id, $start, $end))),
+            self::hourly_limit_message($user_id, $input, $id, false), // 決裁の時点の時間休の残りで確かめ直す（5z-9）
         ])));
         if ($message !== null) {
             return new \WP_Error('linkage_blocked', $message);
@@ -221,7 +233,7 @@ final class PaidLeaveGuard
      * @param array<string, string> $input
      * @return array<int, string>
      */
-    public static function review_notes(int $applicant_id, string $form_key, array $input): array
+    public static function review_notes(int $applicant_id, string $form_key, array $input, int $approval_id = 0): array
     {
         if ($form_key !== ApprovalTypeCatalog::PAID_LEAVE) {
             return [];
@@ -236,7 +248,79 @@ final class PaidLeaveGuard
             PaidLeaveCheck::legal_holiday_message(self::legal_dates($start, $end)),
             PaidLeaveCheck::locked_month_message(self::locked_months($applicant_id, $start, $end)),
             PaidLeaveCheck::flag_conflict_message(PaidLeaveCheck::flag_conflicts(DailyAttendanceRepository::flags_in_range($applicant_id, $start, $end))),
+            self::hourly_limit_message($applicant_id, $input, $approval_id, false),
         ]));
+    }
+
+    // ── 09 有給管理とのつながり（5z-9） ─────────────────────────
+
+    /**
+     * 09 へ、本人の審査中・差し戻しの有給休暇申請の分を渡す（フィルタ ims_paid_leave_pending）。
+     *
+     * @param mixed $usages
+     * @return array<int, array{date:string, kind:string, hours:int}>
+     */
+    public static function filter_pending($usages, $user_id, $exclude_id = 0): array
+    {
+        $usages = is_array($usages) ? $usages : [];
+        foreach (ApprovalRepository::open_paid_leave_inputs_for_user((int) $user_id, (int) $exclude_id) as $r) {
+            $usages = array_merge($usages, PaidLeaveCheck::request_usages((string) $r['leave_type'], (string) $r['start_date'], (string) $r['end_date'], (string) $r['leave_hours']));
+        }
+        return $usages;
+    }
+
+    /**
+     * 残日数が足りないときの注意（止めない。09 §6）。足りていれば・有給を管理していない人なら null。
+     *
+     * @param array<string, string> $input        申請の入力
+     * @param bool                  $for_approver 承認者向け（決裁の時点の残日数で見る。ほかの申請中の分は引かない）か、
+     *                                            申請者向け（提出したあと。本人のほかの申請中の分も引く）か
+     */
+    public static function balance_warning(int $user_id, array $input, int $approval_id, bool $for_approver): ?string
+    {
+        $eval = self::paid_leave_ready() ? \IMS\Module\PaidLeave\PaidLeaveRequestService::evaluate($user_id, self::usages_of($input), $approval_id, !$for_approver) : null;
+        if ($eval === null || $eval['warning'] === null) {
+            return null;
+        }
+        return $for_approver
+            ? '決裁すると、申請者の有給の残日数が ' . $eval['after_label'] . ' になります（' . $eval['request_label'] . ' の申請に対して足りません）。決裁はできます。'
+            : $eval['warning'] . '（申請後の残日数：' . $eval['after_label'] . '）';
+    }
+
+    /**
+     * 申請画面に出す、いま申請できる残り（09 §6）。有給を管理していない人なら null。
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function balance_overview(int $user_id, int $exclude_id): ?array
+    {
+        return self::paid_leave_ready() ? \IMS\Module\PaidLeave\PaidLeaveRequestService::overview($user_id, $exclude_id) : null;
+    }
+
+    /** 09（有給管理）が使えるか。無ければ残日数・時間休の上限は見ない（05 だけでも動くように）。 */
+    private static function paid_leave_ready(): bool
+    {
+        return class_exists(\IMS\Module\PaidLeave\PaidLeaveRequestService::class);
+    }
+
+    /** @param array<string, string> $input */
+    private static function hourly_limit_message(int $user_id, array $input, int $approval_id, bool $with_pending): ?string
+    {
+        if ((string) ($input['leave_type'] ?? '') !== 'hourly' || !self::paid_leave_ready()) {
+            return null;
+        }
+        $eval = \IMS\Module\PaidLeave\PaidLeaveRequestService::evaluate($user_id, self::usages_of($input), $approval_id, $with_pending);
+        return $eval['hourly_error'] ?? null;
+    }
+
+    /**
+     * @param array<string, string> $input
+     * @return array<int, array{date:string, kind:string, hours:int}>
+     */
+    private static function usages_of(array $input): array
+    {
+        $start = (string) ($input['leave_start_date'] ?? '');
+        return PaidLeaveCheck::request_usages((string) ($input['leave_type'] ?? ''), $start, (string) ($input['leave_end_date'] ?? $start), (string) ($input['leave_hours'] ?? ''));
     }
 
     /** @return array<int, string> */
