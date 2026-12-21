@@ -78,7 +78,7 @@ final class VehicleTabView
                                         <td class="tv-num"><?php echo esc_html(number_format($r['amount']) . '円'); ?></td>
                                         <?php if ($editable) : ?>
                                             <td class="tv-ops">
-                                                <button type="button" class="tv-edit" data-id="<?php echo (int) $r['id']; ?>" data-date="<?php echo esc_attr($r['date']); ?>" data-from="<?php echo esc_attr($r['from']); ?>" data-to="<?php echo esc_attr($r['to']); ?>" data-km="<?php echo esc_attr($r['distance_km']); ?>" data-round="<?php echo $r['is_round'] ? '1' : '0'; ?>" data-business="<?php echo (int) $r['business_id']; ?>">修正</button>
+                                                <button type="button" class="tv-edit" data-id="<?php echo (int) $r['id']; ?>" data-date="<?php echo esc_attr($r['date']); ?>" data-from="<?php echo esc_attr($r['from']); ?>" data-to="<?php echo esc_attr($r['to']); ?>" data-km="<?php echo esc_attr($r['distance_km']); ?>" data-round="<?php echo $r['is_round'] ? '1' : '0'; ?>" data-business="<?php echo (int) $r['business_id']; ?>" data-business-name="<?php echo esc_attr((string) $g['business']['name']); ?>">修正</button>
                                                 <button type="button" class="tv-delete" data-id="<?php echo (int) $r['id']; ?>">削除</button>
                                             </td>
                                         <?php endif; ?>

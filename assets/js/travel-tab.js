@@ -105,10 +105,31 @@
     form.elements.route_to.value = editing ? row.to : '';
     form.elements.distance_km.value = editing ? row.km : '';
     form.elements.is_round_trip.checked = editing && row.round === '1';
+    setBusinessOption(form.elements.business_id, editing ? row : null);
     form.elements.business_id.value = editing ? row.business : '';
     form.querySelector('#tv-form-title').textContent = editing ? '区間を修正' : '区間を追加';
     form.querySelector('.tv-submit').textContent = editing ? '修正を保存する' : '追加する';
     form.querySelector('.tv-cancel').hidden = !editing;
+  }
+
+  // 修正する行の事業が停止中で選択肢に無いときは「（停止中）事業名」を一時的に足す（修正管理表 A44）。
+  // 追加モードに戻すとき（row が null）は、足した選択肢を取り除く。
+  function setBusinessOption(select, row) {
+    Array.prototype.slice.call(select.querySelectorAll('option[data-temporary]')).forEach(function (opt) {
+      select.removeChild(opt);
+    });
+    if (row === null || !row.business || row.business === '0') {
+      return;
+    }
+    if (select.querySelector('option[value="' + row.business + '"]')) {
+      return;
+    }
+    var opt = document.createElement('option');
+    opt.value = row.business;
+    var name = row.businessName || '';
+    opt.textContent = name.charAt(0) === '（' ? name : '（停止中）' + name;
+    opt.setAttribute('data-temporary', '1');
+    select.appendChild(opt);
   }
 
   // 成功したらページを再読み込み。失敗したらメッセージを出して onFail を呼ぶ。
