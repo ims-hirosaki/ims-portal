@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace IMS\Module\Approval;
 
+use IMS\Module\Attendance\HourlyLeaveRule;
+
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -125,7 +127,7 @@ final class ApprovalFormDefinition
      * 入力チェックと整形。
      *
      * @param array<string, mixed> $input 画面から送られた値（項目名 => 値）
-     * @param array{today:string, business_ids:int[], trip_ids:int[], receipts?:array<string, array{path:string, name:string, mime:string}>} $ctx
+     * @param array{today:string, business_ids:int[], trip_ids:int[], receipts?:array<string, array{path:string, name:string, mime:string}>, scheduled_minutes?:int} $ctx
      *        today：今日（Y-m-d）。business_ids：選べる事業。trip_ids：紐付けられる本人の出張申請。
      *        receipts：付けられる領収書（token => 保存先・元のファイル名・形式。ReceiptStore::available）。
      * @return array{ok:true, meta:array<string, string>}|array{ok:false, errors:array<string, string>}
@@ -161,7 +163,7 @@ final class ApprovalFormDefinition
         }
 
         if ($errors === []) {
-            $errors = self::check_relations($form_key, $meta, $strict);
+            $errors = self::check_relations($form_key, $meta, $strict, $ctx);
         }
         if ($errors !== []) {
             return ['ok' => false, 'errors' => $errors];
@@ -243,7 +245,7 @@ final class ApprovalFormDefinition
      * @param array<string, string> $m
      * @return array<string, string>
      */
-    private static function check_relations(string $form_key, array $m, bool $strict): array
+    private static function check_relations(string $form_key, array $m, bool $strict, array $ctx = []): array
     {
         $e = [];
         $range = [
@@ -269,6 +271,15 @@ final class ApprovalFormDefinition
                 }
                 if (isset($m['leave_time_start'], $m['leave_time_end']) && self::minutes($m['leave_time_end']) <= self::minutes($m['leave_time_start'])) {
                     $e['leave_time_end'] = '取得時間帯の終了は、開始より後の時刻にしてください。';
+                } elseif (isset($m['leave_time_start'], $m['leave_time_end'])) {
+                    // A22：1時間単位・所定労働時間より短く（勤怠への書き込みと同じルール）。
+                    $rule_error = HourlyLeaveRule::error(
+                        self::minutes($m['leave_time_end']) - self::minutes($m['leave_time_start']),
+                        isset($ctx['scheduled_minutes']) ? (int) $ctx['scheduled_minutes'] : null
+                    );
+                    if ($rule_error !== null) {
+                        $e['leave_time_end'] = $rule_error;
+                    }
                 }
             }
         }

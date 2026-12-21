@@ -74,6 +74,15 @@ final class AttendanceFlagService
         $old_flag  = $previous !== null ? (string) $previous['attendance_flag'] : AttendanceFlagCalculator::NONE;
 
         $scheduled_minutes = (int) round(UserRepository::get_scheduled_work_hours($user_id) * 60);
+
+        // A22：時間休は1時間単位・所定労働時間より短く（HourlyLeaveRule）。管理者取消で元の値に戻すときは、
+        // 以前に保存された値をそのまま戻すため確かめない。
+        if ($stored_hourly_minutes !== null && !$restoring) {
+            $rule_error = HourlyLeaveRule::error($stored_hourly_minutes, $scheduled_minutes);
+            if ($rule_error !== null) {
+                return new \WP_Error('validation', $rule_error);
+            }
+        }
         $logs = TimecardRepository::logs_for_date($user_id, $work_date);
         $raw  = WorkTimeCalculator::calculate_day($logs, $work_date, $scheduled_minutes, TimeRoundingSettings::minutes());
 

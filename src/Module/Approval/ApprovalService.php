@@ -31,7 +31,7 @@ final class ApprovalService
      * 入力チェックに渡す情報（今日・選べる事業・紐付けられる出張申請・付けられる領収書）。
      * 領収書は経費精算のときだけ読む（5m-1。ReceiptStore）。$approval_id は本人のものと確かめてから渡す。
      *
-     * @return array{today:string, business_ids:int[], trip_ids:int[], receipts:array<string, array{path:string, name:string, mime:string}>}
+     * @return array{today:string, business_ids:int[], trip_ids:int[], receipts:array<string, array{path:string, name:string, mime:string}>, scheduled_minutes:int}
      */
     public static function form_context(int $user_id, string $form_key = '', ?int $approval_id = null): array
     {
@@ -40,6 +40,8 @@ final class ApprovalService
             'business_ids' => array_map(static fn(array $b): int => (int) $b['business_id'], BusinessRepository::all(false)),
             'trip_ids'     => array_column(ApprovalRepository::linkable_trips($user_id), 'id'),
             'receipts'     => $form_key === ApprovalTypeCatalog::EXPENSE ? ReceiptStore::available($user_id, $approval_id) : [],
+            // A22：時間休の上限（所定労働時間より短く）を確かめるため。
+            'scheduled_minutes' => (int) round(UserRepository::get_scheduled_work_hours($user_id) * 60),
         ];
     }
 

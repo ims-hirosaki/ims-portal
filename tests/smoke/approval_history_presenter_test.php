@@ -4,6 +4,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 // 5g 申請履歴の表示（ApprovalHistoryPresenter）：要約・入力内容・承認ルートの進み具合・ログの表示名
 define('ABSPATH', '/');
 $root = dirname(__DIR__, 2);
+require "$root/src/Module/Attendance/HourlyLeaveRule.php";
 foreach (['ApprovalTypeCatalog', 'ApprovalStateMachine', 'ApprovalFormDefinition', 'ApprovalHistoryPresenter'] as $c) require "$root/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalHistoryPresenter as P;
 $f = 0; function t($n, $a, $e) { global $f; if ($a === $e) { echo "OK  $n\n"; } else { $f++; echo "NG  $n: " . var_export($a, true) . ' != ' . var_export($e, true) . "\n"; } }

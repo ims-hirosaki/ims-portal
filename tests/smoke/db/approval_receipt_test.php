@@ -10,6 +10,7 @@ namespace IMS\Module\Attendance {
 }
 namespace IMS\Support {
   final class UserRepository {
+    public static function get_scheduled_work_hours(int $u): float { return 8.0; }
     public static function get_first_approver_id(int $u): ?int { return 20; }
     public static function get_final_approver_id(int $u): ?int { return 30; }
     public static function is_retired(int $u): bool { return false; }
@@ -34,6 +35,7 @@ mysqli_report(MYSQLI_REPORT_OFF);
 class ReceiptTestWpdb extends MiniWpdb { public $insert_id = 0; function insert($t, $d) { $r = parent::insert($t, $d); $this->insert_id = (int) $this->get_var('SELECT LAST_INSERT_ID()'); return $r; } }
 $wpdb = new ReceiptTestWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
+require IMS_SMOKE_ROOT . '/src/Module/Attendance/HourlyLeaveRule.php';
 foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalReviewCalculator', 'ApprovalFormDefinition', 'ApprovalRepository', 'ApprovalService', 'ReceiptRules', 'ReceiptStore'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalService as S;
 use IMS\Module\Approval\ApprovalRepository as R;

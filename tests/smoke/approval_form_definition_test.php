@@ -5,6 +5,7 @@ define('IMS_SMOKE_ROOT', dirname(__DIR__, 2));
 // 5f-1 申請種別ごとの入力項目と入力チェック（05 §2.1・§5.1.1・§6.4。ApprovalFormDefinition）
 define('ABSPATH', '/');
 require IMS_SMOKE_ROOT . '/src/Module/Approval/ApprovalTypeCatalog.php';
+require IMS_SMOKE_ROOT . '/src/Module/Attendance/HourlyLeaveRule.php';
 require IMS_SMOKE_ROOT . '/src/Module/Approval/ApprovalFormDefinition.php';
 require IMS_SMOKE_ROOT . '/src/Module/Approval/ReceiptRules.php';
 use IMS\Module\Approval\ApprovalFormDefinition as D;
@@ -41,7 +42,9 @@ t('有給（全日・2日）・理由は任意', $v('paid_leave', $pl), ['ok' =>
 t('終了日が開始日より前', array_keys($err($v('paid_leave', ['leave_end_date' => '2026-12-23'] + $pl))), ['leave_end_date']);
 t('半日は1日だけ', str_contains($err($v('paid_leave', ['leave_type' => 'half_am'] + $pl))['leave_end_date'] ?? '', '1日だけ'), true);
 $h = ['leave_type' => 'hourly', 'leave_start_date' => '2026-12-24', 'leave_end_date' => '2026-12-24', 'leave_time_start' => '09:00', 'leave_time_end' => '11:30'];
-t('時間休：時間帯から時間数を求める', $v('paid_leave', $h)['meta']['leave_hours'] ?? null, '2.5');
+t('時間休：時間帯から時間数を求める', $v('paid_leave', ['leave_time_end' => '12:00'] + $h)['meta']['leave_hours'] ?? null, '3');
+// A22：1時間単位・所定労働時間より短く
+t('A22：時間休は1時間単位（2時間30分は不可）', str_contains($err($v('paid_leave', $h))['leave_time_end'] ?? '', '1時間単位'), true);
 t('時間休：2時間ちょうどは 2', $v('paid_leave', ['leave_time_end' => '11:00'] + $h)['meta']['leave_hours'] ?? null, '2');
 t('時間休：提出では時間帯が必須', array_keys($err($v('paid_leave', ['leave_time_start' => '', 'leave_time_end' => ''] + $h))), ['leave_time_start', 'leave_time_end']);
 t('時間休：終了が開始より前は不可', array_keys($err($v('paid_leave', ['leave_time_end' => '08:00'] + $h))), ['leave_time_end']);
