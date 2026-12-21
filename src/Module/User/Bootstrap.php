@@ -36,6 +36,9 @@ final class Bootstrap
         ProfilePage::init();                              // /portal/profile/ マイページ（読み取り専用）
         LauncherBar::init();                              // ダッシュボードの外部ツールランチャー表示
 
+        // 管理者アカウントの保護（A2）：REST 等からの編集にも効かせるため、管理画面に限らず登録する
+        AccountProtection::init();
+
         // 管理画面
         if (is_admin()) {
             AdminUserListPage::init();  // 社員一覧（社員管理メニューの親）(1b)
