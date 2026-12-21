@@ -420,10 +420,53 @@ final class PunchService
      * 打刻APIが継続打刻（休憩・退勤）に使う日付と同じ規則で解決する。
      * 画面とAPIで別々に日付を求めると、深夜帯に「画面は出勤前・APIは勤務中」の
      * ような食い違いが起きるため、必ずこの1か所を通す。
+     * ただし、その日に開いている勤務が無ければ今日を返す（押せるのは出勤だけで、出勤は今日に付くため。
+     * decide_console_date()・A18）。
      */
     public static function console_work_date(int $user_id): string
     {
+        $now_ts     = (int) current_time('timestamp');
+        $shift_date = self::shift_work_date($user_id);
+        $today      = gmdate('Y-m-d', $now_ts);
+        if ($shift_date === $today) {
+            return $shift_date;
+        }
+        return self::decide_console_date(
+            $shift_date,
+            $today,
+            StatusCalculator::status(Repository::logs_for_date($user_id, $shift_date))
+        );
+    }
+
+    /**
+     * 継続打刻（休憩・退勤）が付く勤務日。打刻の修正・追加の「当日のみ」の判定はこの日付で行う
+     * （日付の切り替え時刻より前の深夜に、前日の打刻を今までどおり直せるように。A18）。
+     */
+    public static function shift_work_date(int $user_id): string
+    {
         return self::resolve_work_date($user_id, StatusCalculator::BREAK_IN, (int) current_time('timestamp'));
+    }
+
+    /**
+     * 打刻画面に出す勤務日を決める純粋ロジック（修正管理表 A18）。
+     *
+     * 日付の切り替え時刻を0時以外（例：4時）にすると、開いている勤務が無い深夜は継続打刻の日付が
+     * 前日に寄る。前日がもう退勤済みだと、画面は前日（退勤後）を出して出勤ボタンが押せず、
+     * 切り替え時刻より前に早出で出勤できなかった。出勤は常に打刻した日に付く（§2.1①）ので、
+     * 前日に寄せた日に開いている勤務が無ければ（退勤後・出勤前）、画面は今日にする。
+     * 前日が勤務中・休憩中（閉じ忘れを含む）なら、退勤できるよう前日のままにする。
+     *
+     * @param string $shift_date   shift_work_date() の結果
+     * @param string $today        今日の日付（Y-m-d）
+     * @param string $shift_status $shift_date の StatusCalculator::status()
+     */
+    public static function decide_console_date(string $shift_date, string $today, string $shift_status): string
+    {
+        if ($shift_date !== $today
+            && in_array($shift_status, [StatusCalculator::AFTER, StatusCalculator::BEFORE], true)) {
+            return $today;
+        }
+        return $shift_date;
     }
 
     /**
@@ -640,7 +683,7 @@ final class PunchService
             Capabilities::can_correct_own_punch(),
             Settings::staff_correction_level(),
             $log['work_date'],
-            self::console_work_date($user_id)
+            self::shift_work_date($user_id)
         );
         if (!$allowed) {
             return self::fail('correction_not_allowed', 'この打刻を修正する権限がありません。', $log['work_date']);
@@ -745,7 +788,7 @@ final class PunchService
             Capabilities::can_correct_own_punch(),
             Settings::staff_correction_level(),
             $work_date,
-            self::console_work_date($user_id)
+            self::shift_work_date($user_id)
         );
         if (!$allowed) {
             return self::fail('correction_not_allowed', 'この日の打刻を追加する権限がありません。', $work_date);
@@ -842,7 +885,7 @@ final class PunchService
             Capabilities::can_correct_own_punch(),
             Settings::staff_correction_level(),
             $log['work_date'],
-            self::console_work_date($log['user_id'])
+            self::shift_work_date($log['user_id'])
         );
         if (!$allowed) {
             return self::fail('correction_not_allowed', 'この打刻を取り消す権限がありません。', $log['work_date']);

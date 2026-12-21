@@ -163,7 +163,8 @@ final class TimecardPage
             'is_always_allowed' => Capabilities::can_manage_users(),
             'has_self_service'  => Capabilities::can_correct_own_punch(),
             'level'             => Settings::staff_correction_level(),
-            'current_work_date' => $work_date,
+            // 「当日のみ」の判定は継続打刻が付く勤務日で行う（画面の勤務日とは深夜にずれることがある。A18）
+            'current_work_date' => PunchService::shift_work_date($user_id),
         ];
 
         Layout::render_header(__('打刻', 'ims-portal'));
