@@ -590,14 +590,14 @@ final class AttendanceGridPage
     }
 
     /**
-     * 表示対象の年月（'Y-m'）を決める。?ym=YYYY-MM を受け、不正なら当月。
+     * 表示対象の年月（'Y-m'）を決める。?ym=YYYY-MM を受け、不正なら締め日の設定から求めた「今日が属する月」
+     * （管理画面と同じ。修正管理表 A23。以前はカレンダーの月で、20日・25日締めだと前の期間が出ていた）。
      * この年月は「対象期間の終了日が属する月」のラベル（PayPeriodCalculator参照）。
      */
     private static function resolve_month(): string
     {
         $now_year  = (int) current_time('Y');
-        $now_month = (int) current_time('n');
-        $default   = sprintf('%04d-%02d', $now_year, $now_month);
+        $default   = SalaryCycleSettings::year_month_for_date(current_time('Y-m-d'));
 
         $ym = isset($_GET['ym']) ? sanitize_text_field(wp_unslash((string) $_GET['ym'])) : '';
         if (preg_match('/^(\d{4})-(\d{2})$/', $ym, $m)) {
