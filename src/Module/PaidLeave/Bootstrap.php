@@ -28,6 +28,7 @@ final class Bootstrap
     {
         add_filter('ims_register_schema', [Schema::class, 'contribute']); // 付与の記録（5z-4）
         StaffPortal::init(); // 勤怠画面の「有給」タブ・ダッシュボードの「有給」タイル（5z-8）
+        DashboardNotice::init(); // ダッシュボードのお知らせ（年5日・有効期限・付与待ち。5z-11）
 
         if (is_admin()) {
             AdminListPage::init();     // 有給管理（親メニュー）> 有給の一覧・詳細・印刷・CSV（5z-5）

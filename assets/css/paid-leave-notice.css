@@ -1,0 +1,10 @@
+/* ダッシュボードの有給のお知らせ（09 §5.7。5z-11）。.pl-notices の中だけ */
+.pl-notices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.pl-notice {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; border-radius: var(--r-md); border: 1px solid var(--line);
+  background: var(--indigo-tint, #e6f1f9);
+}
+.pl-notice.is-warning { background: var(--gold-tint, #fff5d1); border-color: var(--gold); }
+.pl-notice-text { margin: 0; font-size: 14px; color: var(--ink); }
+.pl-notices a.pl-notice-link { font-size: 13px; color: var(--indigo-soft, #0071c1); text-decoration: underline; white-space: nowrap; }
