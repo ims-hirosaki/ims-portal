@@ -89,7 +89,28 @@ final class TimecardPage
                 'tier1Minutes' => PunchService::LABOR_BREAK_TIER1_MINUTES,
                 'tier2Minutes' => PunchService::LABOR_BREAK_TIER2_MINUTES,
             ],
+            // A6：修正・追加の日時入力欄の範囲（対象日 0:00 〜 翌日この時刻）。判定の正本はサーバー側。
+            'punchRangeLimitHour' => PunchDatetimeRange::limit_hour(Settings::date_boundary_hour()),
         ]);
+    }
+
+    /** @var array<string, bool> 月度（YYYY-MM）ごとの「ボタンを出してよいか」 */
+    private static array $month_actions_cache = [];
+
+    /** その日が属する月度が、締め済み・提出済みでボタンを隠す月でないか（A40）。 */
+    private static function month_allows_row_actions(int $user_id, string $date, bool $is_manager): bool
+    {
+        $key = class_exists(\IMS\Module\Attendance\SalaryCycleSettings::class)
+            ? \IMS\Module\Attendance\SalaryCycleSettings::year_month_for_date($date)
+            : substr($date, 0, 7);
+        if (!isset(self::$month_actions_cache[$key])) {
+            self::$month_actions_cache[$key] = PunchService::month_allows_row_actions(
+                $is_manager,
+                MonthlyClosing::is_locked($user_id, $date),
+                MonthlyClosing::is_submitted($user_id, $date)
+            );
+        }
+        return self::$month_actions_cache[$key];
     }
 
     /**
@@ -296,11 +317,15 @@ final class TimecardPage
                                 $date,
                                 $correction_ctx['current_work_date']
                             );
+                            // A40：締め済み・提出済みの月はボタンを出さない（月度ごとに1回だけ調べる）
+                            $can_act = $can_act && self::month_allows_row_actions(get_current_user_id(), $date, $correction_ctx['is_always_allowed']);
                             $can_correct_row = $logs !== [] && $can_act;
                             // 2h：打刻の追加は、その日の打刻が1件もない（$logs === []）場合にこそ必要なため、
                             // $can_correct_row と違い $logs の有無を問わない。権限・締めロックの規則は
                             // 「修正」と全く同じ（can_correct_punch() を流用。ユーザー確認済み）。
-                            $can_add_row = $can_act;
+                            // A6：まだ来ていない日（現在の勤務日より先）には「追加」を出さない。
+                            // 実際の拒否はサーバー側（PunchDatetimeRange）が行う。
+                            $can_add_row = $can_act && $date <= $correction_ctx['current_work_date'];
                             // 「本日」の強調は暦日ではなく現在の勤務日に合わせる（深夜帯対応）
                             self::render_history_row($date, $logs, $date === $work_date, $can_correct_row, $can_add_row);
                         }

@@ -44,7 +44,7 @@ final class PunchCsvImporter
             return $result;
         }
 
-        $eval = PunchCsvCalculator::evaluate(CsvImporter::parse_csv($raw), current_time('Y-m-d'));
+        $eval = PunchCsvCalculator::evaluate(CsvImporter::parse_csv($raw), current_time('Y-m-d'), current_time('mysql'));
         if ($eval['fatal'] !== null) {
             $result['fatal'] = $eval['fatal'];
             return $result;

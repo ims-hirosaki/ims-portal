@@ -22,9 +22,6 @@ if (!defined('ABSPATH')) {
  */
 final class CsvSchema
 {
-    /** ドメイン制限（auth_type = google_sso のとき必須） */
-    public const GOOGLE_DOMAIN = '@ims-hirosaki.com';
-
     /**
      * @return array<int, array{key:string,label:string,required:bool,sensitive:bool}>
      */

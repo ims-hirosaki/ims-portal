@@ -71,7 +71,7 @@ final class AdminAuthSettingsPage
 
         $client_id      = sanitize_text_field(wp_unslash($_POST['client_id'] ?? ''));
         $client_secret  = trim((string) wp_unslash($_POST['client_secret'] ?? ''));
-        $allowed_domain = sanitize_text_field(wp_unslash($_POST['allowed_domain'] ?? 'ims-hirosaki.com'));
+        $allowed_domain = sanitize_text_field(wp_unslash($_POST['allowed_domain'] ?? ''));
         $enabled        = !empty($_POST['enabled']);
 
         // シークレットは入力があった場合のみ更新（空なら既存を維持）
@@ -84,7 +84,7 @@ final class AdminAuthSettingsPage
             'enabled'           => $enabled,
             'client_id'         => $client_id,
             'client_secret_enc' => $secret_enc,
-            'allowed_domain'    => ltrim($allowed_domain, '@'),
+            'allowed_domain'    => GoogleDomain::normalize($allowed_domain),
         ]);
 
         wp_safe_redirect(add_query_arg([
@@ -152,7 +152,7 @@ final class AdminAuthSettingsPage
                     <tr>
                         <th><label for="allowed_domain">許可ドメイン</label></th>
                         <td><input type="text" id="allowed_domain" name="allowed_domain" class="regular-text"
-                                   value="<?php echo esc_attr($opt['allowed_domain'] ?? 'ims-hirosaki.com'); ?>">
+                                   value="<?php echo esc_attr(GoogleDomain::normalize((string) ($opt['allowed_domain'] ?? ''))); ?>">
                             <p class="description">このドメインのメールアドレスのみ Google ログインを許可します（@ は不要）。</p></td>
                     </tr>
                 </table>

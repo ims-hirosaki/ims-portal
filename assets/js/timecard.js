@@ -292,6 +292,26 @@
         return (window.imsTimecard || {}).routes || {};
     }
 
+    /**
+     * A6：修正・追加の日時入力欄に範囲を付ける（対象日 0:00 〜 翌日 punchRangeLimitHour 時）。
+     * 入力の手がかりにとどめ、「今より後」も含めた実際の拒否はサーバー側が行う。
+     */
+    function applyPunchRange(input, date) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
+        if (!m) {
+            return;
+        }
+        var hour = parseInt((window.imsTimecard || {}).punchRangeLimitHour, 10);
+        if (isNaN(hour)) {
+            hour = 12;
+        }
+        var next = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1));
+        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        input.min = date + 'T00:00';
+        input.max = next.getUTCFullYear() + '-' + pad(next.getUTCMonth() + 1) + '-' +
+            pad(next.getUTCDate()) + 'T' + pad(hour) + ':00';
+    }
+
     /** 2d：労基法の休憩の目安（PunchService の定数が正本。JS は数値を持たない）。 */
     function laborCfg() {
         return (window.imsTimecard || {}).laborBreak || {
@@ -885,6 +905,7 @@
         dtLabel.appendChild(dtSpan);
         var dtInput = document.createElement('input');
         dtInput.type = 'datetime-local';
+        applyPunchRange(dtInput, date);
         if (punch.punchedAt) {
             dtInput.value = punch.punchedAt.replace(' ', 'T').substring(0, 16);
         }
@@ -1107,6 +1128,7 @@
         dtLabel.appendChild(dtSpan);
         var dtInput = document.createElement('input');
         dtInput.type = 'datetime-local';
+        applyPunchRange(dtInput, date);
         dtInput.value = date + 'T00:00';
         dtLabel.appendChild(dtInput);
         m.body.appendChild(dtLabel);

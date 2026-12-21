@@ -32,14 +32,14 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `rejection_comment_test.php` | 4al 差し戻し理由は差し戻し中だけ表示（`MonthlySummaryCalculator::visible_rejection_comment()`・`status_summary()`） |
 | `admin_access_policy_test.php` | 3p-1 wp-admin の限定開放（`AdminAccessPolicy`） |
 | `admin_menu_cleaner_test.php` | 5r wp-admin の業務に関係ないメニューを隠す（`AdminMenuCleaner`） |
-| `punch_csv_calculator_test.php` | 5s-1 テスト用の勤怠CSV取り込みの判定（`PunchCsvCalculator`） |
+| `punch_csv_calculator_test.php` | 5s-1 テスト用の勤怠CSV取り込みの判定（`PunchCsvCalculator`）。5y-16 退勤が今より後の行はエラー（A43） |
 | `travel_expense_calculator_test.php` | 4a 交通費・車両借り上げの金額計算（`ExpenseCalculator`） |
 | `travel_calc_settings_test.php` | 4b 距離の丸め設定の保存（`CalcSettings`） |
 | `gasoline_price_calculator_test.php` | 4c ガソリン単価変更の入力チェックと再計算の計画（`GasolinePriceCalculator`） |
 | `db/gasoline_price_test.php` | 4c 一括再計算（実DB）：確定月は不変・履歴の追記・失敗時は全体ロールバック |
 | `commute_planner_test.php` | 4d 通勤費の自動生成の判定（`CommutePlanner`） |
 | `db/commute_service_test.php` | 4d 通勤費の自動生成（実DB）：作成・べき等・勤怠フラグ連動・提出後ロック・編集を上書きしない |
-| `travel_tab_calculator_test.php` | 4e 交通費タブの表示データ（`TravelTabCalculator`） |
+| `travel_tab_calculator_test.php` | 4e 交通費タブの表示データ（`TravelTabCalculator`）。5y-17 事業未設定の日数で0円の日を数えない（A45） |
 | `db/travel_tab_view_test.php` | 4e 交通費タブの描画（実DB）：行・事業の色・未設定の警告・0円ラベル・集計・提出済みは作り足さない |
 | `commute_edit_test.php` | 4f 事業のサジェストと通勤レコード編集の入力チェック（`BusinessSuggester`・`CommuteEditCalculator`） |
 | `db/commute_edit_service_test.php` | 4f 通勤レコードの編集（実DB）：保存・他人/提出済みの拒否・事業の自動設定 |
@@ -99,5 +99,11 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `account_change_log_test.php` | 5y-2 ログイン情報（メールアドレス・認証方式）の変更履歴の判定・追記・表示文（`AccountChangeLog`。修正管理表 A1） |
 | `account_protection_test.php` | 5y-4 システム管理者のアカウントはシステム管理者以外が編集・削除・権限変更できない／人事が選べる権限グループ／新規追加の権限グループの初期値（5y-5）（`AccountProtectionRules`。修正管理表 A2） |
 | `daily_metrics_to_save_test.php` | 5y-6 打刻を取り消して出勤・退勤が欠けた日は、保存済みの労働時間を空にする（`AttendanceFlagCalculator::metrics_to_save`。修正管理表 A3） |
-| `punch_submission_lock_test.php` | 5y-7 提出済みの月は、スタッフ本人は打刻の修正・追加・取り消しができない／5y-8 人事・管理者は確認を経て直せる（`PunchService::submission_lock`。修正管理表 A5） |
+| `punch_submission_lock_test.php` | 5y-7 提出済みの月は、スタッフ本人は打刻の修正・追加・取り消しができない／5y-8 人事・管理者は確認を経て直せる（`PunchService::submission_lock`。修正管理表 A5）。5y-15 打刻画面の「修正」「追加」ボタンを出すか（`month_allows_row_actions`。A40） |
 | `db/final_approve_totals_test.php` | 5y-9 最終承認のときに月の合計を計算し直す（実DB。提出後に直した分が入る・確定の取り消し後の再承認でも計算し直す・差し戻しでは書き換えない。修正管理表 A4） |
+| `punch_datetime_range_test.php` | 5y-10 打刻の修正・追加で入れられる日時（対象日 0:00〜翌日 12:00、かつ今より前。`PunchDatetimeRange`。修正管理表 A6） |
+| `deferred_profile_save_test.php` | 5y-12 社員編集画面の業務項目は、エラーが無いときだけ保存する（`DeferredProfileSave`。修正管理表 A7） |
+| `db/open_shift_voided_test.php` | 5y-13 日をまたぐ勤務の判定（`Repository::open_shift`）で、取り消した打刻を数えない（実DB。修正管理表 A19） |
+| `db/correct_voided_punch_test.php` | 5y-14 取り消した打刻は修正できない（実DB。`PunchService::correct_punch`。修正管理表 A38） |
+| `salary_cycle_change_test.php` | 5y-19 年月は 01〜12 だけ受け付ける（`is_valid_year_month`）／締め日の変更は、提出済み・チェック済みの月があれば確認が要る（`SalaryCycleSettings::closing_change_block`。修正管理表 A37） |
+| `google_domain_test.php` | 5y-20 Google ログインの許可ドメインの判定（`GoogleDomain`。ログイン・社員編集・CSV で共通。修正管理表 A49） |

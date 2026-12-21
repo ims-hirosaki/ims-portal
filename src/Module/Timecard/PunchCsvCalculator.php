@@ -20,6 +20,7 @@ if (!defined('ABSPATH')) {
  * ・退勤が出勤以前の時刻なら翌日の退勤（夜勤）として扱う。休憩も出勤より前の時刻なら翌日。
  * ・休憩は開始・終了の両方を書くか、両方を空にする。
  * ・日付は「今日より前」だけ（今日以降は通常の打刻と食い違うため受け付けない）。
+ * ・昨日の夜勤で、退勤が今より後の時刻になる行も受け付けない（修正管理表 A43）。
  * ・同じ社員・同じ日付の行が2つ以上あれば、2つ目以降はエラー。
  *
  * 社員の有無・退職・締め・既存の打刻の確認は DB が要るので PunchCsvImporter が行う。
@@ -39,13 +40,14 @@ final class PunchCsvCalculator
      *
      * @param array<int, array<int, string>> $rows  parse 済みの CSV（ヘッダ行を含んでもよい）
      * @param string                         $today サイト時刻の今日（Y-m-d）
+     * @param string|null                    $now   サイト時刻の今（Y-m-d H:i:s）。退勤が今より後の行を止める（A43）
      * @return array{
      *   valid: array<int, array{line:int, code:string, work_date:string, punches:array<int, array{punch_type:string, punched_at:string}>}>,
      *   errors: array<int, array{line:int, code:string, messages:array<int,string>}>,
      *   fatal: ?string
      * }
      */
-    public static function evaluate(array $rows, string $today): array
+    public static function evaluate(array $rows, string $today, ?string $now = null): array
     {
         $out = ['valid' => [], 'errors' => [], 'fatal' => null];
 
@@ -71,7 +73,7 @@ final class PunchCsvCalculator
             $cells = array_map(static fn ($v): string => trim((string) $v), array_pad(array_slice($cells, 0, 6), 6, ''));
             [$code, $date_raw, $in_raw, $out_raw, $bin_raw, $bout_raw] = $cells;
 
-            $result = self::evaluate_row($code, $date_raw, $in_raw, $out_raw, $bin_raw, $bout_raw, $today);
+            $result = self::evaluate_row($code, $date_raw, $in_raw, $out_raw, $bin_raw, $bout_raw, $today, $now);
             if ($result['messages'] !== []) {
                 $out['errors'][] = ['line' => $line, 'code' => $code, 'messages' => $result['messages']];
                 continue;
@@ -109,7 +111,8 @@ final class PunchCsvCalculator
         string $out_raw,
         string $bin_raw,
         string $bout_raw,
-        string $today
+        string $today,
+        ?string $now = null
     ): array {
         $messages = [];
 
@@ -160,6 +163,16 @@ final class PunchCsvCalculator
         $punches = [];
         foreach ($punches_rel as [$type, $minutes]) {
             $punches[] = ['punch_type' => $type, 'punched_at' => gmdate('Y-m-d H:i:s', $base + $minutes * 60)];
+        }
+
+        // A43：昨日の夜勤（例：22:00 出勤・12:00 退勤）を朝に取り込むと、退勤が今より後になる
+        $last = $punches[count($punches) - 1]['punched_at'];
+        if ($now !== null && $last > $now) {
+            return [
+                'messages'  => [sprintf('退勤（%s）がまだ来ていない時刻です。退勤の時刻を過ぎてから取り込んでください。', gmdate('n/j G:i', (int) strtotime($last . ' UTC')))],
+                'work_date' => $date,
+                'punches'   => [],
+            ];
         }
 
         return ['messages' => [], 'work_date' => $date, 'punches' => $punches];

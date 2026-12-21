@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace IMS\Module\User\Csv;
 
 use IMS\Module\User\AccountChangeLogRepository;
+use IMS\Module\User\Auth\GoogleDomain;
+use IMS\Module\User\Auth\GoogleOAuth;
 use IMS\Module\User\EmployeeRepository;
 use IMS\Module\User\MasterRepository;
 use IMS\Support\ApproverRoleCheck;
@@ -21,7 +23,7 @@ if (!defined('ABSPATH')) {
  * ・文字コード UTF-8（BOM 許容）。取込キーは employee_code。既存＝更新／新規＝作成。
  * ・行単位バリデーション。エラー行はスキップし、有効行のみ取り込む。結果をサマリー返却。
  * ・任意列が空欄のときは「変更しない」（既存値を維持）。※ 運用確定事項
- * ・auth_type=google_sso はメールが @ims-hirosaki.com 必須。
+ * ・auth_type=google_sso はメールが許可ドメイン（認証設定の値。GoogleDomain）必須。
  * ・auth_type=password の新規作成時は仮パスワードを自動生成してメール送信する。
  * ・承認者（P/Q）は社員番号参照。取り込み内での前後関係に強くするため 2 パスで解決する
  *   （1パス目で全行の社員を作成/更新し code→id を確定 → 2パス目で承認者を設定）。
@@ -230,8 +232,8 @@ final class CsvImporter
         if ($f['email'] !== '') {
             if (!is_email($f['email'])) {
                 $errors[] = sprintf('メールアドレス「%s」の形式が不正です。', $f['email']);
-            } elseif ($auth === 'google_sso' && !str_ends_with($f['email'], CsvSchema::GOOGLE_DOMAIN)) {
-                $errors[] = sprintf('google_sso のメールは %s ドメインである必要があります。', CsvSchema::GOOGLE_DOMAIN);
+            } elseif ($auth === 'google_sso' && !GoogleDomain::matches($f['email'], GoogleOAuth::allowed_domain())) {
+                $errors[] = sprintf('google_sso のメールは %s ドメインである必要があります。', GoogleDomain::label(GoogleOAuth::allowed_domain()));
             }
         }
 

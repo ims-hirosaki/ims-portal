@@ -520,6 +520,25 @@ final class PunchService
         return $confirmed ? null : 'submitted_needs_confirmation';
     }
 
+    /**
+     * 打刻画面でその月の行に「修正」「追加」ボタンを出してよいか（修正管理表 A40）。
+     * 確定（締め済み）の月は誰にも出さない。提出済みの月は、スタッフ本人には出さず、
+     * 人事・管理者には出す（押すと確認が出る。submission_lock() と同じ規則）。
+     * 表示上の配慮で、実際の拒否は correct_punch / add_missing_punch が行う。
+     */
+    public static function month_allows_row_actions(bool $is_manager, bool $is_locked, bool $is_submitted): bool
+    {
+        return !$is_locked && self::submission_lock($is_manager, $is_submitted, true) === null;
+    }
+
+    /** 修正・追加の日時が範囲外なら失敗の戻り値（A6。判定は PunchDatetimeRange）。範囲内なら null。 */
+    private static function datetime_range_fail(string $work_date, int $ts): ?array
+    {
+        $boundary = Settings::date_boundary_hour();
+        $code = PunchDatetimeRange::error($work_date, $ts, (int) current_time('timestamp'), $boundary);
+        return $code === null ? null : self::fail('datetime_out_of_range', PunchDatetimeRange::message($code, $work_date, $boundary), $work_date);
+    }
+
     /** submission_lock() の結果を失敗の戻り値にする。通すなら null。 */
     private static function submission_lock_fail(?string $code, string $work_date): ?array
     {
@@ -588,10 +607,19 @@ final class PunchService
         if ($log['user_id'] !== $user_id && !Capabilities::can_manage_users()) {
             return self::fail('not_found', '対象の打刻が見つかりません。');
         }
+        // 取り消した打刻は修正できない（修正管理表 A38。画面にはボタンが出ないが、直接呼ばれても断る）
+        if ($log['is_voided']) {
+            return self::fail('already_voided', 'この打刻は取り消し済みのため修正できません。', $log['work_date']);
+        }
 
         $corrected_ts = strtotime($corrected_datetime);
         if ($corrected_ts === false) {
             return self::fail('invalid_datetime', '修正後の日時が不正です。', $log['work_date']);
+        }
+        // 対象日 0:00 〜 翌日 12:00、かつ今より前だけ（A6。すべての操作者）
+        $range_fail = self::datetime_range_fail($log['work_date'], $corrected_ts);
+        if ($range_fail !== null) {
+            return $range_fail;
         }
 
         // 締め後ロックはすべての操作者に優先して効く（§3.4）。
@@ -692,6 +720,11 @@ final class PunchService
         $new_ts = strtotime($punched_at);
         if ($new_ts === false) {
             return self::fail('invalid_datetime', '追加する打刻の日時が不正です。', $work_date);
+        }
+        // 対象日 0:00 〜 翌日 12:00、かつ今より前だけ（A6。すべての操作者）
+        $range_fail = self::datetime_range_fail($work_date, $new_ts);
+        if ($range_fail !== null) {
+            return $range_fail;
         }
 
         // 締め後ロックはすべての操作者に優先して効く（§3.4。correct_punch() と同方針）。

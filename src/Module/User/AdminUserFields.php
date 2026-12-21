@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace IMS\Module\User;
 
+use IMS\Module\User\Auth\GoogleDomain;
+use IMS\Module\User\Auth\GoogleOAuth;
+
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -19,8 +22,9 @@ if (!defined('ABSPATH')) {
  *   ③ 申請の承認者設定（確認者・最終承認者）
  *   ④ 給与・手当設定（ims_view_salary 権限保有者のみ表示・保存）
  *
- * 検証は user_profile_update_errors で行い（エラー時は保存を中断）、
- * 保存は edit_user_profile_update / personal_options_update で行う。
+ * 検証は user_profile_update_errors で行う。保存は、edit_user_profile_update / personal_options_update で
+ * 印を付け（DeferredProfileSave）、エラーが1つも無いときだけ届く profile_update で行う（修正管理表 A7。
+ * 以前は検証より先に保存が走り、エラーが出ても業務項目は保存されていた）。
  * これらは WordPress コアが update-user nonce を検証した後にのみ発火する。
  */
 final class AdminUserFields
@@ -36,8 +40,10 @@ final class AdminUserFields
         add_action('edit_user_profile', [self::class, 'render']);
 
         add_action('user_profile_update_errors', [self::class, 'validate'], 10, 3);
-        add_action('personal_options_update', [self::class, 'save']);
-        add_action('edit_user_profile_update', [self::class, 'save']);
+        add_action('user_profile_update_errors', [self::class, 'add_not_saved_notice'], 99, 3);
+        add_action('personal_options_update', [self::class, 'mark_for_save']);
+        add_action('edit_user_profile_update', [self::class, 'mark_for_save']);
+        add_action('profile_update', [self::class, 'save_if_marked'], 10, 1);
 
         add_action('admin_enqueue_scripts', [self::class, 'enqueue']);
         add_action('admin_post_' . self::VOID_ACTION, [self::class, 'handle_void']);
@@ -82,7 +88,7 @@ final class AdminUserFields
                         <th>ログイン方法</th>
                         <td>
                             <label><input type="radio" name="ims_auth_type" value="google_sso" class="ims-auth-radio"
-                                <?php checked($auth_type, 'google_sso'); ?>> Google アカウント（@ims-hirosaki.com）</label><br>
+                                <?php checked($auth_type, 'google_sso'); ?>> Google アカウント（<?php echo esc_html(GoogleDomain::label(GoogleOAuth::allowed_domain())); ?>）</label><br>
                             <label><input type="radio" name="ims_auth_type" value="password" class="ims-auth-radio"
                                 <?php checked($auth_type, 'password'); ?>> ID・パスワード</label>
                             <p class="description ims-auth-hint">
@@ -414,8 +420,9 @@ final class AdminUserFields
         // Google SSO のドメイン制限
         $auth = ($_POST['ims_auth_type'] ?? 'password') === 'google_sso' ? 'google_sso' : 'password';
         $email = sanitize_email(wp_unslash($_POST['email'] ?? $user->user_email ?? ''));
-        if ($auth === 'google_sso' && $email !== '' && !str_ends_with(strtolower($email), '@ims-hirosaki.com')) {
-            $errors->add('ims_auth_type', '<strong>エラー</strong>：Google アカウント認証には @ims-hirosaki.com のメールアドレスが必要です。');
+        $domain = GoogleOAuth::allowed_domain();
+        if ($auth === 'google_sso' && $email !== '' && !GoogleDomain::matches($email, $domain)) {
+            $errors->add('ims_auth_type', '<strong>エラー</strong>：Google アカウント認証には ' . esc_html(GoogleDomain::label($domain)) . ' のメールアドレスが必要です。');
         }
 
         // 承認者の自己参照・権限レベル
@@ -444,9 +451,25 @@ final class AdminUserFields
         // （EmployeeRepository::save_sensitive が同じ判定で飛ばす）ので、ここで理由を出す。
         if (current_user_can(self::CAP_SENSITIVE)) {
             foreach (self::compensation_errors() as $message) {
-                $errors->add('ims_compensation', '<strong>エラー</strong>：' . esc_html($message) . '（この項目は保存されていません）');
+                $errors->add('ims_compensation', '<strong>エラー</strong>：' . esc_html($message));
             }
         }
+    }
+
+    /**
+     * エラーがあるときは、画面のどの項目も保存していないことを最後に一言添える（A7）。
+     *
+     * @param \WP_Error $errors
+     */
+    public static function add_not_saved_notice($errors, bool $update, $user): void
+    {
+        if (!$update || !current_user_can(self::CAP_EDIT) || !$errors->has_errors()) {
+            return;
+        }
+        $errors->add(
+            'ims_not_saved',
+            'エラーがあるため、この画面の変更はどれも保存していません。上の内容を直してから、もう一度「ユーザーを更新」を押してください。'
+        );
     }
 
     /**
@@ -520,7 +543,23 @@ final class AdminUserFields
 
     // ── 保存 ───────────────────────────────────────────────
 
-    public static function save(int $user_id): void
+    /** 保存の印だけ付ける。実際の保存はエラーが無いとき（profile_update）に行う（A7）。 */
+    public static function mark_for_save(int $user_id): void
+    {
+        if (current_user_can(self::CAP_EDIT)) {
+            DeferredProfileSave::mark($user_id);
+        }
+    }
+
+    /** 社員編集画面の保存で、エラーが無く WordPress がユーザーを更新した後にだけ保存する（A7）。 */
+    public static function save_if_marked(int $user_id): void
+    {
+        if (DeferredProfileSave::take($user_id)) {
+            self::save($user_id);
+        }
+    }
+
+    private static function save(int $user_id): void
     {
         if (!current_user_can(self::CAP_EDIT)) {
             return;

@@ -38,14 +38,14 @@ t('他の社員のぶんは作られない', (int)$wpdb->get_var('SELECT COUNT(*
 t('期間の5日ぶんの行', substr_count($h,'<tr class="tv-row'), 5);
 t('金額（24km×27=648円）', str_contains($h,'648円'), true);
 t('有給の0円ラベル', str_contains($h,'※有給（0円処理）'), true);
-t('事業未設定の警告（打刻した2日）', [str_contains($h,'事業が未設定の日が3日'), str_contains($h,'⚠ 未設定')], [true,true]);
+t('事業未設定の警告（打刻した2日。0円の有給の日は数えない。A45）', [str_contains($h,'事業が未設定の日が2日'), str_contains($h,'⚠ 未設定')], [true,true]);
 t('合計（648×2）', str_contains($h,'1,296円'), true);
 
 // 事業を設定すると色と事業名が出る
 $wpdb->query("UPDATE wp_travel_expenses SET business_id=$bid WHERE user_id=1 AND work_date='2026-10-01'");
 ob_start(); V::render(1,'2026-10','2026-10-01','2026-10-05'); $h=ob_get_clean();
 t('事業の色と名前', [str_contains($h,'background:#1E3A5F'), str_contains($h,'本社業務')], [true,true]);
-t('未設定が1日減る', str_contains($h,'事業が未設定の日が2日'), true);
+t('未設定が1日減る', str_contains($h,'事業が未設定の日が1日'), true);
 
 // 編集できる月はプルダウンが出る。複数事業の日は最多の事業が自動で入り、その旨が添えられる（4ac）
 $wpdb->insert('wp_businesses',['business_code'=>'b','business_name'=>'氷河期事業','color_code'=>'#2E7D32','is_active'=>1,'sort_order'=>2]);
