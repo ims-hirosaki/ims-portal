@@ -114,3 +114,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `chat_notifier_retry_test.php` | 5y-31 Google Chat の再送予約に URL を入れず、目印から再送の直前に設定を取り直す（`ChatNotifier`・`ChatRetryTarget`。修正管理表 A20）。`db/approval_notifier_test.php`・`db/overtime_divergence_alert_test.php` にも目印と取り直しの確認を追加 |
 | `linkage_failure_test.php` | 5y-32 決裁の連動・取消の巻き戻しに失敗したときの記録の形・エラーログの1行・人事／管理者向け Chat の文面（`LinkageFailure`・`ApprovalNotificationBuilder::linkage_failed`。修正管理表 A21）。`db/approval_decide_test.php`・`db/approval_cancel_test.php`・`db/approval_notifier_test.php` にも記録が残る・お知らせが1回出ることの確認を追加 |
 | `hourly_leave_rule_test.php` | 5y-33 時間休は1時間単位・所定労働時間より短く（`HourlyLeaveRule`・有給休暇申請の入力チェック。修正管理表 A22）。`approval_form_definition_test.php` の時間休の例を1時間単位に直し、2時間30分が通らないことの確認を追加 |
+| `db/admin_add_punch_test.php` | 5y-34 人事・管理者が社員を指定して打刻を追加する（実DB。`PunchService::add_punch_for_employee`。修正管理表 A24）：修正許可が「禁止」でも追加できる・修正履歴の修正者は操作した人・同じ規則で断る（重複・範囲・理由）・人事未満やポータルを使わない人は不可・本人の追加はこれまでどおり |

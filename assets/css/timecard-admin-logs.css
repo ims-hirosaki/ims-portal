@@ -106,6 +106,7 @@
 }
 
 .ims-tc-modal-field input,
+.ims-tc-modal-field select,
 .ims-tc-modal-field textarea {
   padding: 6px 8px;
   border: 1px solid var(--line, #E1D5B7);

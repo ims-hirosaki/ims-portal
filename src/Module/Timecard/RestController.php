@@ -41,6 +41,8 @@ final class RestController
     private const ROUTE_ADD = '/timecard/logs/add';
     /** 打刻の取り消し（2i。log_id はルート内の数値パラメータ。要件定義書には無い追加仕様）。 */
     private const ROUTE_VOID = '/timecard/logs/(?P<log_id>\d+)/void';
+    /** 人事・管理者が社員を指定して打刻を追加する（修正管理表 A24。打刻ログ照会画面から使う）。 */
+    private const ROUTE_ADMIN_ADD = '/timecard/admin/logs/add';
 
     /**
      * エラーコード → HTTPステータス。§7.1 は重複を 409 Conflict と定めている。
@@ -175,6 +177,47 @@ final class RestController
             'callback'            => [self::class, 'handle_add_punch'],
             'permission_callback' => [self::class, 'can_punch'],
             'args'                => [
+                'work_date' => [
+                    'required' => true,
+                    'type'     => 'string',
+                ],
+                'punch_type' => [
+                    'required' => true,
+                    'type'     => 'string',
+                    'enum'     => [
+                        StatusCalculator::CLOCK_IN,
+                        StatusCalculator::BREAK_IN,
+                        StatusCalculator::BREAK_OUT,
+                        StatusCalculator::CLOCK_OUT,
+                    ],
+                ],
+                'punched_at' => [
+                    'required' => true,
+                    'type'     => 'string',
+                ],
+                'reason' => [
+                    'required' => true,
+                    'type'     => 'string',
+                ],
+                'confirm_submitted' => [
+                    'required' => false,
+                    'type'     => 'boolean',
+                    'default'  => false,
+                ],
+            ],
+        ]);
+
+        // 人事・管理者による打刻の追加（A24）。対象社員をリクエストで受け取るので、
+        // スタッフ本人用の追加（ROUTE_ADD）とは分け、入口で人事管理担当者以上に絞る。
+        register_rest_route(self::NAMESPACE, self::ROUTE_ADMIN_ADD, [
+            'methods'             => 'POST',
+            'callback'            => [self::class, 'handle_admin_add_punch'],
+            'permission_callback' => [Capabilities::class, 'can_manage_users'],
+            'args'                => [
+                'user_id' => [
+                    'required' => true,
+                    'type'     => 'integer',
+                ],
                 'work_date' => [
                     'required' => true,
                     'type'     => 'string',
@@ -392,6 +435,43 @@ final class RestController
                 'work_date'  => (string) $result['work_date'],
             ],
             'state'   => PunchService::current_state($user_id, (string) $result['work_date']),
+        ], 201);
+    }
+
+    /**
+     * 人事・管理者による打刻の追加（A24）。対象社員はリクエストの user_id。
+     * 権限は permission_callback と PunchService::add_punch_for_employee() の両方で確かめる。
+     */
+    public static function handle_admin_add_punch(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $result = PunchService::add_punch_for_employee(
+            get_current_user_id(),
+            (int) $request->get_param('user_id'),
+            (string) $request->get_param('work_date'),
+            (string) $request->get_param('punch_type'),
+            (string) $request->get_param('punched_at'),
+            (string) $request->get_param('reason'),
+            (bool) $request->get_param('confirm_submitted')
+        );
+
+        if (!$result['ok']) {
+            $code = (string) $result['code'];
+            return new \WP_REST_Response([
+                'ok'      => false,
+                'code'    => $code,
+                'message' => (string) $result['message'],
+            ], self::STATUS_MAP[$code] ?? 400);
+        }
+
+        return new \WP_REST_Response([
+            'ok'      => true,
+            'message' => (string) $result['message'],
+            'punch'   => [
+                'log_id'     => (int) $result['log_id'],
+                'punch_type' => (string) $result['punch_type'],
+                'punched_at' => (string) $result['punched_at'],
+                'work_date'  => (string) $result['work_date'],
+            ],
         ], 201);
     }
 
