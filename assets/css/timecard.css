@@ -20,14 +20,16 @@
   color: var(--ink);
 }
 
-/* ── 打刻コンソール（上段・藍のパネル） ───────────────── */
+/* ── 打刻コンソール（上段） ─────────────────────────── */
+/* 2026-12：配色を一旦リセット。白いカードに色を使わない中立の状態（配色案の決定待ち）。 */
 
 .tc-console {
-  background: var(--indigo);
-  color: #fff;
+  background: var(--surface-raised);
+  color: var(--ink);
+  border: 1px solid var(--line);
   border-radius: var(--r-lg);
   padding: 26px 28px;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
 }
 
 .tc-console-head {
@@ -38,12 +40,12 @@
 }
 
 .tc-console .tc-card-title {
-  color: #fff;
+  color: var(--ink);
 }
 
 .tc-server-note {
   font-size: 12px;
-  color: rgba(255, 255, 255, .7);
+  color: var(--sub);
 }
 
 .tc-status-row {
@@ -62,14 +64,9 @@
   border-radius: 999px;
   font-size: 15px;
   font-weight: 700;
-  background: rgba(255, 255, 255, .16);
-  color: #fff;
+  background: var(--line-soft);
+  color: var(--ink);
 }
-
-.tc-badge--working { background: var(--moss); }
-.tc-badge--break   { background: var(--gold); }
-.tc-badge--after   { background: rgba(255, 255, 255, .28); }
-.tc-badge--before  { background: rgba(255, 255, 255, .14); }
 
 .tc-clock-block,
 .tc-worked-block {
@@ -88,7 +85,7 @@
 
 .tc-clock-note {
   font-size: 11px;
-  color: rgba(255, 255, 255, .65);
+  color: var(--sub);
 }
 
 .tc-worked-block {
@@ -104,7 +101,7 @@
 
 .tc-worked-note {
   font-size: 11px;
-  color: rgba(255, 255, 255, .65);
+  color: var(--sub);
 }
 
 /* ── 打刻ボタン ─────────────────────────────────────── */
@@ -116,35 +113,22 @@
 }
 
 .tc-punch-btn {
-  border: 1px solid rgba(255, 255, 255, .28);
+  border: 1px solid var(--line);
   border-radius: var(--r-md);
   padding: 20px 10px;
   cursor: pointer;
-  color: #fff;
-  background: rgba(255, 255, 255, .10);
+  color: var(--ink);
+  background: var(--surface-raised);
   font-size: 15px;
   font-weight: 700;
   transition: background-color .15s ease, transform .12s ease, box-shadow .15s ease, opacity .15s ease;
 }
 
-.tc-punch-btn.is-primary {
-  background: var(--moss);
-  border-color: var(--moss);
-}
-
-.tc-punch-btn.is-danger {
-  background: var(--vermillion);
-  border-color: var(--vermillion);
-}
-
 .tc-punch-btn:not(:disabled):hover {
-  background: rgba(255, 255, 255, .20);
+  background: var(--surface);
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, .25);
+  box-shadow: var(--shadow-sm);
 }
-
-.tc-punch-btn.is-primary:not(:disabled):hover { background: #255a3f; }
-.tc-punch-btn.is-danger:not(:disabled):hover  { background: #ca1b51; }
 
 .tc-punch-btn:not(:disabled):active {
   transform: scale(.97);
@@ -152,22 +136,24 @@
 
 .tc-punch-btn:disabled,
 .tc-punch-btn.is-inactive {
-  opacity: .3;
+  background: var(--surface);
+  border-color: var(--line-soft);
+  color: #c1bdb7; /* Text Disabled */
   cursor: not-allowed;
 }
 
 .tc-punch-hint {
   margin-top: 14px;
   font-size: 12px;
-  color: rgba(255, 255, 255, .7);
+  color: var(--sub);
   min-height: 1.4em; /* 文言が入れ替わってもボタン位置が動かないように */
   transition: color .15s ease;
 }
 
 /* 2c：打刻の送信中・成功・失敗をその場で明示する（§4.1 多重サブミット防止）。
-   暗色カードの上に載るため、いずれも明るめの色を使う。 */
+   白いカードの上に載るため、文字の色は濃いめにする。 */
 .tc-punch-hint.is-sending {
-  color: rgba(255, 255, 255, .95);
+  color: var(--ink);
 }
 
 .tc-punch-hint.is-sending::before {
@@ -177,8 +163,8 @@
   height: 10px;
   margin-right: 6px;
   vertical-align: -1px;
-  border: 2px solid rgba(255, 255, 255, .35);
-  border-top-color: rgba(255, 255, 255, .95);
+  border: 2px solid var(--line);
+  border-top-color: var(--ink);
   border-radius: 50%;
   animation: tc-spin .7s linear infinite;
 }
@@ -188,12 +174,12 @@
 }
 
 .tc-punch-hint.is-success {
-  color: #d9f3e5;
+  color: var(--moss);
   font-weight: 500;
 }
 
 .tc-punch-hint.is-error {
-  color: #ffe0ea;
+  color: var(--vermillion);
   font-weight: 500;
 }
 
@@ -209,10 +195,10 @@
   margin-top: 16px;
   padding: 10px 14px;
   border-radius: var(--r-sm);
-  background: rgba(255, 255, 255, .12);
-  border: 1px dashed rgba(255, 255, 255, .4);
+  background: var(--surface);
+  border: 1px dashed var(--line);
   font-size: 12.5px;
-  color: rgba(255, 255, 255, .92);
+  color: var(--ink-soft);
 }
 
 /* ── 打刻履歴（下段・白いカード） ─────────────────────── */
