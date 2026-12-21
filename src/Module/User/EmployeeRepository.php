@@ -68,6 +68,36 @@ final class EmployeeRepository
     }
 
     /**
+     * この社員を退職にしてはいけない理由（自分自身・最後のシステム管理者。修正管理表 A8）。してよければ null。
+     * 退職ボタン・社員編集・CSV 取り込みの、在籍状況が「退職」に変わるときに呼ぶ。
+     */
+    public static function retire_block_message(int $user_id, int $operator_id): ?string
+    {
+        $target_is_admin = \IMS\Support\UserRepository::is_system_admin($user_id);
+        return RetireGuard::error(
+            $user_id === $operator_id,
+            $target_is_admin,
+            $target_is_admin ? self::count_active_system_admins() : 0
+        );
+    }
+
+    /** 在籍中（退職でない）のシステム管理者の人数。 */
+    private static function count_active_system_admins(): int
+    {
+        $ids = array_merge(
+            get_users(['role' => 'administrator', 'fields' => 'ID']),
+            get_users(['capability' => 'ims_manage_system', 'fields' => 'ID'])
+        );
+        $count = 0;
+        foreach (array_unique(array_map('intval', $ids)) as $id) {
+            if (get_user_meta($id, 'employment_status', true) !== '退職') {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    /**
      * 退職処理（01_user_management.md §3.5 / §5.4）。
      *
      * ・物理削除はせず employment_status を「退職」にする。

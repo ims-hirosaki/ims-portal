@@ -417,6 +417,15 @@ final class AdminUserFields
             $errors->add('ims_employee_code', '<strong>エラー</strong>：その社員番号は既に使用されています。');
         }
 
+        // 自分自身・最後のシステム管理者は「在籍状況」から退職にしない（修正管理表 A8）
+        $new_status = sanitize_text_field(wp_unslash($_POST['ims_employment_status'] ?? ''));
+        if ($new_status === '退職' && !EmployeeRepository::is_retired($uid)) {
+            $blocked = EmployeeRepository::retire_block_message($uid, get_current_user_id());
+            if ($blocked !== null) {
+                $errors->add('ims_employment_status', '<strong>エラー</strong>：' . esc_html($blocked));
+            }
+        }
+
         // Google SSO のドメイン制限
         $auth = ($_POST['ims_auth_type'] ?? 'password') === 'google_sso' ? 'google_sso' : 'password';
         $email = sanitize_email(wp_unslash($_POST['email'] ?? $user->user_email ?? ''));

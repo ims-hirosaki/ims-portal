@@ -124,6 +124,15 @@ final class CsvImporter
                 continue;
             }
 
+            // 自分自身・最後のシステム管理者は CSV からも退職にしない（修正管理表 A8）
+            if ($existing_uid !== null && $fields['employment_status'] === '退職' && !EmployeeRepository::is_retired($existing_uid)) {
+                $blocked = EmployeeRepository::retire_block_message($existing_uid, $operator_id);
+                if ($blocked !== null) {
+                    $result['errors'][] = ['row' => $line, 'code' => (string) $data['employee_code'], 'messages' => [$blocked . 'この行は取り込みませんでした。']];
+                    continue;
+                }
+            }
+
             $apply = $this->apply_employee($fields, $operator_id, $can_view_salary, $result);
             if (is_string($apply)) { // 適用時エラー（作成失敗等）
                 $result['errors'][] = ['row' => $line, 'code' => (string) $data['employee_code'], 'messages' => [$apply]];

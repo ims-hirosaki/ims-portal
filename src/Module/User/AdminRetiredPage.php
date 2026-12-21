@@ -55,8 +55,10 @@ final class AdminRetiredPage
         $user_id = (int) ($_POST['user_id'] ?? $_GET['user_id'] ?? 0);
         check_admin_referer('ims_retire_' . $user_id);
 
-        if ($user_id === get_current_user_id()) {
-            wp_die(esc_html__('自分自身を退職処理することはできません。', 'ims-portal'), '', ['response' => 400]);
+        // 自分自身・最後のシステム管理者は退職にしない（修正管理表 A8）
+        $blocked = $user_id > 0 ? EmployeeRepository::retire_block_message($user_id, get_current_user_id()) : null;
+        if ($blocked !== null) {
+            wp_die(esc_html($blocked), '', ['response' => 400, 'back_link' => true]);
         }
         if ($user_id > 0) {
             EmployeeRepository::retire($user_id, get_current_user_id());
@@ -94,7 +96,7 @@ final class AdminRetiredPage
         }
         $uid       = $user->ID;
         $retired   = EmployeeRepository::is_retired($uid);
-        $is_self   = ($uid === get_current_user_id());
+        $blocked   = $retired ? null : EmployeeRepository::retire_block_message($uid, get_current_user_id());
         $auth_type = get_user_meta($uid, 'auth_type', true);
         ?>
         <div class="ims-user-card">
@@ -110,8 +112,8 @@ final class AdminRetiredPage
                 <?php if ($auth_type === 'password') : ?>
                     <p class="ims-sub" style="margin-top:8px;">※ 復職後、この社員はパスワード認証です。退職時にパスワードが無効化されているため、別途「新しいパスワードを設定」してください。</p>
                 <?php endif; ?>
-            <?php elseif ($is_self) : ?>
-                <p class="ims-sub">自分自身のアカウントは退職処理できません。</p>
+            <?php elseif ($blocked !== null) : ?>
+                <p class="ims-sub"><?php echo esc_html($blocked); ?></p>
             <?php else : ?>
                 <p class="ims-sub">
                     退職処理を実行すると、物理削除はせずにアカウントを停止します：<br>
