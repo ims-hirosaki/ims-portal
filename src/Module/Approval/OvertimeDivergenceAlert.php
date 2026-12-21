@@ -6,6 +6,7 @@ namespace IMS\Module\Approval;
 
 use IMS\Module\Timecard\Settings as TimecardSettings;
 use IMS\Support\Google\ChatNotifier;
+use IMS\Support\Google\ChatRetryTarget;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -27,6 +28,7 @@ final class OvertimeDivergenceAlert
     public static function init(): void
     {
         ChatNotifier::init();
+        add_filter(ChatNotifier::RESOLVE_FILTER, [self::class, 'resolve_retry_webhook'], 10, 3);
         add_action('ims_timecard_clocked_out', [self::class, 'on_clocked_out'], 20, 4);
     }
 
@@ -80,10 +82,27 @@ final class OvertimeDivergenceAlert
         if ($url === '') {
             $notified = OvertimeDivergenceCalculator::NOTIFIED_NO_ROOM;
         } else {
-            $notified = ChatNotifier::notify($url, $text) ? OvertimeDivergenceCalculator::NOTIFIED_SENT : OvertimeDivergenceCalculator::NOTIFIED_RETRYING;
+            // 再送の予約には URL ではなく「どの申請の種類か」だけを入れる（A20）
+            $target   = ChatRetryTarget::make(ChatRetryTarget::OVERTIME_DIVERGENCE, (int) $rows[$id]['approval_type_id']);
+            $notified = ChatNotifier::notify($url, $text, $target) ? OvertimeDivergenceCalculator::NOTIFIED_SENT : OvertimeDivergenceCalculator::NOTIFIED_RETRYING;
         }
         ApprovalRepository::add_divergence_alert($id, OvertimeDivergenceCalculator::alert_record($c, $threshold, $notified, current_time('mysql')));
         return $notified;
+    }
+
+    /**
+     * 再送の直前に、残業アラートの通知先 URL を設定から取り直す（ChatNotifier::RESOLVE_FILTER。A20）。
+     *
+     * @param mixed $url
+     * @param mixed $kind
+     * @param mixed $id
+     */
+    public static function resolve_retry_webhook($url, $kind, $id): string
+    {
+        if ($kind !== ChatRetryTarget::OVERTIME_DIVERGENCE) {
+            return (string) $url;
+        }
+        return self::webhook((int) $id);
     }
 
     /** 02 の打刻設定の通知先 → 無ければ稟議の通知先（残業申請の種類ごと → 共通）。 */
