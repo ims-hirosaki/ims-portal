@@ -3,7 +3,7 @@
  * Plugin Name:       IMS Hirosaki Portal
  * Plugin URI:        https://portal-site.labs-ims.com/
  * Description:       IMS Hirosaki 社内業務システム（グループウェア）。ユーザー管理・打刻・勤怠・交通費・稟議・Google Workspace 連携を統合するポータル基盤プラグイン。
- * Version: 0.10.73-phase5z1
+ * Version: 0.10.74-phase5z2
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            IMS Hirosaki
@@ -25,7 +25,7 @@ if (!defined('ABSPATH')) {
 }
 
 // ── 定数 ──────────────────────────────────────────────
-define( 'IMS_PORTAL_VERSION', '0.10.73-phase5z1' ); // 5z-1：社員情報に入社日・退職日・週／年間の所定労働日数（有給の計算用。09 §3.2）
+define( 'IMS_PORTAL_VERSION', '0.10.74-phase5z2' ); // 5z-2：有給管理モジュールの骨格と設定画面（09 §3.1）
 define('IMS_PORTAL_DB_VERSION', 19); // スキーマ変更時にインクリメントする（08 §5.2）。v18→v19: wp_user_allowances・wp_salary_history に voided_at・voided_by（履歴の取り消し）を列追加（既存テーブルへの列追加。dbDeltaで反映される）。v17→v18: 05モジュールに wp_expense_claims（経費精算・出張手当の事業別集計）を新規追加（新規テーブルのためdbDeltaで反映される）。v16→v17: wp_daily_attendance に overtime_approved・overtime_approved_minutes（05 の残業申請の決裁完了）を列追加（既存テーブルへの列追加。dbDeltaで反映される）。v15→v16: wp_approval_logs.action に 'submitted'（提出・再提出）を追加（既存列の型変更。dbDeltaで反映される）。v14→v15: 05モジュールに wp_approval_types・wp_approval_routes・wp_approvals・wp_approval_meta・wp_approval_logs を新規追加（新規テーブルのためdbDeltaで反映される）。v13→v14: wp_monthly_summary に snapshot_travel（04の事業別集計のスナップショット）、wp_travel_expenses に commute_leg（往路・復路の区別）を列追加（既存テーブルへの列追加。dbDeltaで反映される）。v12→v13: 04モジュールに wp_travel_expenses・wp_gasoline_price_history を新規追加（新規テーブルのためdbDeltaで反映される）。v11→v12: 03モジュールに wp_monthly_confirmation_cancellations（確定の取り消し記録）を新規追加（新規テーブルのためdbDeltaで反映される）
 define('IMS_PORTAL_FILE', __FILE__);
 define('IMS_PORTAL_DIR', plugin_dir_path(__FILE__));
@@ -136,6 +136,7 @@ final class IMS_Portal_Plugin
         \IMS\Module\Attendance\Bootstrap::init(); // 03_attendance_management（3a：骨格）
         \IMS\Module\Travel\Bootstrap::init();     // 04_travel_expenses（4a：土台のみ）
         \IMS\Module\Approval\Bootstrap::init();   // 05_approval_workflow（5b：テーブルと初期データ）
+        \IMS\Module\PaidLeave\Bootstrap::init();  // 09_paid_leave（5z-2：骨格と設定画面）
         do_action('ims_portal_modules_loaded');
     }
 }
