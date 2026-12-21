@@ -61,8 +61,13 @@ final class PunchDatetimeRange
         if ($from === false) {
             return [null, null];
         }
-        $limit_hour = max(self::NEXT_DAY_LIMIT_HOUR, min(23, max(0, $boundary_hour)));
-        return [$from, $from + 86400 + $limit_hour * 3600];
+        return [$from, $from + 86400 + self::limit_hour($boundary_hour) * 3600];
+    }
+
+    /** 翌日の何時まで入れられるか（正午か、それより遅い日付の境界）。打刻画面の入力欄の上限にも使う。 */
+    public static function limit_hour(int $boundary_hour = 0): int
+    {
+        return max(self::NEXT_DAY_LIMIT_HOUR, min(23, max(0, $boundary_hour)));
     }
 
     /** 画面に出す文。例：「12/10 の打刻として入れられるのは、12/10 0:00 から 12/11 12:00 までです。…」 */

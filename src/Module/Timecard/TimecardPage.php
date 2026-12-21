@@ -89,6 +89,8 @@ final class TimecardPage
                 'tier1Minutes' => PunchService::LABOR_BREAK_TIER1_MINUTES,
                 'tier2Minutes' => PunchService::LABOR_BREAK_TIER2_MINUTES,
             ],
+            // A6：修正・追加の日時入力欄の範囲（対象日 0:00 〜 翌日この時刻）。判定の正本はサーバー側。
+            'punchRangeLimitHour' => PunchDatetimeRange::limit_hour(Settings::date_boundary_hour()),
         ]);
     }
 
@@ -300,7 +302,9 @@ final class TimecardPage
                             // 2h：打刻の追加は、その日の打刻が1件もない（$logs === []）場合にこそ必要なため、
                             // $can_correct_row と違い $logs の有無を問わない。権限・締めロックの規則は
                             // 「修正」と全く同じ（can_correct_punch() を流用。ユーザー確認済み）。
-                            $can_add_row = $can_act;
+                            // A6：まだ来ていない日（現在の勤務日より先）には「追加」を出さない。
+                            // 実際の拒否はサーバー側（PunchDatetimeRange）が行う。
+                            $can_add_row = $can_act && $date <= $correction_ctx['current_work_date'];
                             // 「本日」の強調は暦日ではなく現在の勤務日に合わせる（深夜帯対応）
                             self::render_history_row($date, $logs, $date === $work_date, $can_correct_row, $can_add_row);
                         }
