@@ -711,7 +711,7 @@ CREATE TABLE wp_ims_travel_condition_history (
 - 初回登録時は管理者が仮パスワードを発行してメール送信し、初回ログイン後に本人がパスワードを変更する運用とする。
 ### 7.4. 給与情報の変更監査証跡
  
-- `wp_salary_history` および `wp_user_allowances` テーブルへの登録時に操作者（`created_by`）と日時（`created_at`）を必ず記録する。
+- `wp_salary_history` および `wp_user_allowances` テーブルへの登録時に操作者（`created_by`）と日時（`created_at`）を必ず記録する。日時はサイトの時刻（日本時間）で記録する（追記・修正管理表 A41。Phase 5ab-14）。
 - これにより「誰がいつ給与情報を変更したか」を追跡可能とする。
 ### 7.5. データ整合性の保護
  

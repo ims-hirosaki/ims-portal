@@ -386,6 +386,7 @@ final class EmployeeRepository
             'effective_date' => $effective_date,
             'note'           => $note !== '' ? $note : null,
             'created_by'     => $operator_id,
+            'created_at'     => current_time('mysql'), // 取り消し日時と同じくサイトの時刻（A41）
         ]);
         self::sync_base_salary_meta($user_id);
     }
@@ -442,6 +443,7 @@ final class EmployeeRepository
             'amount'              => $amount,
             'effective_date'      => $effective_date,
             'created_by'          => $operator_id,
+            'created_at'          => current_time('mysql'),
         ]);
     }
 

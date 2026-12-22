@@ -424,4 +424,5 @@ CREATE TABLE wp_attendance_corrections (
 ### 7.5. データ保持・削除制限
  
 - `wp_attendance_logs` および `wp_attendance_corrections` の物理削除は管理画面から実行できない。
+- 登録日時（`created_at`）・修正日時（`corrected_at`）は、取り消し日時と同じくサイトの時刻（日本時間）で記録する。データベースの既定値（`CURRENT_TIMESTAMP`）はサーバーの設定によって世界標準時になるため使わない（追記・修正管理表 A41。Phase 5ab-14）。
 - 削除が必要な場合はデータベース直接操作とし、操作ログを別途残す運用とする。
