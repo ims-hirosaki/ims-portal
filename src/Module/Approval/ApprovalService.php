@@ -98,10 +98,12 @@ final class ApprovalService
             self::mark_receipt_attached($user_id, $result['meta']);
             return ['id' => $id];
         }
+        $old_receipt = self::unsubmitted_receipt($row);
         if (!ApprovalRepository::update_draft($approval_id, $type_id, $result['meta'])) {
             return new \WP_Error('db_error', '保存に失敗しました。もう一度お試しください。');
         }
         self::mark_receipt_attached($user_id, $result['meta']);
+        self::discard_detached_receipt($user_id, $old_receipt, $result['meta']);
         return ['id' => $approval_id];
     }
 
@@ -115,9 +117,12 @@ final class ApprovalService
         if ((string) $row['status'] !== ApprovalStateMachine::DRAFT || $row['submitted_at'] !== null) {
             return new \WP_Error('invalid_status', '提出したことのある申請は削除できません（取り下げてください）。');
         }
-        return ApprovalRepository::delete_draft($approval_id, $user_id)
-            ? true
-            : new \WP_Error('db_error', '削除に失敗しました。もう一度お試しください。');
+        $old_receipt = self::unsubmitted_receipt($row);
+        if (!ApprovalRepository::delete_draft($approval_id, $user_id)) {
+            return new \WP_Error('db_error', '削除に失敗しました。もう一度お試しください。');
+        }
+        self::discard_detached_receipt($user_id, $old_receipt, []);
+        return true;
     }
 
     /**
@@ -180,6 +185,7 @@ final class ApprovalService
             return new \WP_Error('route', $route['message']);
         }
 
+        $old_receipt = $approval_id !== null ? self::unsubmitted_receipt($row) : null;
         $id = ApprovalRepository::submit(
             $approval_id,
             $user_id,
@@ -196,6 +202,7 @@ final class ApprovalService
         }
 
         self::mark_receipt_attached($user_id, $result['meta']);
+        self::discard_detached_receipt($user_id, $old_receipt, $result['meta']);
 
         /**
          * 提出された（審査中になった）。
@@ -368,6 +375,27 @@ final class ApprovalService
     {
         if (isset($meta['receipt_file'])) {
             ReceiptStore::mark_attached($user_id, (string) $meta['receipt_file']);
+        }
+    }
+
+    /**
+     * 一度も提出していない下書きに付いている領収書（A33）。提出したことのある申請は null（前の領収書も記録として残すため、消す対象にしない）。
+     *
+     * @param array<string, mixed> $row wp_approvals の行（書き換える前）
+     * @return array{token:string, path:string, name:string, mime:string}|null
+     */
+    private static function unsubmitted_receipt(array $row): ?array
+    {
+        return (string) $row['status'] === ApprovalStateMachine::DRAFT && $row['submitted_at'] === null
+            ? ReceiptStore::attached((int) $row['id'])
+            : null;
+    }
+
+    /** 下書きから外れた領収書のファイルを消す（A33）。保存・削除が終わってから呼ぶ。 */
+    private static function discard_detached_receipt(int $user_id, ?array $old_receipt, array $meta): void
+    {
+        if ($old_receipt !== null && $old_receipt['token'] !== (string) ($meta['receipt_file'] ?? '')) {
+            ReceiptStore::discard($user_id, $old_receipt);
         }
     }
 
