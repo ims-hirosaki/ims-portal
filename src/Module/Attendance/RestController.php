@@ -46,6 +46,7 @@ final class RestController
         'forbidden_self'  => 403,
         'invalid_status'  => 409,
         'unallocated_days' => 409,
+        'period_not_ended' => 409, // 対象期間が終わる前の提出（A53）
         'unset_travel_business' => 409, // 04：通勤の交通費で事業が未設定
         'db_error'        => 500,
     ];

@@ -12,7 +12,7 @@ namespace IMS\Support {
   }
 }
 namespace IMS\Module\Attendance {
-  final class AttendanceGridService { public static function month_data(int $u, string $ym): array { return ['days' => []]; } }
+  final class AttendanceGridService { public static function month_data(int $u, string $ym): array { return ['days' => [], 'period' => ['end' => '2026-10-31']]; } }
 }
 namespace {
 // 4g 月次提出時の交通費チェック（実DB）。03の提出処理（MonthlySummaryService::submit）まで通して確認する
@@ -21,7 +21,7 @@ require __DIR__.'/miniwpdb.php'; $wpdb=new \MiniWpdb;
 class WP_Error { public $code; public $msg; public $data; function __construct($c,$m,$d=null){$this->code=$c;$this->msg=$m;$this->data=$d;} function get_error_code(){return $this->code;} function get_error_message(){return $this->msg;} }
 function is_wp_error($x){ return $x instanceof \WP_Error; }
 $OPT=[]; function get_option($k,$d=false){ global $OPT; return $OPT[$k]??$d; } function update_option($k,$v,$a=null){ global $OPT; $OPT[$k]=$v; }
-function current_time($f){ return '2026-10-05 10:00:00'; }
+function current_time($f){ return $f === 'timestamp' ? strtotime('2026-11-01 10:00:00 UTC') : ($f === 'Y-m-d' ? '2026-11-01' : '2026-11-01 10:00:00'); }
 $FILTERS=[]; function add_filter($n,$cb,$p=10,$a=1){ global $FILTERS; $FILTERS[$n][]=[$cb,$a]; }
 function apply_filters($n,$v,...$args){ global $FILTERS; foreach($FILTERS[$n]??[] as [$cb,$a]) $v=$cb($v,...array_slice($args,0,$a-1)); return $v; }
 spl_autoload_register(function($c){ if(str_starts_with($c,'IMS\\')){ $p=IMS_SMOKE_ROOT.'/src/'.str_replace('\\','/',substr($c,4)).'.php'; if(is_readable($p)) require $p; } });

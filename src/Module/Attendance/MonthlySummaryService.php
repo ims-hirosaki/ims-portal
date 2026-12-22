@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace IMS\Module\Attendance;
 
+use IMS\Module\Timecard\PunchService;
+use IMS\Module\Timecard\StatusCalculator;
 use IMS\Support\Capabilities;
 use IMS\Support\UserRepository;
 
@@ -55,6 +57,12 @@ final class MonthlySummaryService
 
         $grid = AttendanceGridService::month_data($target_user_id, $year_month);
 
+        // A53：対象期間が終わる前は受け付けない（提出後の打刻で、提出済みの数字が変わらないように）
+        $too_early = self::submission_period_error($target_user_id, $grid);
+        if ($too_early !== null) {
+            return new \WP_Error('period_not_ended', $too_early);
+        }
+
         $unallocated_dates = [];
         foreach ($grid['days'] as $date => $day) {
             if ($day['needs_allocation']) {
@@ -82,6 +90,24 @@ final class MonthlySummaryService
         }
 
         return true;
+    }
+
+    /**
+     * 対象期間が終わっていないなどで、まだ提出できない理由（提出できるなら null。A53）。
+     * 提出の処理と、画面の提出ボタンの両方で使う。
+     *
+     * @param array{period:array{end:string}, days:array<string, array<string, mixed>>} $grid AttendanceGridService::month_data()
+     */
+    public static function submission_period_error(int $user_id, array $grid): ?string
+    {
+        $end  = (string) $grid['period']['end'];
+        $last = $grid['days'][$end] ?? null;
+
+        // いま退勤を押したら、どの日の勤務になるか（日をまたぐ勤務の判定は打刻と同じ）
+        $current = $grid['days'][PunchService::resolve_work_date($user_id, StatusCalculator::CLOCK_OUT, (int) current_time('timestamp'))] ?? null;
+        $working = $current !== null && $current['clock_in_minutes'] !== null && $current['clock_out_minutes'] === null;
+
+        return SubmissionPeriodRule::error(current_time('Y-m-d'), $end, ($last['clock_out_minutes'] ?? null) !== null, $working);
     }
 
     /** 提出できるか（本人、またはhr_admin以上）。 */
