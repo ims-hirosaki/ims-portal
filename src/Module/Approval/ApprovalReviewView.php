@@ -192,7 +192,7 @@ final class ApprovalReviewView
             <aside class="ap-review-panel" aria-label="決裁">
                 <?php if ($can_decide) : ?>
                     <?php $after = ApprovalReviewCalculator::after_approve((array) $steps, $step, $total); ?>
-                    <form class="ap-decide" id="ap-decide" data-id="<?php echo esc_attr((string) $id); ?>" data-step="<?php echo esc_attr((string) $step); ?>" novalidate>
+                    <form class="ap-decide" id="ap-decide" data-id="<?php echo esc_attr((string) $id); ?>" data-step="<?php echo esc_attr((string) $step); ?>" data-submitted-at="<?php echo esc_attr((string) $row['submitted_at']); ?>" novalidate>
                         <h2 class="ap-decide-title">決裁（ステップ <?php echo esc_html($step . '/' . $total); ?>）</h2>
                         <label for="ap-decide-comment" class="ap-decide-label">コメント</label>
                         <textarea id="ap-decide-comment" name="comment" rows="4" maxlength="<?php echo esc_attr((string) ApprovalService::COMMENT_MAX); ?>" aria-describedby="ap-decide-comment-hint"></textarea>

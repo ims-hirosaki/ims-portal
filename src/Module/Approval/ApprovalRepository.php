@@ -21,6 +21,9 @@ if (!defined('ABSPATH')) {
  */
 final class ApprovalRepository
 {
+    /** 画面を開いたあとに再提出されていて、決裁を止めたときの文（A31） */
+    public const RESUBMITTED_MESSAGE = 'この画面を開いたあとに、申請が再提出されています。画面を開き直して、新しい内容を確認してから決裁してください。';
+
     public static function find(int $id): ?array
     {
         global $wpdb;
@@ -628,6 +631,7 @@ final class ApprovalRepository
     /**
      * 承認・差し戻し・却下を書く（§3.2）。ステータス・ステップ・ログを1つのトランザクションで。
      * 行をロックし、画面を開いたときと同じ「審査中・同じステップ」のときだけ書く（二重操作・同時操作を防ぐ）。
+     * $expected_submitted_at を渡すと、提出日時も同じ（＝再提出されていない）ときだけ書く（A31）。
      *
      * 決裁完了（confirmed）になるときは、同じトランザクションの中で `ims_approval_confirm_linkage` フィルタを呼ぶ
      * （§4.1 の他モジュールへの連動。5j・5k で接続する）。true 以外が返れば全体を取り消す。
@@ -635,7 +639,7 @@ final class ApprovalRepository
      *
      * @return true|\WP_Error
      */
-    public static function apply_decision(int $id, int $expected_step, string $new_status, int $new_step, string $log_action, int $actor_id, ?string $comment)
+    public static function apply_decision(int $id, int $expected_step, string $new_status, int $new_step, string $log_action, int $actor_id, ?string $comment, ?string $expected_submitted_at = null)
     {
         global $wpdb;
         $a = Schema::approvals_table();
@@ -644,6 +648,10 @@ final class ApprovalRepository
         if (!is_array($row) || (string) $row['status'] !== ApprovalStateMachine::PENDING || (int) $row['current_step'] !== $expected_step) {
             DbTransaction::rollback();
             return new \WP_Error('invalid_status', 'この申請はすでに状態が変わっています。画面を開き直してください。');
+        }
+        if ($expected_submitted_at !== null && (string) $row['submitted_at'] !== $expected_submitted_at) {
+            DbTransaction::rollback();
+            return new \WP_Error('invalid_status', self::RESUBMITTED_MESSAGE);
         }
         $now = current_time('mysql');
         $ok = $wpdb->query($new_status === ApprovalStateMachine::CONFIRMED

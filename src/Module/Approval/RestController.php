@@ -141,7 +141,7 @@ final class RestController
         return is_wp_error($result) ? self::error($result) : new \WP_REST_Response(['ok' => true], 200);
     }
 
-    /** 決裁。本文：{action, comment, step（画面を開いたときのステップ）} */
+    /** 決裁。本文：{action, comment, step（画面を開いたときのステップ）, submitted_at（画面を開いたときの提出日時）} */
     public static function handle_decide(\WP_REST_Request $request): \WP_REST_Response
     {
         $p = $request->get_json_params();
@@ -151,7 +151,8 @@ final class RestController
             (int) $request->get_param('id'),
             isset($p['action']) && is_string($p['action']) ? $p['action'] : '',
             isset($p['comment']) && is_string($p['comment']) ? $p['comment'] : '',
-            (int) ($p['step'] ?? 0)
+            (int) ($p['step'] ?? 0),
+            isset($p['submitted_at']) && is_string($p['submitted_at']) ? $p['submitted_at'] : '' // 無ければ一致しない＝開き直してもらう
         );
         return is_wp_error($result) ? self::error($result) : new \WP_REST_Response(['ok' => true] + $result, 200);
     }

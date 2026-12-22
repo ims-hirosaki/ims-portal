@@ -100,6 +100,21 @@ t('再提出されたら差し戻し中から外れる', R::count_rejected_by(20
 t('却下できる', S::decide(20, $id2, 'dismiss', '重複した申請です', 1), ['status' => 'dismissed', 'current_step' => 1]);
 t('却下後は再提出できない', S::submit(10, $ids['paid_leave'], $leave, $id2)->get_error_code(), 'invalid_status');
 
+// A31：画面を開いたあとに再提出されていたら、決裁を止める
+$GLOBALS['now'] = '2026-12-17 13:00:00';
+$id5 = $new(); $opened = R::find($id5)['submitted_at'];
+S::decide(20, $id5, 'reject', '日付を直してください', 1, $opened);
+$GLOBALS['now'] = '2026-12-17 13:05:00';
+S::submit(10, $ids['paid_leave'], ['leave_start_date' => '2026-12-28', 'leave_end_date' => '2026-12-28'] + $leave, $id5);
+foreach (['approve' => '', 'reject' => 'x', 'dismiss' => 'x'] as $act => $c) {
+    $e = S::decide(20, $id5, $act, $c, 1, $opened);
+    t("A31：古い画面からの $act は止める", [is_wp_error($e) ? [$e->get_error_code(), $e->get_error_message()] : $e, st($id5)], [['invalid_status', R::RESUBMITTED_MESSAGE], ['pending', 1]]);
+}
+t('A31：提出日時が送られてこないときも止める', S::decide(20, $id5, 'approve', '', 1, '')->get_error_code(), 'invalid_status');
+t('A31：書き込みの直前（行のロック後）にも確かめる', [R::apply_decision($id5, 1, 'pending', 2, 'step_approved', 20, null, $opened)->get_error_message(), st($id5)], [R::RESUBMITTED_MESSAGE, ['pending', 1]]);
+t('A31：開き直せば決裁できる', S::decide(20, $id5, 'dismiss', '重複です', 1, R::find($id5)['submitted_at'])['status'], 'dismissed');
+$GLOBALS['now'] = '2026-12-17 12:00:00';
+
 // 決裁完了の連動が失敗したら全部戻す
 $id3 = $new();
 S::decide(20, $id3, 'approve', '', 1);
@@ -127,7 +142,7 @@ t('飛ばした人（20）は見られない・操作できない', S::decide(20
 t('総ステップ1なので 30 の承認で決裁完了', S::decide(30, $id4, 'approve', '', 1)['status'], 'confirmed');
 
 // 今月決裁した件数
-t('今月決裁した件数（承認・差し戻し・却下）', [R::count_decided_by(20, '2026-12-01 00:00:00', '2027-01-01 00:00:00'), R::count_decided_by(30, '2026-12-01 00:00:00', '2027-01-01 00:00:00')], [4, 3]);
+t('今月決裁した件数（承認・差し戻し・却下）', [R::count_decided_by(20, '2026-12-01 00:00:00', '2027-01-01 00:00:00'), R::count_decided_by(30, '2026-12-01 00:00:00', '2027-01-01 00:00:00')], [6, 3]);
 t('翌月には数えない', R::count_decided_by(20, '2027-01-01 00:00:00', '2027-02-01 00:00:00'), 0);
 t('種類の名前つきで1件読む', [R::find_with_type($id)['type_code'], R::find_with_type(99999)], ['paid_leave', null]);
 

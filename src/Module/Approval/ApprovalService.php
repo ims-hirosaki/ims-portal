@@ -244,11 +244,13 @@ final class ApprovalService
     /**
      * 承認者が決裁する（§3.2・§5.2.2）。$action は approve / reject / dismiss。
      * $expected_step は画面を開いたときのステップ（別の人・別の画面で先に操作されていたら止める）。
+     * $expected_submitted_at は画面を開いたときの提出日時。開いたあとに再提出されていたら、新しい内容を見ないまま
+     * 決裁しないように止める（A31）。画面からの決裁では必ず渡す。null なら確かめない。
      * 差し戻し・却下はコメント必須。承認は任意。
      *
      * @return array{status:string, current_step:int}|\WP_Error
      */
-    public static function decide(int $user_id, int $approval_id, string $action, string $comment, int $expected_step)
+    public static function decide(int $user_id, int $approval_id, string $action, string $comment, int $expected_step, ?string $expected_submitted_at = null)
     {
         if (!in_array($action, [ApprovalStateMachine::APPROVE, ApprovalStateMachine::REJECT, ApprovalStateMachine::DISMISS], true)) {
             return new \WP_Error('validation', '不正な操作です。');
@@ -257,6 +259,9 @@ final class ApprovalService
         $steps = $row !== null ? ApprovalRepository::route_snapshot($approval_id) : null;
         if ($row === null || (string) $row['status'] === ApprovalStateMachine::DRAFT || !ApprovalReviewCalculator::can_view($steps, $user_id)) {
             return new \WP_Error('not_found', '申請が見つかりません。');
+        }
+        if ($expected_submitted_at !== null && (string) $row['submitted_at'] !== $expected_submitted_at) {
+            return new \WP_Error('invalid_status', ApprovalRepository::RESUBMITTED_MESSAGE);
         }
         if ((int) $row['current_step'] !== $expected_step) {
             return new \WP_Error('invalid_status', 'この申請はすでに状態が変わっています。画面を開き直してください。');
@@ -287,7 +292,8 @@ final class ApprovalService
             $decision['current_step'],
             (string) $decision['log_action'],
             $user_id,
-            ApprovalStateMachine::is_blank($comment) ? null : $comment
+            ApprovalStateMachine::is_blank($comment) ? null : $comment,
+            $expected_submitted_at
         );
         if (is_wp_error($result)) {
             return $result;
