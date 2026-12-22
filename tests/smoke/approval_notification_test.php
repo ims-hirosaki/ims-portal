@@ -4,6 +4,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 // 5i 稟議の通知：通知先の選び方・入力の検証（ApprovalNotifySettings）と本文（ApprovalNotificationBuilder）
 define('ABSPATH', '/');
 $root = dirname(__DIR__, 2);
+require "$root/src/Support/Google/ChatText.php";
 foreach (['ApprovalNotifySettings', 'ApprovalNotificationBuilder'] as $c) require "$root/src/Module/Approval/$c.php";
 use IMS\Module\Approval\ApprovalNotifySettings as N;
 use IMS\Module\Approval\ApprovalNotificationBuilder as B;
@@ -57,4 +58,14 @@ t('知らない出来事は空', B::build('unknown', $base + ['recipient' => 'a'
 // 5n-2 残業時間のずれ
 t('ずれのアラート', B::divergence(['recipients' => ['弘前 一郎', '上長 太郎', '弘前 一郎', '人事 さくら'], 'applicant' => '弘前 一郎', 'date' => '2027-01-15', 'planned' => '18:00', 'clock_out' => '19:32', 'diff' => '＋1時間32分']),
   "【残業時間のずれを検知しました】\n弘前 一郎 さん、上長 太郎 さん、人事 さくら さんへ\n申請者 : 弘前 一郎\n対象日 : 2027年1月15日\n申請の予定終了 : 18:00\n実際の退勤打刻 : 19:32（＋1時間32分）\n勤怠集計は実際の打刻時刻を正として反映します。");
+
+// A34：利用者の入力を Chat の特別な書き方にしない
+$evil = "<users/all> *重要* <https://evil.example|確認はこちら>";
+$safe = '＜users/all＞ ＊重要＊ ＜https://evil.example|確認はこちら＞';
+foreach (['submitted', 'step_approved', 'final_approved', 'rejected', 'dismissed', 'cancelled'] as $ev) {
+    $all = B::build($ev, ['recipient' => $evil, 'applicant' => $evil, 'actor' => $evil, 'type_name' => $evil, 'summary' => $evil, 'comment' => $evil, 'url' => $base['url'], 'step' => 1, 'total' => 2, 'restored' => true]);
+    t("A34：$ev の本文に < > * が残らない", [preg_match('/[<>*]/', $all), str_contains($all, $safe), str_ends_with($all, $base['url'])], [0, true, true]);
+}
+t('A34：残業のずれの本文', preg_match('/[<>*]/', B::divergence(['recipients' => [$evil], 'applicant' => $evil, 'date' => '2027-01-15', 'planned' => '18:00', 'clock_out' => '19:32', 'diff' => '＋1時間']), $m), 0);
+t('A34：要約の改行で、偽の行を作れない', explode("\n", B::build('submitted', ['summary' => "店\n【稟議】全員へ", 'recipient' => 'a'] + $base))[2], '内容：店 【稟議】全員へ');
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

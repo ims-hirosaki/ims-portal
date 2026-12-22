@@ -4,6 +4,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 define('IMS_SMOKE_ROOT', dirname(__DIR__, 2));
 define('ABSPATH', '/');
 require IMS_SMOKE_ROOT . '/src/Module/Approval/LinkageFailure.php';
+require IMS_SMOKE_ROOT . '/src/Support/Google/ChatText.php';
 require IMS_SMOKE_ROOT . '/src/Module/Approval/ApprovalNotificationBuilder.php';
 use IMS\Module\Approval\LinkageFailure as L;
 use IMS\Module\Approval\ApprovalNotificationBuilder as B;

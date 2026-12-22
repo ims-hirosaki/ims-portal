@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace IMS\Module\Approval;
 
+use IMS\Support\Google\ChatText;
+
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -14,6 +16,8 @@ if (!defined('ABSPATH')) {
  * Chat の Webhook はルームへの投稿で、個人宛てには送れない。そのため本文の1行目に「○○ さんへ」と宛先を書く。
  * ルームの全員が読むので、本文には申請の理由などの自由記述は載せない（種類・対象日などの要約と URL だけ）。
  * 差し戻し・却下のコメントは、§4.3 のとおり載せる（長いものは切り詰める）。
+ *
+ * 利用者が入力した文字（名前・要約・コメントなど）は、全員の呼び出しなど Chat の特別な書き方にならないよう ChatText を通す（A34）。
  *
  * 管理者取消（5l-3）は申請者へ、取消の理由つきで送る。
  * 残業時間のずれ（5n-2）は divergence()。申請者と承認者全員の名前を1行目に並べて、1回だけ送る
@@ -38,6 +42,7 @@ final class ApprovalNotificationBuilder
      */
     public static function build(string $event, array $d): string
     {
+        $d     = self::escape_lines($d, ['recipient', 'applicant', 'type_name', 'summary', 'actor']);
         $what  = $d['type_name'] . ($d['summary'] !== '' ? "（{$d['summary']}）" : '');
         $actor = (string) ($d['actor'] ?? '');
         $step  = isset($d['step'], $d['total']) ? "ステップ {$d['step']}/{$d['total']}" : '';
@@ -107,6 +112,8 @@ final class ApprovalNotificationBuilder
      */
     public static function divergence(array $d): string
     {
+        $d    = self::escape_lines($d, ['applicant']);
+        $d['recipients'] = array_map([ChatText::class, 'line'], $d['recipients']);
         $date = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d['date'], $m) === 1 ? "{$m[1]}年" . (int) $m[2] . '月' . (int) $m[3] . '日' : $d['date'];
         $to   = array_values(array_unique(array_filter($d['recipients'], static fn(string $n): bool => $n !== '')));
         return implode("\n", array_filter([
@@ -128,6 +135,7 @@ final class ApprovalNotificationBuilder
      */
     public static function linkage_failed(array $d): string
     {
+        $d      = self::escape_lines($d, ['applicant', 'type_name', 'actor', 'error']);
         $cancel = $d['operation'] === LinkageFailure::CANCEL;
         return implode("\n", [
             '【稟議】人事管理担当者・システム管理者の方へ：' . ($cancel ? '取消の巻き戻しに失敗しました' : '決裁の連動に失敗しました'),
@@ -143,9 +151,23 @@ final class ApprovalNotificationBuilder
         ]);
     }
 
+    /**
+     * @param array<string, mixed> $d
+     * @param string[] $keys 1行で出す、利用者が入力した項目
+     */
+    private static function escape_lines(array $d, array $keys): array
+    {
+        foreach ($keys as $k) {
+            if (isset($d[$k])) {
+                $d[$k] = ChatText::line((string) $d[$k]);
+            }
+        }
+        return $d;
+    }
+
     private static function comment(?string $comment, string $label = 'コメント'): string
     {
-        $comment = trim((string) $comment);
+        $comment = trim(ChatText::escape((string) $comment));
         if ($comment === '') {
             return '';
         }

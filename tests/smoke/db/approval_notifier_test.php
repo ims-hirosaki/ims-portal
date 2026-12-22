@@ -52,6 +52,7 @@ mysqli_report(MYSQLI_REPORT_OFF);
 class NotifyTestWpdb extends MiniWpdb { public $insert_id = 0; function insert($t, $d) { $r = parent::insert($t, $d); $this->insert_id = (int) $this->get_var('SELECT LAST_INSERT_ID()'); return $r; } }
 $wpdb = new NotifyTestWpdb;
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
+require IMS_SMOKE_ROOT . '/src/Support/Google/ChatText.php';
 require IMS_SMOKE_ROOT . '/src/Support/Google/ChatRetryTarget.php';
 require IMS_SMOKE_ROOT . '/src/Module/Approval/LinkageFailure.php';
 require IMS_SMOKE_ROOT . '/src/Module/Attendance/HourlyLeaveRule.php';
@@ -122,6 +123,11 @@ t('再提出 → 第1ステップの承認者に「再提出」', explode("\n", 
 S::decide(20, $id2, 'dismiss', '重複です', 1);
 $s = sent()[0][1];
 t('却下 → 申請者・コメント', [head($s), str_contains($s, 'コメント：重複です')], ['【稟議】弘前 一郎 さんへ：却下', true]);
+
+// A34：コメントに書かれた全員の呼び出しは、ただの文字として送る
+$id4 = S::submit(10, $ids['late_early'], $le, null)['id']; sent();
+S::decide(20, $id4, 'reject', '<users/all> 直してください', 1);
+t('A34：コメントの <users/all> は呼び出しにならない', str_contains(sent()[0][1], 'コメント：＜users/all＞ 直してください'), true);
 
 // 取り下げ・下書きでは送らない
 $id3 = S::submit(10, $ids['paid_leave'], $leave, null)['id']; sent();
