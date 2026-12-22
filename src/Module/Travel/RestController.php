@@ -30,6 +30,7 @@ final class RestController
         'not_found'    => 404,
         'month_locked' => 403,
         'forbidden'    => 403,
+        'busy'         => 409,
         'db_error'     => 500,
     ];
 
