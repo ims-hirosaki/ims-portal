@@ -68,6 +68,7 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `approval_history_presenter_test.php` | 5g 申請履歴の表示（`ApprovalHistoryPresenter`）：要約・入力内容・承認ルートの進み具合・ログの表示名（再提出）・件数バッジ・5m-1 経費精算の要約と領収書の行 |
 | `approval_review_calculator_test.php` | 5h 承認者向け画面の判定（`ApprovalReviewCalculator`）：承認待ちの絞り込み・詳細を見てよい人・承認後に誰へ回るか |
 | `approval_notification_test.php` | 5i 通知の判定（`ApprovalNotifySettings`・`ApprovalNotificationBuilder`）：通知先の選び方・URL の検証・保存内容・本文（5l-3 管理者取消を含む）。5ab-9 利用者の入力が Chat の特別な書き方にならない（A34） |
+| `monthly_submissions_scope_test.php` | 5ab-10 月次提出状況の一覧に出す社員の範囲（承認者は担当する社員と本人だけ、人事以上は全員。A35） |
 | `chat_text_test.php` | 5ab-9 利用者の入力を Google Chat の特別な書き方にしない置き換え（`ChatText`。A34） |
 | `db/approval_draft_test.php` | 5f-1 下書きの保存・更新・削除（実DB。`ApprovalService`・`ApprovalRepository`）：本人だけ・下書きだけ・システムの記録は消さない・紐付けられる出張申請 |
 | `db/approval_submit_test.php` | 5f-2 提出（5g で提出ログ）（実DB。`ApprovalService::submit`・`ApprovalRepository::submit`）：必須チェック・提出時点の承認者の固定・本人のステップは飛ばす・下書きだけ・本人だけ・失敗時は何も残さない |

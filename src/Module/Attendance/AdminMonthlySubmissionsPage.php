@@ -15,14 +15,15 @@ if (!defined('ABSPATH')) {
 /**
  * 「社員管理 > 月次提出状況」wp-admin画面（03_attendance_management.md §4.3 の簡略版。3f-4c）。
  *
- * 全社員の指定年月の提出ステータスを一覧表示し、チェック承認・最終承認・差し戻しを
+ * 閲覧できる社員の指定年月の提出ステータスを一覧表示し、チェック承認・最終承認・差し戻しを
  * その場で行える最小実装。要件定義書§4.2のうち事業別色分けの監査用グリッド・PDF出力は
  * 未実装。弥生給与計算CSVのダウンロード（確定済みの社員分）は3i-2で追加した。
  *
  * 承認・差し戻しの権限判定・自己承認禁止・ステータス遷移の妥当性チェックは
  * すべて MonthlySummaryService に委譲し、ここでは行わない（AdminBusinessesPage と同方針）。
  *
- * 権限：一覧の閲覧は ims_approve（approver以上）。承認・差し戻しボタンの表示は
+ * 権限：画面は ims_approve（approver以上）。一覧に出す社員は visible_employees() で絞る
+ * （approverは担当する社員と本人のみ、hr_admin以上は全員。勤務表の確認と同じ判定。修正管理表 A35）。承認・差し戻しボタンの表示は
  * 行ごとに MonthlySummaryService::can_check_approve() / can_final_approve() で判定し、
  * 担当外・権限外の社員には操作ボタンを出さない（サーバー側の判定が最終防衛）。
  */
@@ -182,8 +183,8 @@ final class AdminMonthlySubmissionsPage
         self::guard();
 
         $year_month = self::resolve_month();
-        $employees  = EmployeeRepository::list_employees();
         $actor_id   = get_current_user_id();
+        $employees  = self::visible_employees(EmployeeRepository::list_employees(), $actor_id);
         // 確認者の印（5x-2）：直せるのは人事管理担当者以上なので、その人にだけ出す
         $approver_notes = MonthlySummaryService::can_final_approve() ? self::approver_notes($employees) : [];
         ?>
@@ -192,6 +193,9 @@ final class AdminMonthlySubmissionsPage
             <p class="ims-note">
                 各社員の月次勤務表の提出・承認状況を確認できます。チェック承認は担当のチェック者、
                 最終承認は人事管理担当者以上が行えます。自分自身の月度は承認できません。
+                <?php if (!MonthlySummaryService::can_final_approve()) : ?>
+                    <br>表示されるのは、あなたが確認者になっている社員と、あなた自身です。
+                <?php endif; ?>
             </p>
             <?php self::render_notice(); ?>
             <?php if ($approver_notes !== []) : ?>
@@ -228,9 +232,7 @@ final class AdminMonthlySubmissionsPage
                             <td><?php echo esc_html($code !== '' ? $code : '—'); ?></td>
                             <td>
                                 <strong><?php echo esc_html($u->display_name); ?></strong>
-                                <?php if (MonthlySummaryService::can_view_month($actor_id, $target_id)) : ?>
-                                    <br><a href="<?php echo esc_url(AdminAttendanceGridPage::url($target_id, $year_month)); ?>">勤務表を見る</a>
-                                <?php endif; ?>
+                                <br><a href="<?php echo esc_url(AdminAttendanceGridPage::url($target_id, $year_month)); ?>">勤務表を見る</a>
                             </td>
                             <td><?php self::render_approver_cell($target_id, $approver_notes[$target_id] ?? null); ?></td>
                             <td>
@@ -246,6 +248,20 @@ final class AdminMonthlySubmissionsPage
             </table>
         </div>
         <?php
+    }
+
+    /**
+     * 一覧に出してよい社員だけに絞る（§3.4「閲覧」。修正管理表 A35）。提出状況と差し戻し理由も、勤務表と同じ範囲にする。
+     *
+     * @param array<int, \WP_User> $employees
+     * @return array<int, \WP_User>
+     */
+    public static function visible_employees(array $employees, int $actor_id): array
+    {
+        return array_values(array_filter(
+            $employees,
+            static fn(\WP_User $u): bool => MonthlySummaryService::can_view_month($actor_id, (int) $u->ID)
+        ));
     }
 
     /**
