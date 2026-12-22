@@ -62,8 +62,13 @@ final class CommuteService
         }
     }
 
-    /** 1日分を同期する。 */
+    /** 1日分を同期する。同じ社員・同じ日の処理が重なっても2件作らないよう、1つずつ行う（5ab-2）。 */
     public static function sync_day(int $user_id, string $work_date): string
+    {
+        return CommuteDayLock::run($user_id, $work_date, static fn (): string => self::sync_day_locked($user_id, $work_date), self::RESULT_FAILED);
+    }
+
+    private static function sync_day_locked(int $user_id, string $work_date): string
     {
         $year_month = SalaryCycleSettings::year_month_for_date($work_date);
         if (!MonthlySummaryService::is_editable($user_id, $year_month)) {

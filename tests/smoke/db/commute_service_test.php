@@ -158,5 +158,18 @@ $punch(1,'2027-05-10'); $punch(1,'2027-06-10');
 C::sync_day(1,'2027-06-10'); C::sync_day(1,'2027-05-10'); // 予約の後から、前の月の分を作り足しても
 t('予約より前の月度は前の単価（24km×27）', [$rows(1,'2027-05-10')[0]['unit_price'],$rows(1,'2027-05-10')[0]['amount']], ['27.00','648']);
 t('予約の月度からは予約の単価（24km×31）', [$rows(1,'2027-06-10')[0]['unit_price'],$rows(1,'2027-06-10')[0]['amount']], ['31.00','744']);
+// 5ab-2 同じ社員・同じ日の処理は1つずつ（A25）。別の接続が排他を持っている間は作らない
+$other=new \MiniWpdb; $L=\IMS\Module\Travel\CommuteDayLock::name(1,'2026-12-01');
+$punch(1,'2026-12-01'); $punch(1,'2026-12-02');
+$other->get_var("SELECT GET_LOCK('$L',0)");
+t('ほかの処理の間は作らない', [C::sync_day(1,'2026-12-01'),count($rows(1,'2026-12-01'))], ['failed',0]);
+t('別の日は待たずに作れる', C::sync_day(1,'2026-12-02'), 'created');
+$id2=(int)$rows(1,'2026-12-02')[0]['id']; $L2=\IMS\Module\Travel\CommuteDayLock::name(1,'2026-12-02');
+$other->get_var("SELECT GET_LOCK('$L2',0)");
+t('ほかの処理の間は分割もしない', [\IMS\Module\Travel\CommuteEditService::split(1,$id2)->get_error_code(),count($rows(1,'2026-12-02'))], ['busy',1]);
+$other->get_var("SELECT RELEASE_LOCK('$L')"); $other->get_var("SELECT RELEASE_LOCK('$L2')");
+t('終われば作れる・分けられる', [C::sync_day(1,'2026-12-01'),\IMS\Module\Travel\CommuteEditService::split(1,$id2),count($rows(1,'2026-12-02'))], ['created',true,2]);
+t('終わったら排他を手放す', [$other->get_var("SELECT IS_FREE_LOCK('$L')"),$other->get_var("SELECT IS_FREE_LOCK('$L2')")], ['1','1']);
+t('ロック名は64文字以内', strlen(\IMS\Module\Travel\CommuteDayLock::name(PHP_INT_MAX,'2026-12-01'))<=64, true);
 echo $f?"FAILED $f\n":"ALL PASS\n"; exit($f?1:0);
 }

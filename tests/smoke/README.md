@@ -38,7 +38,7 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `gasoline_price_calculator_test.php` | 4c ガソリン単価変更の入力チェックと再計算の計画（`GasolinePriceCalculator`） |
 | `db/gasoline_price_test.php` | 4c 一括再計算（実DB）：確定月は不変・履歴の追記・失敗時は全体ロールバック |
 | `commute_planner_test.php` | 4d 通勤費の自動生成の判定（`CommutePlanner`） |
-| `db/commute_service_test.php` | 4d 通勤費の自動生成（実DB）：作成・べき等・勤怠フラグ連動・提出後ロック・編集を上書きしない |
+| `db/commute_service_test.php` | 4d 通勤費の自動生成（実DB）：作成・べき等・勤怠フラグ連動・提出後ロック・編集を上書きしない・5ab-2 同じ社員×日の処理は1つずつ（A25） |
 | `travel_tab_calculator_test.php` | 4e 交通費タブの表示データ（`TravelTabCalculator`）。5y-17 事業未設定の日数で0円の日を数えない（A45） |
 | `db/travel_tab_view_test.php` | 4e 交通費タブの描画（実DB）：行・事業の色・未設定の警告・0円ラベル・集計・提出済みは作り足さない |
 | `commute_edit_test.php` | 4f 事業のサジェストと通勤レコード編集の入力チェック（`BusinessSuggester`・`CommuteEditCalculator`） |

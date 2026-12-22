@@ -16,6 +16,7 @@ if (!defined('ABSPATH')) {
  * スタッフによる通勤レコードの編集（事業の選択・往復/片道の変更）と、事業の自動設定。
  *
  * ・編集できるのは本人の通勤レコードだけ。提出済み以降の月度は編集できない（§3.5。確定後は完全ロック）。
+ * ・変更・分割・統合は、自動生成（CommuteService）と重ならないよう、社員×日付ごとに1つずつ行う（CommuteDayLock。5ab-2）。
  * ・事業の自動設定は、その日の事業別時間が1事業だけで、まだ事業が未設定のときに限る（§3.1）。
  */
 final class CommuteEditService
@@ -24,6 +25,12 @@ final class CommuteEditService
      * @return array<string, mixed>|\WP_Error 成功時は更新後のレコード
      */
     public static function update(int $user_id, int $expense_id, ?int $business_id, ?string $commute_type)
+    {
+        return self::with_day_lock($user_id, $expense_id, static fn () => self::update_locked($user_id, $expense_id, $business_id, $commute_type));
+    }
+
+    /** @return array<string, mixed>|\WP_Error */
+    private static function update_locked(int $user_id, int $expense_id, ?int $business_id, ?string $commute_type)
     {
         $record = ExpenseRepository::find_by_id($expense_id, $user_id);
         if ($record === null || $record['expense_type'] !== 'commute') {
@@ -57,6 +64,12 @@ final class CommuteEditService
      * @return true|\WP_Error
      */
     public static function split(int $user_id, int $expense_id)
+    {
+        return self::with_day_lock($user_id, $expense_id, static fn () => self::split_locked($user_id, $expense_id));
+    }
+
+    /** @return true|\WP_Error */
+    private static function split_locked(int $user_id, int $expense_id)
     {
         global $wpdb;
 
@@ -113,6 +126,12 @@ final class CommuteEditService
      */
     public static function merge(int $user_id, int $expense_id)
     {
+        return self::with_day_lock($user_id, $expense_id, static fn () => self::merge_locked($user_id, $expense_id));
+    }
+
+    /** @return true|\WP_Error */
+    private static function merge_locked(int $user_id, int $expense_id)
+    {
         global $wpdb;
 
         $record = ExpenseRepository::find_by_id($expense_id, $user_id);
@@ -150,6 +169,21 @@ final class CommuteEditService
         }
         $wpdb->query('COMMIT');
         return true;
+    }
+
+    /**
+     * 対象の通勤レコードの日の排他を取って $fn を実行する。$fn はレコードを読み直してから判断する。
+     *
+     * @return mixed|\WP_Error
+     */
+    private static function with_day_lock(int $user_id, int $expense_id, callable $fn)
+    {
+        $record = ExpenseRepository::find_by_id($expense_id, $user_id);
+        if ($record === null) {
+            return new \WP_Error('not_found', '対象の交通費が見つかりません。');
+        }
+        return CommuteDayLock::run($user_id, (string) $record['work_date'], $fn, null)
+            ?? new \WP_Error('busy', 'ほかの処理と重なったため、保存できませんでした。少し待ってから、もう一度お試しください。');
     }
 
     /** 提出済み以降の月度なら編集できないエラーを返す（編集できるなら null）。 */

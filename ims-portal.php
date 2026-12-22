@@ -3,7 +3,7 @@
  * Plugin Name:       IMS Hirosaki Portal
  * Plugin URI:        https://portal-site.labs-ims.com/
  * Description:       IMS Hirosaki 社内業務システム（グループウェア）。ユーザー管理・打刻・勤怠・交通費・稟議・Google Workspace 連携を統合するポータル基盤プラグイン。
- * Version: 0.10.86-phase5ab1
+ * Version: 0.10.87-phase5ab2
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            IMS Hirosaki
@@ -25,7 +25,7 @@ if (!defined('ABSPATH')) {
 }
 
 // ── 定数 ──────────────────────────────────────────────
-define( 'IMS_PORTAL_VERSION', '0.10.86-phase5ab1' ); // 5ab-1：同じ日の有給を二重に申請できないようにする（05 §4.1。A26）
+define( 'IMS_PORTAL_VERSION', '0.10.87-phase5ab2' ); // 5ab-2：同じ日の通勤費が二重に作られないよう、社員×日付ごとに1つずつ処理する（04 §7.1。A25）
 define('IMS_PORTAL_DB_VERSION', 20); // スキーマ変更時にインクリメントする（08 §5.2）。v19→v20: 09モジュールに wp_ims_paid_leave_grants（有給の付与の記録）を新規追加（新規テーブルのためdbDeltaで反映される）。v18→v19: wp_user_allowances・wp_salary_history に voided_at・voided_by（履歴の取り消し）を列追加（既存テーブルへの列追加。dbDeltaで反映される）。v17→v18: 05モジュールに wp_expense_claims（経費精算・出張手当の事業別集計）を新規追加（新規テーブルのためdbDeltaで反映される）。v16→v17: wp_daily_attendance に overtime_approved・overtime_approved_minutes（05 の残業申請の決裁完了）を列追加（既存テーブルへの列追加。dbDeltaで反映される）。v15→v16: wp_approval_logs.action に 'submitted'（提出・再提出）を追加（既存列の型変更。dbDeltaで反映される）。v14→v15: 05モジュールに wp_approval_types・wp_approval_routes・wp_approvals・wp_approval_meta・wp_approval_logs を新規追加（新規テーブルのためdbDeltaで反映される）。v13→v14: wp_monthly_summary に snapshot_travel（04の事業別集計のスナップショット）、wp_travel_expenses に commute_leg（往路・復路の区別）を列追加（既存テーブルへの列追加。dbDeltaで反映される）。v12→v13: 04モジュールに wp_travel_expenses・wp_gasoline_price_history を新規追加（新規テーブルのためdbDeltaで反映される）。v11→v12: 03モジュールに wp_monthly_confirmation_cancellations（確定の取り消し記録）を新規追加（新規テーブルのためdbDeltaで反映される）
 define('IMS_PORTAL_FILE', __FILE__);
 define('IMS_PORTAL_DIR', plugin_dir_path(__FILE__));
