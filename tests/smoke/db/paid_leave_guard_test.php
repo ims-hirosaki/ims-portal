@@ -90,6 +90,20 @@ t('差し戻し中の有給がある月度も提出できない', str_contains(G
 t('決裁済み・下書き・取り下げ・他人の申請だけの月度は提出できる', G::filter_monthly_submit(null, 10, '2026-11'), null);
 t('先のチェックのエラーはそのまま（勤怠）', G::filter_monthly_submit($prev, 10, '2026-12'), $prev);
 
+// ── 有給の二重申請（5ab-1・A26） ──
+$apply = static function (int $u, string $s, string $e, ?int $id = null): ?string {
+  $x = G::filter_approval_submit(null, $u, 'paid_leave', ['leave_type' => 'half_am', 'leave_start_date' => $s, 'leave_end_date' => $e], $id);
+  return $x === null ? null : $x->get_error_data()['errors']['leave_start_date'];
+};
+t('審査中の有給と重なると提出できない', str_contains((string) $apply(10, '2026-12-25', '2026-12-26'), "申請番号{$p}（12月24日（木）〜12月25日（金）・審査中）"), true);
+t('差し戻し中の有給と重なると提出できない', str_contains((string) $apply(10, '2027-01-05', '2027-01-05'), '差し戻し中'), true);
+t('決裁済みの有給と重なると提出できない', str_contains((string) $apply(10, '2026-11-10', '2026-11-10'), '決裁済み'), true);
+t('差し戻しの申請自身の再提出はできる', $apply(10, '2027-01-05', '2027-01-06', $r), null);
+t('再提出でも、ほかの申請と重なればできない', str_contains((string) $apply(10, '2026-12-24', '2026-12-24', $r), "申請番号{$p}（"), true);
+t('下書き・取り下げ・出張・残業・遅刻早退とは重なってよい', [$apply(10, '2026-11-11', '2026-11-11'), $apply(10, '2026-11-12', '2026-11-12'), $apply(10, '2026-11-13', '2026-11-13'), $apply(10, '2027-02-03', '2027-02-03'), $apply(10, '2027-03-04', '2027-03-04')], [null, null, null, null, null]);
+$app(10, $leave_type, 'cancelled', ['leave_start_date' => '2026-11-16', 'leave_end_date' => '2026-11-16']);
+t('取り消した有給・他の社員の有給とは重なってよい', [$apply(10, '2026-11-16', '2026-11-16'), $apply(11, '2026-12-24', '2026-12-25')], [null, null]);
+
 // ── 承認待ちの詳細画面の注意 ──
 t('問題が無ければ注意なし', G::review_notes(10, 'paid_leave', $leave), []);
 $wpdb->insert('wp_daily_attendance', ['user_id' => 10, 'work_date' => '2026-12-24', 'attendance_flag' => 'none', 'scheduled_minutes' => 480]);
