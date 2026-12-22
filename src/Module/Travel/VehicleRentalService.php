@@ -6,7 +6,6 @@ namespace IMS\Module\Travel;
 
 use IMS\Module\Attendance\MonthlySummaryService;
 use IMS\Module\Attendance\SalaryCycleSettings;
-use IMS\Support\UserRepository;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -106,7 +105,7 @@ final class VehicleRentalService
         if (!self::is_date($date)) {
             return '0.00';
         }
-        return CommutePlanner::resolve_unit_price(UserRepository::get_travel_unit_price($user_id), GasolinePriceService::price_for_date($date));
+        return TravelConditionService::unit_price($user_id, $date);
     }
 
     private static function is_date(string $date): bool

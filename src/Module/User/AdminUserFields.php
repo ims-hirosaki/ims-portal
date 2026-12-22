@@ -300,9 +300,48 @@ final class AdminUserFields
                                value="<?php echo esc_attr($commute); ?>" class="small-text"> km
                         <p class="description">直行直帰対応のため片道距離で管理します。</p></td>
                 </tr>
+                <tr>
+                    <th><label for="ims_travel_condition_from">単価・距離を使い始める日</label></th>
+                    <td><input type="date" id="ims_travel_condition_from" name="ims_travel_condition_from" value="">
+                        <p class="description">
+                            交通費単価か通勤片道距離を変えるときに入れます。この日以降の交通費を計算し直し、それより前の日は変えません（提出済み・確定済みの月も変わりません）。<br>
+                            空欄のときは今日からになります。通勤片道距離を初めて登録するときに空欄にすると、提出前の日にもさかのぼって使います。
+                        </p>
+                        <?php self::render_travel_condition_history($uid); ?></td>
+                </tr>
                 <?php self::render_allowances_row($uid, $today); ?>
             </table>
         </div>
+        <?php
+    }
+
+    /** 交通費単価・通勤片道距離の変更履歴（A12）。 */
+    private static function render_travel_condition_history(int $uid): void
+    {
+        $rows = TravelConditionRepository::rows($uid);
+        if ($rows === []) {
+            return;
+        }
+        ?>
+        <details>
+            <summary>これまでの変更</summary>
+            <table class="ims-comp-table widefat striped">
+                <thead><tr><th>使い始める日</th><th>交通費単価</th><th>通勤片道距離</th><th>登録した日時</th><th>登録した人</th></tr></thead>
+                <tbody>
+                    <?php foreach ($rows as $r) :
+                        $by = get_userdata((int) $r['created_by']);
+                        ?>
+                        <tr>
+                            <td><?php echo esc_html((string) $r['apply_from'] === TravelConditionCalculator::BEGINNING ? 'はじめから' : (string) $r['apply_from']); ?></td>
+                            <td><?php echo (float) $r['unit_price'] > 0 ? esc_html((string) $r['unit_price']) . ' 円/km' : '個別の単価なし'; ?></td>
+                            <td><?php echo (float) $r['one_way_km'] > 0 ? esc_html((string) $r['one_way_km']) . ' km' : '未登録'; ?></td>
+                            <td><?php echo esc_html((string) $r['created_at']); ?></td>
+                            <td><?php echo esc_html($by ? (string) $by->display_name : '—'); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </details>
         <?php
     }
 
@@ -520,6 +559,10 @@ final class AdminUserFields
         // 基本給・手当の変更（5v-2）：金額と適用開始日の両方が要る。正しくない入力は保存されない
         // （EmployeeRepository::save_sensitive が同じ判定で飛ばす）ので、ここで理由を出す。
         if (current_user_can(self::CAP_SENSITIVE)) {
+            $from = sanitize_text_field(wp_unslash((string) ($_POST['ims_travel_condition_from'] ?? '')));
+            if ($from !== '' && !CompensationHistoryCalculator::is_valid_date($from)) {
+                $errors->add('ims_travel_condition_from', '<strong>エラー</strong>：単価・距離を使い始める日の形が正しくありません。');
+            }
             foreach (self::compensation_errors() as $message) {
                 $errors->add('ims_compensation', '<strong>エラー</strong>：' . esc_html($message));
             }
@@ -671,6 +714,7 @@ final class AdminUserFields
                 'base_salary_note'            => sanitize_text_field(wp_unslash($_POST['ims_base_salary_note'] ?? '')),
                 'travel_unit_price'           => $_POST['ims_travel_unit_price'] ?? 0,
                 'commute_one_way_km'          => $_POST['ims_commute_one_way_km'] ?? 0,
+                'travel_condition_from'       => sanitize_text_field(wp_unslash((string) ($_POST['ims_travel_condition_from'] ?? ''))),
                 'allowance_amount'            => isset($_POST['ims_allowance_amount']) && is_array($_POST['ims_allowance_amount']) ? wp_unslash($_POST['ims_allowance_amount']) : [],
                 'allowance_date'              => isset($_POST['ims_allowance_date']) && is_array($_POST['ims_allowance_date']) ? wp_unslash($_POST['ims_allowance_date']) : [],
             ], get_current_user_id());

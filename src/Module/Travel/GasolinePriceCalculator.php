@@ -124,7 +124,7 @@ final class GasolinePriceCalculator
      * @param array<int, array<string, mixed>> $rows       id・user_id・work_date・expense_type・commute_type・distance_km・is_round_trip・is_zero_suppressed
      * @param array<string, true>              $confirmed  確定済みの月度（キーは "社員ID|YYYY-MM"）
      * @param callable(string): string         $label_for  勤務日 → 月度ラベル 'YYYY-MM'
-     * @param array<int, true>                 $individual_users 社員個別の単価を持つ社員ID
+     * @param array<int|string, true>          $individual_users 社員個別の単価を持つ社員ID。日ごとに違うときは "社員ID|YYYY-MM-DD"
      * @param string|null                      $until      この月度以降は対象外（next_apply_from() の結果。null なら上限なし）
      * @return array{updates: array<int, array{id:int, unit_price:string, amount:int}>, months: string[], users: int, skipped_confirmed: int, skipped_individual: int, individual_users: int, until: ?string}
      */
@@ -148,7 +148,7 @@ final class GasolinePriceCalculator
                 $skipped++;
                 continue;
             }
-            if (isset($individual_users[$user_id])) {
+            if (isset($individual_users[$user_id]) || isset($individual_users[$user_id . '|' . $row['work_date']])) {
                 $skipped_individual++;
                 $skipped_users[$user_id] = true;
                 continue;

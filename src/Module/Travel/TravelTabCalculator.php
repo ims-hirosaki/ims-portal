@@ -90,7 +90,7 @@ final class TravelTabCalculator
      *
      * @param array<int, array<string, mixed>> $rows rows() の結果
      * @param array<int, array{id:int, name:string, color:string}> $businesses
-     * @return array{by_business: array<int, array{id:int, name:string, color:?string, amount:int, days:int}>, total_amount:int, total_days:int, unset_days:int}
+     * @return array{by_business: array<int, array{id:int, name:string, color:?string, amount:int, days:int}>, total_amount:int, total_days:int, unset_days:int, no_price_days:int}
      */
     public static function summary(array $rows, array $businesses): array
     {
@@ -98,6 +98,7 @@ final class TravelTabCalculator
         $total = 0;
         $dates = [];      // 日数は重複しない日で数える（往路・復路に分けた日を2日と数えない）
         $unset_dates = [];
+        $no_price    = []; // 単価が無くて0円の日（A12）
         $seen  = [];
         foreach ($rows as $row) {
             if ($row['record'] === null) {
@@ -113,6 +114,9 @@ final class TravelTabCalculator
             // 0円処理の日（有給など）は提出チェック（SubmitCheck::unset_dates）と同じく数えない（修正管理表 A45）
             if ($key === 0 && empty($row['is_zero'])) {
                 $unset_dates[$row['date']] = true;
+            }
+            if (empty($row['is_zero']) && isset($row['record']['unit_price']) && (float) $row['record']['unit_price'] <= 0 && (float) $row['record']['distance_km'] > 0) {
+                $no_price[$row['date']] = true;
             }
             $total += (int) $row['amount'];
             $dates[$row['date']] = true;
@@ -134,7 +138,7 @@ final class TravelTabCalculator
             $by[0] = ['id' => 0, 'name' => '未設定', 'color' => null] + $acc[0];
         }
 
-        return ['by_business' => $by, 'total_amount' => $total, 'total_days' => $days, 'unset_days' => count($unset_dates)];
+        return ['by_business' => $by, 'total_amount' => $total, 'total_days' => $days, 'unset_days' => count($unset_dates), 'no_price_days' => count($no_price)];
     }
 
     public static function weekday_label(int $weekday): string

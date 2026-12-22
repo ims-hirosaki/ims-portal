@@ -6,8 +6,9 @@ namespace IMS\Module\Travel;
 
 use IMS\Module\Attendance\PayPeriodCalculator;
 use IMS\Module\Attendance\SalaryCycleSettings;
+use IMS\Module\User\TravelConditionCalculator;
+use IMS\Module\User\TravelConditionRepository;
 use IMS\Support\Capabilities;
-use IMS\Support\UserRepository;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -183,10 +184,15 @@ final class GasolinePriceService
         }
 
         // 社員個別の交通費単価（01）を持つ社員は、組織共通単価の変更の対象にしない
+        // （途中から個別単価になった社員は、個別単価を使う日だけを対象外にする。A12）
         $individual = [];
-        foreach (array_unique(array_map(static fn(array $r): int => (int) $r['user_id'], $rows)) as $uid) {
-            if (UserRepository::get_travel_unit_price($uid) > 0) {
-                $individual[$uid] = true;
+        $conditions = [];
+        foreach ($rows as $r) {
+            $uid  = (int) $r['user_id'];
+            $date = (string) $r['work_date'];
+            $conditions[$uid] ??= [TravelConditionRepository::rows($uid), TravelConditionRepository::current($uid)];
+            if (TravelConditionCalculator::for_date($conditions[$uid][0], $conditions[$uid][1], $date)['unit_price'] > 0) {
+                $individual[$uid . '|' . $date] = true;
             }
         }
 

@@ -6,7 +6,7 @@ define('IMS_SMOKE_ROOT', dirname(__DIR__, 3));
 }
 namespace IMS\Support {
   final class Capabilities { public static $ok=true; public static function can_manage_masters(): bool { return self::$ok; } }
-  final class UserRepository { public static $price=[]; public static function get_travel_unit_price(int $u): float { return self::$price[$u] ?? 0.0; } }
+  final class UserRepository { public static $price=[]; public static function get_travel_unit_price(int $u): float { return self::$price[$u] ?? 0.0; } public static function get_commute_one_way_km(int $u): float { return 0.0; } }
 }
 namespace {
 // 4c ガソリン単価の一括再計算（実DB）：確定月は不変・履歴の追記・失敗時は全体ロールバック
@@ -16,6 +16,7 @@ class WP_Error { public $code; public $msg; function __construct($c,$m,$d=null){
 $OPT=['ims_salary_cycle_settings'=>[]]; function get_option($k,$d=false){ global $OPT; return $OPT[$k]??$d; } function update_option($k,$v,$a=null){ global $OPT; $OPT[$k]=$v; }
 function current_time($f){ return '2026-10-05 10:00:00'; } function add_filter(...$a){}
 foreach (['Schema','PayPeriodCalculator','SalaryCycleSettings'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
+foreach (['TravelConditionCalculator','TravelConditionRepository'] as $c) require IMS_SMOKE_ROOT."/src/Module/User/$c.php"; $wpdb->query('DELETE FROM wp_ims_travel_condition_history');
 foreach (['ExpenseCalculator','CalcSettings','Schema','GasolinePriceCalculator','GasolinePriceService'] as $c) require IMS_SMOKE_ROOT."/src/Module/Travel/$c.php";
 use IMS\Module\Travel\GasolinePriceService as S;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}

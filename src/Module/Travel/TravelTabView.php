@@ -87,6 +87,9 @@ final class TravelTabView
         ?>
         <div class="tv-wrap">
             <div class="tv-main">
+                <?php if ($summary['no_price_days'] > 0) : ?>
+                    <p class="tv-warn">⚠ 交通費の単価が登録されていないため、通勤費が0円の日が<?php echo (int) $summary['no_price_days']; ?>日あります。人事担当者に、単価の登録を依頼してください。</p>
+                <?php endif; ?>
                 <?php if ($summary['unset_days'] > 0) : ?>
                     <p class="tv-warn">⚠ 事業が未設定の日が<?php echo (int) $summary['unset_days']; ?>日あります。提出までに事業を設定する必要があります<?php echo $editable ? '（下の「事業」の欄から選んでください）' : ''; ?>。</p>
                 <?php endif; ?>
