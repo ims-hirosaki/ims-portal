@@ -18,8 +18,11 @@ if (!defined('ABSPATH')) {
 final class MonthlyStatementCalculator
 {
     /**
-     * 月次集計の値。提出済み以降（submitted / checked / confirmed）は提出時に確定した total_*、
-     * 未提出・差し戻し中は今の入力内容から計算した参考値（is_final = false）。
+     * 月次集計の値。
+     * ・確定済み（confirmed）：最終承認で保存した total_*。
+     * ・提出済み・チェック済み：今の日別データから計算した値。最終承認で保存する値と同じ計算（A4）なので、
+     *   提出後に人事が打刻を直していても、承認する人が見る数字と保存される数字が一致する（5ab-4・A55）。
+     * ・未提出・差し戻し中：今の入力内容から計算した参考値（is_final = false）。
      *
      * @param array<string, mixed>|null $summary wp_monthly_summary の1行
      * @param array<string, array<string, mixed>> $days AttendanceGridService::month_data()['days']
@@ -33,7 +36,7 @@ final class MonthlyStatementCalculator
             && ($summary['total_actual_minutes'] ?? null) !== null
             && !in_array($status, MonthlySummaryCalculator::SUBMITTABLE_FROM, true);
 
-        $source = $is_final ? $summary : MonthlySummaryCalculator::aggregate($days);
+        $source = $is_final && self::is_confirmed($summary) ? $summary : MonthlySummaryCalculator::aggregate($days);
 
         return [
             'is_final'               => $is_final,

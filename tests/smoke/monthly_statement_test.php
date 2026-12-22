@@ -27,7 +27,10 @@ $days=['2026-09-01'=>['attendance_flag'=>'none','clock_in_minutes'=>540,'actual_
 $stored=['status'=>'submitted','total_work_days'=>99,'total_actual_minutes'=>1,'total_overtime_legal'=>2,'total_overtime_illegal'=>3,'total_late_night_min'=>4,'total_paid_leave_days'=>'1.5'];
 // totals
 $r=C::totals(null,$days); t('未提出：参考値', [$r['is_final'],$r['total_work_days'],$r['total_actual_minutes'],$r['total_paid_leave_days']], [false,3,1920,1.0]);
-$r=C::totals($stored,$days); t('提出済み：確定値', [$r['is_final'],$r['total_work_days'],$r['total_paid_leave_days']], [true,99,1.5]);
+foreach (['submitted'=>'提出済み','checked'=>'チェック済み'] as $st=>$label) {
+  $r=C::totals(['status'=>$st]+$stored,$days); t($label.'：今の日別から計算（最終承認で保存する値と同じ。A55）', [$r['is_final'],array_diff_key($r,['is_final'=>1])], [true,A\MonthlySummaryCalculator::aggregate($days)]);
+}
+$r=C::totals(['status'=>'confirmed']+$stored,$days); t('確定済み：保存した値', [$r['is_final'],$r['total_work_days'],$r['total_paid_leave_days']], [true,99,1.5]);
 $r=C::totals(['status'=>'rejected_by_checker']+$stored,$days); t('差し戻し中：参考値', [$r['is_final'],$r['total_work_days']], [false,3]);
 $r=C::totals(['status'=>'draft','total_actual_minutes'=>null],$days); t('draft行：参考値', $r['is_final'], false);
 t('時間休', C::hourly_leave($days), ['days'=>2,'minutes'=>180]);
