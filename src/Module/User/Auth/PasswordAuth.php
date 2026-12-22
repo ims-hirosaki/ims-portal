@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace IMS\Module\User\Auth;
 
+use IMS\Core\LoginReturn;
+
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -72,13 +74,13 @@ final class PasswordAuth
             self::fail('メールアドレスまたはパスワードが正しくありません。');
         }
 
-        wp_safe_redirect(home_url('/portal/'));
+        wp_safe_redirect(LoginReturn::destination(LoginReturn::from_request()));
         exit;
     }
 
     private static function fail(string $message): void
     {
-        wp_safe_redirect(add_query_arg('auth_error', rawurlencode($message), home_url('/portal/login/')));
+        wp_safe_redirect(LoginReturn::login_url(LoginReturn::from_request(), ['auth_error' => $message]));
         exit;
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace IMS\Module\User\Auth;
 
 use IMS\Core\Layout;
+use IMS\Core\LoginReturn;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -31,8 +32,8 @@ final class LoginPage
     {
         // ── 描画前のアクション処理（リダイレクトはここで完結させる） ──
 
-        // OAuth コールバック（Google からの復帰）
-        if (isset($_GET['code']) || isset($_GET['error'])) {
+        // OAuth コールバック（Google からの復帰）。キャンセル時の error は WordPress 本体が $_GET から消すため、state でも見分ける。
+        if (isset($_GET['code']) || isset($_GET['error']) || isset($_GET['state'])) {
             GoogleOAuth::handle_callback();
             return;
         }
@@ -46,14 +47,19 @@ final class LoginPage
             PasswordAuth::handle_login();
             return;
         }
-        // 既にログイン済みならポータルへ
+        // 既にログイン済みなら元の画面（無ければポータルのトップ）へ
+        $return_url = LoginReturn::from_request();
         if (is_user_logged_in()) {
-            wp_safe_redirect(home_url('/portal/'));
+            wp_safe_redirect(LoginReturn::destination($return_url));
             exit;
         }
 
         // ── 画面描画 ──
         $error = isset($_GET['auth_error']) ? sanitize_text_field(wp_unslash($_GET['auth_error'])) : '';
+        if ($error === '') {
+            // ログイン画面に回された理由（有効期限切れ・退職）
+            $error = LoginReturn::reason_message(sanitize_key(wp_unslash((string) ($_GET[LoginReturn::REASON_PARAM] ?? ''))));
+        }
         $google_ready = GoogleOAuth::is_configured();
 
         Layout::render_header('ログイン');
@@ -70,7 +76,7 @@ final class LoginPage
                 <?php endif; ?>
 
                 <?php if ($google_ready) : ?>
-                    <a class="ims-google-btn" href="<?php echo esc_url(GoogleOAuth::start_url()); ?>">
+                    <a class="ims-google-btn" href="<?php echo esc_url(GoogleOAuth::start_url($return_url)); ?>">
                         <span class="ims-google-mark">G</span>
                         Google アカウントでログイン
                     </a>
@@ -80,6 +86,9 @@ final class LoginPage
                 <form method="post" action="<?php echo esc_url(home_url('/portal/login/')); ?>" class="ims-login-form">
                     <?php wp_nonce_field('ims_password_login', 'ims_login_nonce'); ?>
                     <input type="hidden" name="ims_action" value="password_login">
+                    <?php if ($return_url !== '') : ?>
+                        <input type="hidden" name="<?php echo esc_attr(LoginReturn::PARAM); ?>" value="<?php echo esc_attr($return_url); ?>">
+                    <?php endif; ?>
 
                     <label class="ims-field">
                         <span>メールアドレス</span>

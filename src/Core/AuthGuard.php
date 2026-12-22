@@ -25,8 +25,6 @@ if (!defined('ABSPATH')) {
  */
 final class AuthGuard
 {
-    private const REDIRECT_PARAM = 'redirect_to';
-
     public static function init(): void
     {
         // Router::dispatch（template_redirect, 優先度10）より先に判定する
@@ -151,11 +149,14 @@ final class AuthGuard
     private static function redirect_to_login(bool $retired = false): void
     {
         $current_url = home_url(add_query_arg([], $_SERVER['REQUEST_URI'] ?? '/portal/'));
-        $args = [self::REDIRECT_PARAM => rawurlencode($current_url)];
+        $args = [];
         if ($retired) {
-            $args['reason'] = 'retired';
+            $args[LoginReturn::REASON_PARAM] = LoginReturn::RETIRED;
+        } elseif (!empty($_COOKIE[LOGGED_IN_COOKIE])) {
+            // ログインの記録（Cookie）は残っているのに未ログイン扱い＝有効期限切れ。初めて開いた人には出さない。
+            $args[LoginReturn::REASON_PARAM] = LoginReturn::TIMEOUT;
         }
-        wp_safe_redirect(add_query_arg($args, home_url('/portal/login/')));
+        wp_safe_redirect(LoginReturn::login_url($current_url, $args));
         exit;
     }
 
