@@ -18,6 +18,7 @@ if (!defined('ABSPATH')) {
  * ・法定休日を含む申請は受け付けない（所定休日は有給を使える）。
  * ・勤怠を提出済み（以降）の月度にかかる申請は受け付けない。
  * ・承認待ち（審査中・差し戻し）の有給申請がある月度は、勤怠を提出させない。
+ * ・本人の審査中・差し戻し中・決裁済みの有給申請と、対象日が1日でも重なる申請は受け付けない（5ab-1・A26）。
  * ・対象日に別の勤怠フラグがある場合は、承認者に注意を出す（差し戻して勤怠を直してもらう）。
  */
 final class PaidLeaveCheck
@@ -96,6 +97,36 @@ final class PaidLeaveCheck
             return false;
         }
         return $a_start <= $b_end && $b_start <= $a_end;
+    }
+
+    /**
+     * 有給休暇の申請を受け付けないメッセージ。対象期間が、本人のほかの有給休暇申請と1日でも重なるとき（5ab-1・A26）。
+     * 勤怠フラグは1日に1つなので、午前半休と午後半休・別の時間帯の時間休でも、同じ日なら重なりとして扱う（決裁時の扱いと同じ）。
+     *
+     * @param array<int, array{id:int|string, status:string, start_date:?string, end_date:?string}> $existing 審査中・差し戻し・決裁済みの申請（自分自身は除く）
+     */
+    public static function overlap_message(array $existing, string $start, string $end): ?string
+    {
+        $hits     = [];
+        $guidance = [];
+        foreach ($existing as $app) {
+            $from = (string) ($app['start_date'] ?? '');
+            $to   = (string) ($app['end_date'] ?? '') !== '' ? (string) $app['end_date'] : $from;
+            if (!self::overlaps($from, $to, $start, $end)) {
+                continue;
+            }
+            [$state, $advice] = match ((string) $app['status']) {
+                ApprovalStateMachine::CONFIRMED => ['決裁済み', '決裁済みの申請を変えるときは、人事担当者に取り消しを依頼してください。'],
+                ApprovalStateMachine::REJECTED  => ['差し戻し中', '差し戻し中の申請は、その申請を直して再提出するか、取り下げてください。'],
+                default                         => ['審査中', '審査中の申請を変えるときは、その申請を取り下げてから申請し直してください。'],
+            };
+            $hits[] = '申請番号' . $app['id'] . '（' . self::date_label($from) . ($to !== $from ? '〜' . self::date_label($to) : '') . '・' . $state . '）';
+            $guidance[$state] = $advice;
+        }
+        if ($hits === []) {
+            return null;
+        }
+        return '同じ日の有給休暇申請がすでにあります：' . implode('、', $hits) . '。' . implode('', $guidance);
     }
 
     /**

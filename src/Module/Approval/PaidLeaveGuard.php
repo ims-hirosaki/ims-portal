@@ -19,7 +19,8 @@ if (!defined('ABSPATH')) {
  * 有給休暇申請と勤怠の食い違いを防ぐ（05 §4.1・03 §2.4。Phase 5j-2。2026-12-17 ユーザー確認済み）。
  *
  * 判定は PaidLeaveCheck（純粋関数）。ここはデータを集めて、各処理へフックでつなぐだけ。
- * ・ims_approval_submit_check（05 の提出）… 法定休日を含む申請・勤怠を提出済みの月度の申請を受け付けない。
+ * ・ims_approval_submit_check（05 の提出）… 法定休日を含む申請・勤怠を提出済みの月度の申請・
+ *   本人のほかの有給休暇申請（審査中・差し戻し・決裁済み）と対象日が重なる申請（5ab-1）を受け付けない。
  * ・ims_monthly_summary_submit_check（03 の勤怠提出）… 決裁前の有給・残業・遅刻早退の申請がある月度は提出させない（5k で残業・遅刻早退も）。
  * ・承認待ちの詳細画面 … review_notes() で、法定休日・提出済みの月度・対象日の別の勤怠フラグを注意として出す。
  * ・ims_approval_confirm_linkage（05 の決裁完了・5j-3）… 上の3つにあたれば決裁させない。あたらなければ対象日の勤怠フラグを
@@ -93,7 +94,8 @@ final class PaidLeaveGuard
         $end   = (string) ($meta['leave_end_date'] ?? $start);
 
         $message = PaidLeaveCheck::legal_holiday_message(self::legal_dates($start, $end))
-            ?? PaidLeaveCheck::locked_month_message(self::locked_months($user_id, $start, $end));
+            ?? PaidLeaveCheck::locked_month_message(self::locked_months($user_id, $start, $end))
+            ?? PaidLeaveCheck::overlap_message(self::other_applications($user_id, $start, $end, (int) $approval_id), $start, $end);
         if ($message !== null) {
             return new \WP_Error('validation', '入力内容を確認してください。', ['errors' => ['leave_start_date' => $message]]);
         }
@@ -343,6 +345,24 @@ final class PaidLeaveGuard
     {
         $start = (string) ($input['leave_start_date'] ?? '');
         return PaidLeaveCheck::request_usages((string) ($input['leave_type'] ?? ''), $start, (string) ($input['leave_end_date'] ?? $start), (string) ($input['leave_hours'] ?? ''));
+    }
+
+    /**
+     * 本人のほかの有給休暇申請（審査中・差し戻しと、期間に重なる決裁済み）。$exclude_id（再提出する申請自身）は除く。
+     *
+     * @return array<int, array{id:int|string, status:string, start_date:?string, end_date:?string}>
+     */
+    private static function other_applications(int $user_id, string $start, string $end, int $exclude_id): array
+    {
+        $open = array_filter(
+            ApprovalRepository::open_attendance_applications_for_user($user_id),
+            static fn (array $r): bool => (string) $r['type_code'] === ApprovalTypeCatalog::PAID_LEAVE && (int) $r['id'] !== $exclude_id
+        );
+        $confirmed = array_map(
+            static fn (array $r): array => $r + ['status' => ApprovalStateMachine::CONFIRMED],
+            ApprovalRepository::confirmed_paid_leaves_for_user($user_id, $start, $end)
+        );
+        return array_merge(array_values($open), $confirmed);
     }
 
     /** @return array<int, string> */

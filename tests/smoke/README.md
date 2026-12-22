@@ -74,8 +74,8 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/approval_decide_test.php` | 5h 決裁（実DB。`ApprovalService::decide`・`ApprovalRepository::apply_decision`）：現在の承認者だけ・差し戻し／却下はコメント必須・同時操作の防止・決裁完了の連動が失敗したら全部戻す・件数 |
 | `db/approval_notifier_test.php` | 5i・5l-3 通知（実DB・送信は差し替え）：提出・承認・決裁完了・差し戻し・却下・管理者取消の宛先とルーム／未設定なら送らない／送信で例外が起きても業務処理は止めない |
 | `holiday_calendar_test.php` | 5j-1 休日の設定（`HolidayCalendar`・`HolidaySettings`）：法定休日・所定休日の判定、社員ごとの所定休日 |
-| `paid_leave_check_test.php` | 5j-2・5j-3 有給と勤怠の判定（`PaidLeaveCheck`）：法定休日・提出済みの月度・決裁前の有給・別の勤怠フラグのメッセージ、区分→勤怠フラグ、元に戻す記録、5l-2 取消の計画（決裁後の書き換えを見つける）とメッセージ、5z-9 申請→09 の取得の形（全日は毎日・半日・時間休の切り上げ） |
-| `db/paid_leave_guard_test.php` | 5j-2 有給と勤怠の食い違いの防止（実DB。`PaidLeaveGuard`）：法定休日・提出済みの月度は申請不可／決裁前の有給・残業・遅刻早退がある月度は勤怠を提出不可（5k）／承認待ち画面の注意 |
+| `paid_leave_check_test.php` | 5j-2・5j-3 有給と勤怠の判定（`PaidLeaveCheck`）：法定休日・提出済みの月度・決裁前の有給・別の勤怠フラグのメッセージ、区分→勤怠フラグ、元に戻す記録、5l-2 取消の計画（決裁後の書き換えを見つける）とメッセージ、5z-9 申請→09 の取得の形（全日は毎日・半日・時間休の切り上げ）、5ab-1 同じ日の有給の二重申請のメッセージ（A26） |
+| `db/paid_leave_guard_test.php` | 5j-2 有給と勤怠の食い違いの防止（実DB。`PaidLeaveGuard`）：法定休日・提出済みの月度は申請不可／決裁前の有給・残業・遅刻早退がある月度は勤怠を提出不可（5k）／承認待ち画面の注意／5ab-1 本人のほかの有給と重なる申請は不可（A26） |
 | `db/db_transaction_test.php` | 5j-3 入れ子にできるトランザクション（実DB。`DbTransaction`）：内側は開始・確定しない／内側の失敗で外側も戻る |
 | `db/paid_leave_linkage_test.php` | 5j-3 有給の決裁完了で勤怠に反映（実DB。`PaidLeaveGuard::filter_confirm_linkage`）：区分ごとのフラグ・全日・元に戻す記録／別のフラグ・法定休日・提出済みは決裁させない／途中の失敗で全部戻る |
 | `attendance_record_calculator_test.php` | 5k 遅刻・早退／残業の記録の計算（`AttendanceRecordCalculator`）：残業の分・同じ日の合計・メモの追記と削除・元に戻す記録・5l-2 取消で残業を引く |
