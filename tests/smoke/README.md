@@ -26,7 +26,7 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `yayoi_csv_builder_test.php` / `yayoi_csv_export_test.php` | 3i 弥生CSV |
 | `admin_attendance_grid_test.php` | 3j 勤務表の確認（権限・色分け・タブ・取り消し履歴） |
 | `attendance_print_test.php` | 3k 印刷用勤務表（事業別明細・権限） |
-| `monthly_statement_test.php` / `staff_tabs_test.php` | 3l 集計表タブ。5z-8 ほかのモジュールが足すタブ（`ims_attendance_extra_tabs`。組み込みのタブは上書きできない） |
+| `monthly_statement_test.php` / `staff_tabs_test.php` | 3l 集計表タブ。5ab-4 最終承認前の月次集計は今の日別から計算（A55）。5z-8 ほかのモジュールが足すタブ（`ims_attendance_extra_tabs`。組み込みのタブは上書きできない） |
 | `submission_reminder_test.php` / `dashboard_tile_test.php` / `tile_badge_test.php` | 3m・3p-3 タイルと未提出バッジ |
 | `confirmation_cancel_settings_test.php` / `db/confirmation_cancel_test.php` / `db/confirmation_cancel_ui_test.php` | 3n 確定の取り消し |
 | `rejection_comment_test.php` | 4al 差し戻し理由は差し戻し中だけ表示（`MonthlySummaryCalculator::visible_rejection_comment()`・`status_summary()`） |

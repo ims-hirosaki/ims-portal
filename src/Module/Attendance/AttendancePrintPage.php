@@ -141,7 +141,7 @@ final class AttendancePrintPage
         $status  = $summary !== null ? (string) $summary['status'] : MonthlySummaryCalculator::DRAFT;
         $code    = (string) get_user_meta($user->ID, 'employee_code', true);
 
-        // 月次集計：提出済みなら提出時に確定した値、未提出・差し戻し中は今の入力内容から計算した参考値。
+        // 月次集計：確定済みなら最終承認で保存した値、提出済み・チェック済みは今の日別からの計算（最終承認で保存する値と同じ）、未提出・差し戻し中は今の入力内容から計算した参考値。
         $totals     = MonthlyStatementCalculator::totals($summary, $data['days']);
         $has_totals = $totals['is_final'];
 
