@@ -128,3 +128,4 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `paid_leave_request_test.php` | 5z-9 有給休暇の申請と残日数（`LeaveRequestCalculator`。09 §6）：申請後の残り・申請中も引く・足りない分（今回の申請の分まで・有効期限切れを見込む・退職日の後）・時間休の年間上限（ちょうど上限・申請中も数える・基準日で数え直し）・申請画面の「いま申請できる残り」 |
 | `paid_leave_notice_test.php` | 5z-11 ダッシュボードのお知らせ（`LeaveNoticeCalculator`。09 §5.7）：有効期限の1か月前から期限の日まで・先の予定も使ったとして数える・使い切るなら出さない・取り消し／退職日より後は出さない、年5日（お知らせの時期・予定で届くか）、退職後は出さない、人事の付与待ちの人数 |
 | `db/paid_leave_request_guard_test.php` | 5z-9 05 と 09 のつながり（実DB。`PaidLeaveGuard` → `PaidLeaveRequestService` → `ims_paid_leave_pending`）：管理前は何もしない・申請中の分（下書きは入れない・再提出の自分は除く）・提出時と決裁時の時間休の上限・決裁詳細の注意・残日数が足りない注意（申請者向け／承認者向け）・5z-10 取得の一覧の申請番号（決裁済みだけ・社員ごと・日付ごと） |
+| `punch_default_times_test.php` | 5aa-1 打刻の「追加」画面の時刻の初期値（`PunchDefaultTimes`。02 §3.4）：日勤・夜勤（翌日扱い）・翌日の上限・時刻の順番・空欄・壊れた値 |

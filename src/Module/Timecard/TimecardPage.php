@@ -91,6 +91,8 @@ final class TimecardPage
             ],
             // A6：修正・追加の日時入力欄の範囲（対象日 0:00 〜 翌日この時刻）。判定の正本はサーバー側。
             'punchRangeLimitHour' => PunchDatetimeRange::limit_hour(Settings::date_boundary_hour()),
+            // 5aa-1：「追加」画面に最初から入れておく時刻（マイページで本人が設定。設定のある種別だけ）
+            'defaultTimes' => (object) PunchDefaultTimesSection::for_user(get_current_user_id()),
         ]);
     }
 

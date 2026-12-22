@@ -312,6 +312,23 @@
             pad(next.getUTCDate()) + 'T' + pad(hour) + ':00';
     }
 
+    /**
+     * 5aa-1：「追加」画面の日時の初期値。マイページで設定した時刻（無ければ 0:00）。
+     * 翌日かどうかはサーバー側（PunchDefaultTimes）が判定済み。
+     */
+    function defaultAddDatetime(type, date) {
+        var item = ((window.imsTimecard || {}).defaultTimes || {})[type];
+        if (!item) {
+            return date + 'T00:00';
+        }
+        var day = date;
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
+        if (item.next_day && m) {
+            day = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1)).toISOString().slice(0, 10);
+        }
+        return day + 'T' + item.time;
+    }
+
     /** 2d：労基法の休憩の目安（PunchService の定数が正本。JS は数値を持たない）。 */
     function laborCfg() {
         return (window.imsTimecard || {}).laborBreak || {
@@ -1129,7 +1146,15 @@
         var dtInput = document.createElement('input');
         dtInput.type = 'datetime-local';
         applyPunchRange(dtInput, date);
-        dtInput.value = date + 'T00:00';
+        var autoValue = defaultAddDatetime(typeSelect.value, date);
+        dtInput.value = autoValue;
+        // 種別を変えたら、その種別の初期値に入れ替える（本人が日時を直したあとは触らない）
+        typeSelect.addEventListener('change', function () {
+            if (dtInput.value === autoValue) {
+                autoValue = defaultAddDatetime(typeSelect.value, date);
+                dtInput.value = autoValue;
+            }
+        });
         dtLabel.appendChild(dtInput);
         m.body.appendChild(dtLabel);
 

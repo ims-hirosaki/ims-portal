@@ -38,6 +38,9 @@ final class Bootstrap
         // フロント：打刻コンソール（2b）
         TimecardPage::init();
 
+        // マイページ：打刻を追加するときの時刻（5aa-1）
+        PunchDefaultTimesSection::init();
+
         // 打刻API（2c）。rest_api_init は管理画面文脈でも走るため is_admin() の外で登録する。
         RestController::init();
 
