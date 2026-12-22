@@ -15,4 +15,9 @@ t('許可ドメインのメールは通す', G::matches('Taro@Example.co.jp', 'e
 t('設定を変えたら古いドメインは通さない', G::matches('taro@ims-hirosaki.com', 'example.co.jp'), false);
 t('サブドメインは別扱い', G::matches('taro@sub.example.co.jp', 'example.co.jp'), false);
 t('末尾が似ているだけの別ドメインは通さない', G::matches('taro@badexample.co.jp', 'example.co.jp'), false);
+// A30：会社の Google Workspace のアカウントか
+t('会社のアカウント（大文字小文字は区別しない）', G::is_hosted_by('Example.co.jp', 'example.co.jp'), true);
+t('個人のアカウント（hd なし）は通さない', G::is_hosted_by('', 'example.co.jp'), false);
+t('hd なしは、設定が空でも通さない', G::is_hosted_by('', ''), false);
+t('別の会社・サブドメインは通さない', [G::is_hosted_by('other.example', 'example.co.jp'), G::is_hosted_by('sub.example.co.jp', 'example.co.jp')], [false, false]);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

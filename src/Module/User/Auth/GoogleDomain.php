@@ -40,4 +40,10 @@ final class GoogleDomain
     {
         return str_ends_with(strtolower(trim($email)), self::label($domain));
     }
+
+    /** Google から返る会社のドメイン（hd。個人のアカウントには付かない）が許可ドメインと同じか（A30）。 */
+    public static function is_hosted_by(string $hosted_domain, string $domain): bool
+    {
+        return strtolower(trim($hosted_domain)) === self::normalize($domain);
+    }
 }
