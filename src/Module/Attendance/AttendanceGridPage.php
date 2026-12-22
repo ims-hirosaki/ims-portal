@@ -170,7 +170,7 @@ final class AttendanceGridPage
         ?>
         <div class="ag-wrap">
             <?php self::render_head($year_month, $data['period']); ?>
-            <?php self::render_status_banner($year_month, $status); ?>
+            <?php self::render_status_banner($year_month, $status, $status['is_editable'] ? MonthlySummaryService::submission_period_error($user_id, $data) : null); ?>
             <?php self::render_tabs($year_month, $tab); ?>
             <?php if ($tab === self::TAB_STATEMENT) : ?>
                 <?php MonthlyStatementView::render($user_id, $year_month); ?>
@@ -246,8 +246,9 @@ final class AttendanceGridPage
      * 勤怠分のみの「提出」とする）。
      *
      * @param array{status:string, label:string, is_editable:bool, rejection_comment:?string} $status
+     * @param string|null $not_yet まだ提出できない理由（A53）。あればボタンを押せなくして理由を出す
      */
-    private static function render_status_banner(string $year_month, array $status): void
+    private static function render_status_banner(string $year_month, array $status, ?string $not_yet = null): void
     {
         ?>
         <div class="ag-status-banner ag-status-<?php echo esc_attr($status['status']); ?>">
@@ -258,9 +259,12 @@ final class AttendanceGridPage
                 </p>
             <?php endif; ?>
             <?php if ($status['is_editable']) : ?>
-                <button type="button" class="btn btn-primary" id="ag-submit-btn" data-year-month="<?php echo esc_attr($year_month); ?>">
+                <button type="button" class="btn btn-primary" id="ag-submit-btn" data-year-month="<?php echo esc_attr($year_month); ?>"<?php disabled($not_yet !== null); ?>>
                     <?php esc_html_e('この月の勤怠を提出する', 'ims-portal'); ?>
                 </button>
+                <?php if ($not_yet !== null) : ?>
+                    <span class="ag-status-note"><?php echo esc_html($not_yet); ?></span>
+                <?php endif; ?>
             <?php else : ?>
                 <span class="ag-status-note"><?php esc_html_e('提出済みのため、この月の内容は編集できません。', 'ims-portal'); ?></span>
             <?php endif; ?>
