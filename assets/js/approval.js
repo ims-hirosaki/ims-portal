@@ -367,7 +367,8 @@
       request('POST', 'approval/applications/' + panel.dataset.id + '/decide', {
         action: action,
         comment: comment.value,
-        step: parseInt(panel.dataset.step, 10)
+        step: parseInt(panel.dataset.step, 10),
+        submitted_at: panel.dataset.submittedAt
       }).then(function () {
         window.location.href = withArgs(imsApproval.pageUrl, { tab: 'review', decided: panel.dataset.id });
       }).catch(function (err) {

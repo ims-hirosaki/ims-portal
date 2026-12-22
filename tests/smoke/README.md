@@ -71,7 +71,7 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `db/approval_draft_test.php` | 5f-1 下書きの保存・更新・削除（実DB。`ApprovalService`・`ApprovalRepository`）：本人だけ・下書きだけ・システムの記録は消さない・紐付けられる出張申請 |
 | `db/approval_submit_test.php` | 5f-2 提出（5g で提出ログ）（実DB。`ApprovalService::submit`・`ApprovalRepository::submit`）：必須チェック・提出時点の承認者の固定・本人のステップは飛ばす・下書きだけ・本人だけ・失敗時は何も残さない |
 | `db/approval_history_test.php` | 5g 申請履歴（実DB）：差し戻しの再提出（ステップ1から・承認者を決め直す・種類は変えない）・取り下げ（審査中・差し戻しだけ・ログと一緒に）・履歴の読み出し |
-| `db/approval_decide_test.php` | 5h 決裁（実DB。`ApprovalService::decide`・`ApprovalRepository::apply_decision`）：現在の承認者だけ・差し戻し／却下はコメント必須・同時操作の防止・決裁完了の連動が失敗したら全部戻す・件数 |
+| `db/approval_decide_test.php` | 5h 決裁（実DB。`ApprovalService::decide`・`ApprovalRepository::apply_decision`）：現在の承認者だけ・差し戻し／却下はコメント必須・同時操作の防止・決裁完了の連動が失敗したら全部戻す・件数。5ab-7 画面を開いたあとに再提出されていたら止める（A31） |
 | `db/approval_notifier_test.php` | 5i・5l-3 通知（実DB・送信は差し替え）：提出・承認・決裁完了・差し戻し・却下・管理者取消の宛先とルーム／未設定なら送らない／送信で例外が起きても業務処理は止めない |
 | `holiday_calendar_test.php` | 5j-1 休日の設定（`HolidayCalendar`・`HolidaySettings`）：法定休日・所定休日の判定、社員ごとの所定休日 |
 | `paid_leave_check_test.php` | 5j-2・5j-3 有給と勤怠の判定（`PaidLeaveCheck`）：法定休日・提出済みの月度・決裁前の有給・別の勤怠フラグのメッセージ、区分→勤怠フラグ、元に戻す記録、5l-2 取消の計画（決裁後の書き換えを見つける）とメッセージ、5z-9 申請→09 の取得の形（全日は毎日・半日・時間休の切り上げ）、5ab-1 同じ日の有給の二重申請のメッセージ（A26） |
