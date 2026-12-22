@@ -8,7 +8,7 @@ namespace IMS\Support {
   final class Capabilities { public static function can_manage_masters(): bool { return true; } public static function can_run_closing(): bool { return true; } public static function can_manage_users(): bool { return true; } public static function can_approve(): bool { return true; } }
   final class UserRepository {
     public static $price = [1 => 0.0, 2 => 30.0];
-    public static function get_travel_unit_price(int $u): float { return self::$price[$u] ?? 0.0; }
+    public static function get_travel_unit_price(int $u): float { return self::$price[$u] ?? 0.0; } public static function get_commute_one_way_km(int $u): float { return 0.0; }
     public static function get_first_approver_id(int $u): ?int { return null; }
   }
 }
@@ -27,7 +27,7 @@ spl_autoload_register(function($c){ if(str_starts_with($c,'IMS\\')){ $p=IMS_SMOK
 use IMS\Module\Travel\VehicleRentalService as S;
 use IMS\Module\Travel\VehicleTabView as V;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
-foreach (['travel_expenses','monthly_summary','businesses','gasoline_price_history'] as $t) $wpdb->query("DELETE FROM wp_$t");
+foreach (['travel_expenses','monthly_summary','businesses','gasoline_price_history','ims_travel_condition_history'] as $t) $wpdb->query("DELETE FROM wp_$t");
 $mk=function($n,$c,$s,$active=1) use($wpdb){ $wpdb->insert('wp_businesses',['business_code'=>$n,'business_name'=>$n,'color_code'=>$c,'is_active'=>$active,'sort_order'=>$s]); return (int)$wpdb->get_var('SELECT MAX(business_id) FROM wp_businesses'); };
 $b1=$mk('本社業務','#1E3A5F',1); $b2=$mk('氷河期事業','#2E7D32',2); $bx=$mk('停止中','#999999',3,0);
 $wpdb->insert('wp_gasoline_price_history',['unit_price'=>'21.00','apply_from'=>'2026-01','affected_count'=>0,'changed_by'=>1,'changed_at'=>'2026-01-01 00:00:00']);

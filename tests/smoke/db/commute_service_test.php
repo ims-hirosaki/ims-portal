@@ -25,7 +25,7 @@ spl_autoload_register(function($c){ if(str_starts_with($c,'IMS\\')){ $p=IMS_SMOK
 use IMS\Module\Travel\CommuteService as C;
 use IMS\Module\Travel\GasolinePriceService;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
-foreach (['travel_expenses','gasoline_price_history','monthly_summary','daily_attendance','attendance_logs','businesses'] as $t) $wpdb->query("DELETE FROM wp_$t");
+foreach (['travel_expenses','ims_travel_condition_history','gasoline_price_history','monthly_summary','daily_attendance','attendance_logs','businesses'] as $t) $wpdb->query("DELETE FROM wp_$t");
 $wpdb->insert('wp_businesses',['business_code'=>'honsha','business_name'=>'本社業務','color_code'=>'#1E3A5F','is_active'=>1,'sort_order'=>1,'is_default_for_paid_leave'=>1]);
 $PL=(int)$wpdb->get_var('SELECT MAX(business_id) FROM wp_businesses');
 

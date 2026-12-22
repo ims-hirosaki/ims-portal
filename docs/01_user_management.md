@@ -309,6 +309,12 @@ CREATE TABLE wp_ims_launcher_apps (
  
 - `wp_user_allowances` テーブルに適用開始日付きの新レコードを追記する形で変更を記録する。
 - 現在の有効値は「取り消していない `effective_date <= 本日` のレコードのうち最新の1件」として取得する（同じ日付が複数あれば後から登録したもの）。基本給も同じ。
+#### 交通費単価・通勤片道距離の変更操作（追記・2026-12-23 ユーザー確認済み。修正管理表 A12。Phase 5ab-12）
+
+- 値を変えるときは「使い始める日」を入れる。**その日以降の交通費だけに使い、それより前の日は変えない**（明細の計算し直しは 04 §2.3）。過去の日も先の日も入れられる。
+- 空欄のときは今日から。通勤片道距離を初めて登録するとき（それまで0）に空欄なら、はじめから（提出前の日にもさかのぼって）使う。社員 CSV には日付の列が無いので、空欄と同じ扱いにする。
+- いまの値はユーザーメタに持ち、変更のたびに `wp_ims_travel_condition_history`（§4.7）へ1行足す。初めて変えるときは、それまでの値も「はじめから」の行として残す。ある日に使う値は、使い始める日がその日以前の行のうち、いちばん後に登録したもの。
+- 使い始める日を早く入れすぎたときは、「前の値をその早い日から」「新しい値を正しい日から」の順に登録し直す。
 #### 履歴の取り消し（追記・ユーザー確認済み。Phase 5v）
 
 - 適用開始日や金額を間違えて登録した基本給・手当の履歴は、社員編集画面から**取り消せる**。給与の監査データのため行は物理削除せず、`voided_at`（取り消し日時）・`voided_by`（取り消した人）を記録する。
@@ -489,6 +495,24 @@ CREATE TABLE wp_salary_history (
 ```
  
 - 現在の有効値取得：`WHERE user_id = ? AND effective_date <= CURDATE() AND voided_at IS NULL ORDER BY effective_date DESC, id DESC LIMIT 1`
+
+### 4.7. 交通費単価・通勤片道距離の変更履歴（追記・修正管理表 A12。Phase 5ab-12）
+
+```sql
+CREATE TABLE wp_ims_travel_condition_history (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    user_id    BIGINT UNSIGNED NOT NULL,
+    unit_price DECIMAL(6,2)    NOT NULL DEFAULT 0,  -- 0 = 個別の単価なし（組織共通単価を使う）
+    one_way_km DECIMAL(6,2)    NOT NULL DEFAULT 0,
+    apply_from DATE            NOT NULL,            -- 使い始める日
+    created_by BIGINT UNSIGNED NOT NULL,
+    created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_user_from (user_id, apply_from)
+);
+```
+
+- 追記のみ。更新・削除はしない。
+
 ---
  
 ## 5. 画面要件（UI/UX）

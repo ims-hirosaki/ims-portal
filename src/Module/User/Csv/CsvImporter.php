@@ -8,6 +8,7 @@ use IMS\Module\User\AccountChangeLogRepository;
 use IMS\Module\User\Auth\GoogleDomain;
 use IMS\Module\User\Auth\GoogleOAuth;
 use IMS\Module\User\EmployeeRepository;
+use IMS\Module\User\TravelConditionRepository;
 use IMS\Module\User\EmploymentStatusTransition;
 use IMS\Module\User\EmploymentTermsRule;
 use IMS\Module\User\MasterRepository;
@@ -438,11 +439,15 @@ final class CsvImporter
         if ($f['scheduled_work_hours'] !== '') {
             update_user_meta($uid, 'scheduled_work_hours', number_format((float) $f['scheduled_work_hours'], 2, '.', ''));
         }
-        if ($f['travel_unit_price'] !== '') {
-            update_user_meta($uid, 'travel_unit_price', number_format((float) $f['travel_unit_price'], 2, '.', ''));
-        }
-        if ($f['commute_one_way_km'] !== '') {
-            update_user_meta($uid, 'commute_one_way_km', number_format((float) $f['commute_one_way_km'], 2, '.', ''));
+        if ($f['travel_unit_price'] !== '' || $f['commute_one_way_km'] !== '') {
+            // 値が変わったときは、取り込んだ日から使う（社員編集画面で日付を空欄にしたときと同じ。A12）
+            TravelConditionRepository::save(
+                $uid,
+                $f['travel_unit_price'] !== '' ? (float) $f['travel_unit_price'] : null,
+                $f['commute_one_way_km'] !== '' ? (float) $f['commute_one_way_km'] : null,
+                '',
+                $operator_id
+            );
         }
         EmployeeRepository::save_employment_terms($uid, (array) ($f['employment_terms'] ?? []), false); // 空欄は変えない
 

@@ -42,6 +42,8 @@ final class Bootstrap
         add_action('ims_timecard_punch_voided', [CommuteService::class, 'on_day_changed'], 10, 2); // 打刻の取り消し（出勤が無くなった日の通勤費を片付ける。4q）
         add_action('ims_attendance_flag_changed', [CommuteService::class, 'on_day_changed'], 10, 2); // 勤怠フラグの変更
 
+        add_action(\IMS\Module\User\TravelConditionRepository::HOOK, [TravelConditionService::class, 'on_changed'], 10, 2); // 社員の単価・通勤距離の変更（A12）
+
         add_filter('ims_monthly_summary_submit_check', [SubmitCheck::class, 'filter'], 10, 3); // 月次提出時のチェック（4g）
         add_filter('ims_monthly_summary_final_snapshot', [StatementExpenses::class, 'snapshot_filter'], 10, 3); // 最終承認で事業別集計を固定（4s）
         add_filter('ims_monthly_statement_expenses', [StatementExpenses::class, 'filter'], 10, 3); // 集計表タブへ事業別内訳を渡す（4i）

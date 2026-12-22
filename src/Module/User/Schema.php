@@ -149,6 +149,19 @@ final class Schema
   KEY idx_user_salary (user_id, effective_date)
 ) {$charset};";
 
+        // ⑩ 交通費単価・通勤距離の変更履歴（修正管理表 A12）。追記のみ
+        $ddls[] = "CREATE TABLE {$p}ims_travel_condition_history (
+  id int(11) NOT NULL AUTO_INCREMENT,
+  user_id bigint(20) unsigned NOT NULL,
+  unit_price decimal(6,2) NOT NULL DEFAULT 0,
+  one_way_km decimal(6,2) NOT NULL DEFAULT 0,
+  apply_from date NOT NULL,
+  created_by bigint(20) unsigned NOT NULL,
+  created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY  (id),
+  KEY idx_user_from (user_id, apply_from)
+) {$charset};";
+
         return $ddls;
     }
 }

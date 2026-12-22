@@ -315,9 +315,14 @@ final class EmployeeRepository
      */
     public static function save_sensitive(int $user_id, array $input, int $operator_id)
     {
-        // 交通費単価・通勤片道距離
-        update_user_meta($user_id, 'travel_unit_price', number_format((float) ($input['travel_unit_price'] ?? 0), 2, '.', ''));
-        update_user_meta($user_id, 'commute_one_way_km', number_format((float) ($input['commute_one_way_km'] ?? 0), 2, '.', ''));
+        // 交通費単価・通勤片道距離（使い始める日つきで履歴に残し、04 が明細を計算し直す。A12）
+        TravelConditionRepository::save(
+            $user_id,
+            (float) ($input['travel_unit_price'] ?? 0),
+            (float) ($input['commute_one_way_km'] ?? 0),
+            (string) ($input['travel_condition_from'] ?? ''),
+            $operator_id
+        );
 
         // 基本給
         $salary = CompensationHistoryCalculator::validate_change(

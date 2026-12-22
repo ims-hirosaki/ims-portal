@@ -41,7 +41,9 @@ t('事業別の並び（マスタ順→削除済み→未設定）', array_keys(
 t('本社業務：10/1 と 10/7 の2日・648円', [$s['by_business'][1]['days'], $s['by_business'][1]['amount']], [2, 648]);
 t('氷河期：1日・324円', [$s['by_business'][2]['days'], $s['by_business'][2]['amount']], [1, 324]);
 t('未設定：2日・648円・色なし', [$s['by_business'][0]['days'], $s['by_business'][0]['amount'], $s['by_business'][0]['color']], [2, 648, null]);
-t('空の月', T::summary(T::rows('2026-10-01', '2026-10-03', [], $biz, [], 'floor'), $biz), ['by_business' => [], 'total_amount' => 0, 'total_days' => 0, 'unset_days' => 0]);
+t('空の月', T::summary(T::rows('2026-10-01', '2026-10-03', [], $biz, [], 'floor'), $biz), ['by_business' => [], 'total_amount' => 0, 'total_days' => 0, 'unset_days' => 0, 'no_price_days' => 0]);
+$np = fn(string $price, int $zero, string $km = '24.80') => T::summary(T::rows('2026-10-01', '2026-10-01', [['id' => 1, 'work_date' => '2026-10-01', 'commute_type' => 'round_trip', 'commute_leg' => null, 'distance_km' => $km, 'unit_price' => $price, 'amount' => 0, 'business_id' => null, 'is_zero_suppressed' => $zero]], $biz, [], 'floor'), $biz)['no_price_days'];
+t('A12：単価が無くて0円の日を数える（有給の0円・単価ありは数えない）', [$np('0.00', 0), $np('0.00', 1), $np('27.00', 0)], [1, 0, 0]);
 // 往路・復路に分けた日（4t）
 $split = [$rec('2026-10-01', 'one_way', '24.80', 324, 1, 0, 'outbound'), $rec('2026-10-01', 'one_way', '24.80', 324, 2, 0, 'inbound'), $rec('2026-10-02', 'round_trip', '24.80', 648, 1)];
 $sr = T::rows('2026-10-01', '2026-10-03', $split, $biz, [], 'floor');
