@@ -28,12 +28,18 @@ function update_user_meta($u, $k, $v) { $GLOBALS['um'][$u][$k] = $v; return true
 function get_option($k, $d = false) { return $GLOBALS['opt'][$k] ?? $d; }
 function wp_max_upload_size() { return 8 * 1048576; }
 function get_userdata($id) { return in_array($id, [10, 11, 20, 30], true) ? (object) ["ID" => $id, "display_name" => "u$id"] : false; }
+define('HOUR_IN_SECONDS', 3600);
+$GLOBALS['dir'] = sys_get_temp_dir() . '/ims_receipt_' . getmypid();
+function wp_upload_dir($a = null, $b = true) { return ['basedir' => $GLOBALS['dir'], 'error' => false]; }
+function wp_mkdir_p($d) { return is_dir($d) || mkdir($d, 0777, true); }
+$GLOBALS['unlink_ok'] = true;
+function wp_delete_file($p) { if ($GLOBALS['unlink_ok']) unlink($p); }
 function apply_filters($h, $v, ...$a) { return $v; }
 function do_action($h, ...$a) {}
 require __DIR__ . '/miniwpdb.php';
 mysqli_report(MYSQLI_REPORT_OFF);
-class ReceiptTestWpdb extends MiniWpdb { public $insert_id = 0; function insert($t, $d) { $r = parent::insert($t, $d); $this->insert_id = (int) $this->get_var('SELECT LAST_INSERT_ID()'); return $r; } }
-$wpdb = new ReceiptTestWpdb;
+class ReceiptTestWpdb extends MiniWpdb { public $insert_id = 0; public $usermeta = ''; function insert($t, $d) { $r = parent::insert($t, $d); $this->insert_id = (int) $this->get_var('SELECT LAST_INSERT_ID()'); return $r; } }
+$wpdb = new ReceiptTestWpdb; $wpdb->usermeta = 'wp_usermeta_receipt_test';
 require IMS_SMOKE_ROOT . '/src/Support/DbTransaction.php';
 require IMS_SMOKE_ROOT . '/src/Module/Attendance/HourlyLeaveRule.php';
 foreach (['Schema', 'ApprovalTypeCatalog', 'Seeder', 'RouteRepository', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalReviewCalculator', 'ApprovalFormDefinition', 'ApprovalRepository', 'ApprovalService', 'ReceiptRules', 'ReceiptStore'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
@@ -93,6 +99,43 @@ t('ファイルが無ければ受け付けない', [$e->get_error_code(), $e->ge
 t('上限は設定とサーバーの小さいほう', [Store::max_mb(), Store::max_bytes()], [10, 8 * 1048576]);
 $GLOBALS['opt']['ims_approval_files'] = ['max_mb' => 5];
 t('上限の設定を使う', Store::max_bytes(), 5 * 1048576);
+
+// A33：使われなくなったファイルの掃除
+$file = fn(string $tok) => $GLOBALS['dir'] . "/approvals/2026/12/$tok.pdf";
+$put  = function (int $user, string $tok, int $age = 0) use ($uploaded, $file) { $uploaded($user, $tok); $GLOBALS['um'][$user]['_ims_receipt_uploads'][$tok]['at'] = time() - $age; wp_mkdir_p(dirname($file($tok))); file_put_contents($file($tok), 'x'); return $tok; };
+$tok = fn(string $s) => md5($s);
+$GLOBALS['um'] = [];
+$d1 = S::save_draft(10, $type, $in($put(10, $tok('d1a'))), null)['id'];
+S::save_draft(10, $type, $in($tok('d1a')), $d1);
+t('A33：同じ領収書のまま保存しても消さない', is_file($file($tok('d1a'))), true);
+S::save_draft(10, $type, $in($put(10, $tok('d1b'))), $d1);
+t('A33：下書きで差し替えたら前のファイルを消す', [is_file($file($tok('d1a'))), is_file($file($tok('d1b')))], [false, true]);
+S::submit(10, $type, $in($put(10, $tok('d1c'))), $d1);
+t('A33：下書きから差し替えて提出 → 前のファイルを消す', [is_file($file($tok('d1b'))), is_file($file($tok('d1c')))], [false, true]);
+S::decide(20, $d1, 'reject', 'x', 1);
+S::submit(10, $type, $in($put(10, $tok('d1d'))), $d1);
+t('A33：提出したことのある領収書は、差し替えても残す', [is_file($file($tok('d1c'))), is_file($file($tok('d1d'))), Store::attached($d1)['token']], [true, true, $tok('d1d')]);
+$d2 = S::save_draft(10, $type, $in($put(10, $tok('d2'))), null)['id'];
+S::delete_draft(10, $d2);
+t('A33：下書きを削除したらファイルも消す', is_file($file($tok('d2'))), false);
+$d3 = S::save_draft(10, $type, $in($put(10, $tok('d3'))), null)['id'];
+t('A33：他人は削除できず、ファイルも残る', [S::delete_draft(11, $d3)->get_error_code(), is_file($file($tok('d3')))], ['not_found', true]);
+t('A33：下書きに付いている数', [R::count_draft_receipts(10), R::count_draft_receipts(11)], [1, 0]);
+$GLOBALS['unlink_ok'] = false; S::delete_draft(10, $d3); $GLOBALS['unlink_ok'] = true;
+t('A33：消せなかったら一覧に戻す（あとで消す）', [is_file($file($tok('d3'))), $pending(10)], [true, [$tok('d3')]]);
+
+$wpdb->query("CREATE TABLE IF NOT EXISTS {$wpdb->usermeta} (user_id int, meta_key varchar(100))");
+$wpdb->query("DELETE FROM {$wpdb->usermeta}");
+foreach ([10, 11] as $u) $wpdb->insert($wpdb->usermeta, ['user_id' => $u, 'meta_key' => '_ims_receipt_uploads']);
+$put(10, $tok('new')); $put(10, $tok('justnow'), 86400 + 60); $put(10, $tok('old'), 86400 + 3700); $put(11, $tok('old11'), 86400 * 9);
+$put(10, $tok('d1d'), 86400 * 9); // 申請に付いているのに一覧にも残ってしまった場合
+t('A33：1日たったものは申請に付けられない', array_keys(Store::available(10, null)), [$tok('d3'), $tok('new')]);
+Store::purge_all_unused();
+t('A33：定期処理：全員分の古いものだけ消す', array_map(fn($k) => is_file($file($tok($k))), ['new', 'justnow', 'old', 'old11']), [true, true, false, false]);
+t('A33：申請に付いているファイルは、一覧に残っていても消さない', is_file($file($tok('d1d'))), true);
+t('A33：消したものは一覧からも外れる', [$pending(10), $pending(11)], [[$tok('d3'), $tok('new'), $tok('justnow')], []]);
+$wpdb->query("DROP TABLE {$wpdb->usermeta}");
+exec('rm -rf ' . escapeshellarg($GLOBALS['dir']));
 
 foreach ($tables as $tb) $wpdb->query("DELETE FROM $tb");
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

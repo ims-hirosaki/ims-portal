@@ -41,6 +41,7 @@ final class Bootstrap
         ApprovalDashboard::init();       // ダッシュボードのタイル・件数・ステータスカード（5o-1）。summary は REST なので is_admin() の外
         PaidLeaveTravelNotice::init();   // 有給で通勤交通費を0円にしたお知らせ（5o-3）。決裁は REST から呼ばれるので is_admin() の外
         ExpenseClaimLinkage::init();     // 経費精算・出張手当の決裁完了で事業別経費に記録（5m-2）。is_admin() の外
+        ReceiptCleanup::init();          // 申請に付けなかった領収書の掃除（5ab-8）。WP-Cron から呼ばれるので is_admin() の外
 
         if (is_admin()) {
             AdminRoutesPage::init(); // 社員管理 > 承認ルート設定（5d）

@@ -17,6 +17,7 @@ if (!defined('ABSPATH')) {
  * 保存の流れ（ReceiptStore）：
  * ・選んだ時点でアップロードし、ランダムな32桁の英数字（token）を名前にして保存する。申請にはこの token を入れる。
  * ・アップロードしただけで申請に使われなかったファイルは、1日たったら消す（申請に付けたファイルは消さない）。
+ * ・一度も提出していない下書きから外れたファイル（差し替え・下書きの削除）は、その場で消す（5ab-8）。提出したことのあるものは消さない。
  */
 final class ReceiptRules
 {
@@ -31,6 +32,8 @@ final class ReceiptRules
     public const MAX_MB_LIMIT   = 50;
     /** アップロードしただけのファイルを残しておく時間（秒） */
     public const UNUSED_TTL = 86400;
+    /** 1人が「まだ提出していない領収書」（アップロードしただけ＋下書き）として持てる数（5ab-8） */
+    public const MAX_UNSUBMITTED = 50;
 
     private const NAME_MAX = 100;
 
@@ -113,6 +116,14 @@ final class ReceiptRules
             return $mb >= 1 && $mb <= self::MAX_MB_LIMIT ? $mb : null;
         }
         return null;
+    }
+
+    /** まだ提出していない領収書が多すぎるときに画面に出す文。受け付けてよければ null。 */
+    public static function count_error(int $unsubmitted): ?string
+    {
+        return $unsubmitted >= self::MAX_UNSUBMITTED
+            ? 'まだ提出していない領収書が' . self::MAX_UNSUBMITTED . '件あるため、これ以上アップロードできません。下書きの申請を提出するか、使わない下書きを削除してください（申請に付けなかったファイルは、1日ほどたつと自動で消えます）。'
+            : null;
     }
 
     /**

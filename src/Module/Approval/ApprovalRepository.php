@@ -279,6 +279,30 @@ final class ApprovalRepository
         return ApprovalRouteResolver::decode_snapshot(is_string($json) ? $json : null);
     }
 
+    /** この領収書（token）が、どこかの申請に付いているか（5ab-8。読めなかったときは「付いている」とみなして消さない）。 */
+    public static function is_receipt_used(string $token): bool
+    {
+        global $wpdb;
+        $count = $wpdb->get_var($wpdb->prepare(
+            'SELECT COUNT(*) FROM ' . Schema::meta_table() . " WHERE meta_key = 'receipt_file' AND meta_value = %s",
+            $token
+        ));
+        return $count === null || (int) $count > 0;
+    }
+
+    /** 本人の下書きに付いている領収書の数（5ab-8）。 */
+    public static function count_draft_receipts(int $user_id): int
+    {
+        global $wpdb;
+        return (int) $wpdb->get_var($wpdb->prepare(
+            'SELECT COUNT(*) FROM ' . Schema::approvals_table() . ' a INNER JOIN ' . Schema::meta_table() . " m
+               ON m.approval_id = a.id AND m.meta_key = 'receipt_file' AND m.meta_value <> ''
+             WHERE a.user_id = %d AND a.status = %s",
+            $user_id,
+            ApprovalStateMachine::DRAFT
+        ));
+    }
+
     /**
      * 一度も提出していない本人の下書きを消す（申請と入力項目）。
      */

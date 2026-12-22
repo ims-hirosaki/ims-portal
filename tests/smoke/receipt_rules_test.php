@@ -33,6 +33,8 @@ $now = 1800000000;
 $x = R::split_expired([$tok => ['at' => $now - 86401], str_repeat('b', 32) => ['at' => $now - 100], 'bad' => ['at' => $now]], $now);
 t('1日たったものだけ消す対象（壊れた行は捨てる）', [array_keys($x['expired']), array_keys($x['keep'])], [[$tok], [str_repeat('b', 32)]]);
 
+t('A33：未提出の領収書は50件まで', [R::count_error(49), str_contains((string) R::count_error(50), '50件')], [null, true]);
+
 $steps = [['approver_id' => 20, 'skipped' => false], ['approver_id' => 30, 'skipped' => false], ['approver_id' => 40, 'skipped' => true]];
 t('開ける：本人（下書きも）', [R::can_view(10, 10, 'draft', null, false), R::can_view(10, 10, 'confirmed', $steps, false)], [true, true]);
 t('開ける：ルートの承認者・人事', [R::can_view(20, 10, 'pending', $steps, false), R::can_view(30, 10, 'cancelled', $steps, false), R::can_view(99, 10, 'pending', $steps, true)], [true, true, true]);

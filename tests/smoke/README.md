@@ -94,7 +94,7 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `paid_leave_travel_notice_calculator_test.php` | 5o-3 有給で通勤交通費を0円にしたお知らせ（`PaidLeaveTravelNoticeCalculator`）：本文（古い順・6日以上は「ほか N 日」）・同じ申請はまとめる・上限20件・消す・壊れた保存値 |
 | `db/paid_leave_travel_notice_test.php` | 5o-3 有給で通勤交通費を0円にしたお知らせ（実DB。`PaidLeaveTravelNotice`）：決裁の連動の間だけ集める・最終承認で本人に足す・決裁が戻ったら残らない・途中の承認では足さない・管理者取消と「確認しました」で消す |
 | `badge_response_test.php` | 5p ヘッダーの🔔（`SummaryAggregator::badge_response`）：件数は合計・開く画面は件数のあるキーのうち order の小さいもの・0件なら開く画面なし・壊れた寄与は無視 |
-| `db/approval_receipt_test.php` | 5m-1 経費精算の領収書（実DB。`ApprovalService`・`ReceiptStore`）：アップロードした本人だけが付けられる・付けたら使い回せない・差し替え・再提出では付いているものを使える・上限の設定 |
+| `db/approval_receipt_test.php` | 5m-1 経費精算の領収書（実DB。`ApprovalService`・`ReceiptStore`）：アップロードした本人だけが付けられる・付けたら使い回せない・差し替え・再提出では付いているものを使える・上限の設定。5ab-8 下書きから外れたファイルだけ消す・提出したものは消さない・1日1回の掃除・未提出の数の上限（A33） |
 | `csv_account_guard_test.php` | 5y-1 社員CSVの取り込みで、システム管理者のアカウントはシステム管理者以外が変更できない（`CsvAccountGuard`。修正管理表 A1）。5ab-3 ほかの人のメールアドレスの行は取り込まない（A28） |
 | `account_change_log_test.php` | 5y-2 ログイン情報（メールアドレス・認証方式）の変更履歴の判定・追記・表示文（`AccountChangeLog`。修正管理表 A1） |
 | `account_protection_test.php` | 5y-4 システム管理者のアカウントはシステム管理者以外が編集・削除・権限変更できない／人事が選べる権限グループ／新規追加の権限グループの初期値（5y-5）（`AccountProtectionRules`。修正管理表 A2） |
