@@ -43,6 +43,7 @@ class AlertWpdb extends MiniWpdb { public $insert_id = 0; function insert($t, $d
 $wpdb = new AlertWpdb;
 foreach (['Schema', 'ApprovalTypeCatalog', 'ApprovalStateMachine', 'ApprovalRouteResolver', 'ApprovalRepository', 'ApprovalNotifySettings', 'ApprovalNotificationBuilder', 'ApprovalViewParts', 'OvertimeDivergenceCalculator', 'OvertimeDivergence', 'OvertimeDivergenceAlert'] as $c) require IMS_SMOKE_ROOT . "/src/Module/Approval/$c.php";
 require IMS_SMOKE_ROOT . '/src/Module/Timecard/Schema.php';
+require IMS_SMOKE_ROOT . '/src/Support/Google/ChatText.php';
 require IMS_SMOKE_ROOT . '/src/Support/Google/ChatRetryTarget.php';
 use IMS\Module\Approval\OvertimeDivergenceAlert as A;
 use IMS\Module\Approval\ApprovalRepository as R;
