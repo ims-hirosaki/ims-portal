@@ -34,7 +34,7 @@ final class PunchDefaultTimesSection
     /** @return array<string, array{time:string, next_day:bool}> 追加画面（timecard.js）に渡す初期値 */
     public static function for_user(int $user_id): array
     {
-        return PunchDefaultTimes::resolve(get_user_meta($user_id, self::USER_META, true));
+        return PunchDefaultTimes::resolve(PunchDefaultTimes::from_saved(get_user_meta($user_id, self::USER_META, true)));
     }
 
     /** 一般社員・承認者は wp-admin に入れない（00 §4.3）ため、この保存の処理だけを通す。 */
@@ -75,7 +75,7 @@ final class PunchDefaultTimesSection
             return;
         }
 
-        $times  = PunchDefaultTimes::normalize(get_user_meta($user_id, self::USER_META, true));
+        $times  = PunchDefaultTimes::from_saved(get_user_meta($user_id, self::USER_META, true));
         $errors = [];
         $saved  = false;
 
@@ -93,7 +93,7 @@ final class PunchDefaultTimesSection
         <div class="card ims-pdt" id="punch-default-times">
             <div class="card-header"><h2><?php esc_html_e('打刻を追加するときの時刻', 'ims-portal'); ?></h2></div>
             <div class="card-body">
-                <p class="ims-pdt-lead"><?php esc_html_e('打刻画面の「追加」を開いたときに、最初から入れておく時刻です。空欄にすると 0:00 になります。設定しても、打刻が自動で入ることはありません。', 'ims-portal'); ?></p>
+                <p class="ims-pdt-lead"><?php esc_html_e('打刻画面の「追加」を開いたときに、最初から入れておく時刻です。ご自分の勤務に合わせて変更できます。空欄にすると 0:00 になります。設定しても、打刻が自動で入ることはありません。', 'ims-portal'); ?></p>
                 <?php if ($saved) : ?>
                     <p class="ims-pdt-message is-saved" role="status"><?php esc_html_e('保存しました。', 'ims-portal'); ?></p>
                 <?php endif; ?>

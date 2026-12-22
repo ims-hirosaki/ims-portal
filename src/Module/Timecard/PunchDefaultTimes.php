@@ -11,7 +11,8 @@ if (!defined('ABSPATH')) {
 /**
  * 打刻の「追加」画面に最初から入れておく時刻（02 §3.4。Phase 5aa-1）の判定。
  *
- * ・4種別それぞれ 'HH:MM' か空（空＝設定なし。追加画面はこれまでどおり 0:00）。
+ * ・4種別それぞれ 'HH:MM' か空（空＝本人が空欄で保存した。追加画面は 0:00）。
+ * ・本人がまだ一度も保存していなければ、全員共通の初期値 INITIAL を使う（5aa-2）。
  * ・出勤より早い時刻は翌日とみなす（夜勤。PunchCsvCalculator と同じ考え方）。出勤が空なら翌日扱いはしない。
  * 入力欄の初期値だけに使い、打刻が自動で入ることはない。WordPress に触れない純粋関数。
  */
@@ -24,6 +25,25 @@ final class PunchDefaultTimes
         StatusCalculator::BREAK_OUT => '休憩終了',
         StatusCalculator::CLOCK_OUT => '退勤',
     ];
+
+    /** 本人がまだ設定していないときの時刻（全員共通。2026-12-22 ユーザー指定） */
+    public const INITIAL = [
+        StatusCalculator::CLOCK_IN  => '08:30',
+        StatusCalculator::BREAK_IN  => '12:00',
+        StatusCalculator::BREAK_OUT => '12:45',
+        StatusCalculator::CLOCK_OUT => '17:15',
+    ];
+
+    /**
+     * 保存されている値から、使う時刻を決める。未保存（配列でない）なら INITIAL、
+     * 保存済みなら空欄も含めて本人の設定どおり。
+     *
+     * @return array<string, string>
+     */
+    public static function from_saved(mixed $saved): array
+    {
+        return is_array($saved) ? self::normalize($saved) : self::INITIAL;
+    }
 
     /**
      * 4種別をそろえ、時刻として読めない値は空にする。
