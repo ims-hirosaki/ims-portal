@@ -1,0 +1,16 @@
+/**
+ * マイページ「打刻を追加するときの時刻」（02 §3.4。Phase 5aa-1。PunchDefaultTimesSection）専用スタイル。
+ * クラスはすべて `.ims-pdt` で始め、共有CSSは変更しない。色・角丸は 07_design_system.md のトークン経由。
+ */
+.ims-pdt { margin-top: 24px; }
+.ims-pdt-lead { margin: 0 0 16px; font-size: 14px; line-height: 1.7; }
+.ims-pdt-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ims-pdt-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ims-pdt-field span { font-size: 13px; font-weight: 700; }
+.ims-pdt-field input { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; color: inherit; font: inherit; font-size: 16px; }
+.ims-pdt-field input:focus-visible { outline: 2px solid var(--indigo); outline-offset: 1px; }
+.ims-pdt-note { margin: 12px 0 16px; color: var(--sub); font-size: 13px; line-height: 1.6; }
+.ims-pdt-message { margin: 0 0 16px; padding: 10px 14px; border-radius: var(--r-sm); font-size: 14px; }
+.ims-pdt-message.is-saved { background: var(--moss-tint); color: var(--moss); }
+.ims-pdt-message.is-error { background: var(--vermillion-tint); color: var(--vermillion); }
+@media (max-width: 640px) { .ims-pdt-grid { grid-template-columns: 1fr 1fr; } }
