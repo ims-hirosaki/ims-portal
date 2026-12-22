@@ -37,4 +37,18 @@ final class CsvAccountGuard
         }
         return null;
     }
+
+    /**
+     * メールアドレスがほかのユーザーのものなら、行を取り込んではいけない理由。取り込んでよければ null（修正管理表 A28）。
+     *
+     * @param int|null $owner_id  そのメールアドレスを今使っているユーザー（いなければ null）
+     * @param int|null $target_id 社員番号が一致した既存アカウント（新規作成なら null）
+     */
+    public static function email_conflict_error(string $email, ?int $owner_id, ?int $target_id): ?string
+    {
+        if ($owner_id === null || $owner_id === $target_id) {
+            return null;
+        }
+        return sprintf('メールアドレス「%s」は既に別ユーザーで使用されているため、この行は取り込みませんでした。', $email);
+    }
 }

@@ -13,4 +13,9 @@ t('管理者が管理者の行を取り込む → 通す', G::protected_account_
 t('人事担当が一般社員の行を取り込む → 通す', G::protected_account_error(false, false), null);
 t('管理者が一般社員の行を取り込む → 通す', G::protected_account_error(false, true), null);
 t('文言は平易な日本語で理由が分かる', str_contains(G::ADMIN_PROTECTED_MESSAGE, 'システム管理者以外はCSVで変更できない'), true);
+// A28：ほかの人が使っているメールアドレスの行は取り込まない
+t('メール：だれも使っていない', [G::email_conflict_error('a@example.com', null, 5), G::email_conflict_error('a@example.com', null, null)], [null, null]);
+t('メール：本人のメールのまま', G::email_conflict_error('a@example.com', 5, 5), null);
+t('メール：更新で、ほかの人のメール → エラー', G::email_conflict_error('a@example.com', 6, 5), 'メールアドレス「a@example.com」は既に別ユーザーで使用されているため、この行は取り込みませんでした。');
+t('メール：新規で、ほかの人のメール → エラー', G::email_conflict_error('a@example.com', 6, null) !== null, true);
 echo $f ? "FAILED $f\n" : "ALL PASS\n"; exit($f ? 1 : 0);

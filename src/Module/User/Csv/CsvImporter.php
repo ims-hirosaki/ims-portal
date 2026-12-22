@@ -371,8 +371,9 @@ final class CsvImporter
         if ($existing === null) {
             // ── 新規作成 ──
             // メール重複（社員番号未登録なのにメールが既存）はエラー
-            if (get_user_by('email', $f['email'])) {
-                return sprintf('メールアドレス「%s」は既に別ユーザーで使用されています。', $f['email']);
+            $email_error = CsvAccountGuard::email_conflict_error($f['email'], self::email_owner_id($f['email']), null);
+            if ($email_error !== null) {
+                return $email_error;
             }
             $login = $this->unique_login_from_email($f['email']);
             $temp_password = wp_generate_password(16, true, true);
@@ -396,15 +397,23 @@ final class CsvImporter
             update_user_meta($uid, 'auth_type', $f['auth_type']);
         } else {
             // ── 既存更新 ──
+            // 氏名・メールの更新に失敗したら、ほかの項目も保存せずにエラーにする（A28）
             $uid = $existing;
+            $email_error = CsvAccountGuard::email_conflict_error($f['email'], self::email_owner_id($f['email']), $uid);
+            if ($email_error !== null) {
+                return $email_error;
+            }
             $before_login = AccountChangeLogRepository::snapshot($uid); // ログイン情報の変更履歴用（A1）
-            wp_update_user([
+            $updated = wp_update_user([
                 'ID'           => $uid,
                 'user_email'   => $f['email'],
                 'first_name'   => $f['first_name'],
                 'last_name'    => $f['last_name'],
                 'display_name' => trim($f['last_name'] . ' ' . $f['first_name']),
             ]);
+            if (is_wp_error($updated)) {
+                return '社員情報の更新に失敗したため、この行は取り込みませんでした：' . $updated->get_error_message();
+            }
             update_user_meta($uid, 'auth_type', $f['auth_type']);
             // メールアドレス・認証方式が実際に変わったら、変更前後を記録する（A1）
             AccountChangeLogRepository::record_if_changed($uid, $before_login, $operator_id, 'CSV取り込み');
@@ -449,6 +458,13 @@ final class CsvImporter
     }
 
     // ── ヘルパー ───────────────────────────────────────────
+
+    /** そのメールアドレスを使っているユーザーの ID（いなければ null）。 */
+    private static function email_owner_id(string $email): ?int
+    {
+        $user = get_user_by('email', $email);
+        return $user ? (int) $user->ID : null;
+    }
 
     private function resolve_user_code(string $code, array $code_to_uid): ?int
     {
