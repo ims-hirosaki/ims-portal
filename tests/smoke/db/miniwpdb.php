@@ -3,7 +3,7 @@
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 // テスト用の最小 $wpdb 互換（mysqli で本物の MariaDB に接続する）。
 class MiniWpdb {
-  public $prefix='wp_'; public $last_error=''; public $insert_id=0; private $db;
+  public $prefix='wp_'; public $dbname='t'; public $last_error=''; public $insert_id=0; private $db;
   function __construct(){ $this->db=new mysqli(getenv('IMS_TEST_DB_HOST') ?: 'localhost', getenv('IMS_TEST_DB_USER') ?: 'wp', getenv('IMS_TEST_DB_PASS') ?: 'wp', getenv('IMS_TEST_DB_NAME') ?: 't'); $this->db->set_charset('utf8mb4'); }
   private function q($v){ return $v===null?'NULL':(is_int($v)||is_float($v)?(string)$v:"'".$this->db->real_escape_string((string)$v)."'"); }
   function prepare($sql,...$args){ if(count($args)===1&&is_array($args[0]))$args=$args[0]; $i=0;

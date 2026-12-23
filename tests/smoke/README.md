@@ -69,6 +69,8 @@ php tests/smoke/weekly_overtime_test.php   # 1本だけ実行
 | `approval_review_calculator_test.php` | 5h 承認者向け画面の判定（`ApprovalReviewCalculator`）：承認待ちの絞り込み・詳細を見てよい人・承認後に誰へ回るか |
 | `approval_notification_test.php` | 5i 通知の判定（`ApprovalNotifySettings`・`ApprovalNotificationBuilder`）：通知先の選び方・URL の検証・保存内容・本文（5l-3 管理者取消を含む）。5ab-9 利用者の入力が Chat の特別な書き方にならない（A34） |
 | `travel_condition_test.php` | 5ab-12 社員の単価・通勤距離を日ごとに決める判定と、明細1件の計算し直し（`TravelConditionCalculator`・`TravelConditionPlanner`。A12） |
+| `db/audit_datetime_test.php` | 5ab-14 打刻の修正・追加・基本給・手当の記録日時がサイトの時刻で入る（実DB。A41） |
+| `db/punch_edit_lock_test.php` | 5ab-13 打刻の修正・追加・取り消しの同時操作（実DB・2プロセス。A39） |
 | `db/travel_condition_test.php` | 5ab-12 単価・距離の変更後の計算し直し（実DB。使い始める日・提出済みの月・片道・有給・借り上げ・共通単価の変更。A12） |
 | `submission_period_rule_test.php` | 5ab-11 対象期間が終わるまで提出できない判定（最終日の退勤後・休み・夜勤。`SubmissionPeriodRule`。A53） |
 | `db/submission_period_test.php` | 5ab-11 同じ判定を実DBの打刻で確認（提出処理まで。A53） |

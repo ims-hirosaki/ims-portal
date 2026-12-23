@@ -638,6 +638,24 @@ final class PunchService
      */
     public static function correct_punch(int $user_id, int $log_id, string $corrected_datetime, string $reason, bool $confirm_submitted = false): array
     {
+        $owner = self::accessible_log_owner($user_id, $log_id);
+        if ($owner === null) {
+            return self::fail('not_found', '対象の打刻が見つかりません。');
+        }
+        $result = self::with_punch_lock($owner, static fn (): array => self::correct_punch_locked($user_id, $log_id, $corrected_datetime, $reason, $confirm_submitted));
+
+        if ($result['ok']) {
+            // 03_勤怠管理モジュールが日次集計（wp_daily_attendance）を再計算するための受け口。
+            // 対象は修正された打刻の「所有者」（$owner）であり、管理者が他人のログを
+            // 修正した場合は操作者（$user_id）と異なるため取り違えないこと。
+            do_action('ims_timecard_punch_corrected', $owner, $result['work_date'], $result['punched_at'], $log_id);
+        }
+        return $result;
+    }
+
+    /** correct_punch() の本体。対象の打刻はロックの中で読み直して判定する。 */
+    private static function correct_punch_locked(int $user_id, int $log_id, string $corrected_datetime, string $reason, bool $confirm_submitted): array
+    {
         $reason = trim($reason);
         if ($reason === '') {
             return self::fail('reason_required', '修正理由を入力してください。');
@@ -716,11 +734,6 @@ final class PunchService
             return self::fail('db_error', '修正の保存に失敗しました。時間をおいて再度お試しください。', $log['work_date']);
         }
 
-        // 03_勤怠管理モジュールが日次集計（wp_daily_attendance）を再計算するための受け口。
-        // 対象は修正された打刻の「所有者」（$log['user_id']）であり、管理者が他人のログを
-        // 修正した場合は操作者（$user_id）と異なるため取り違えないこと。
-        do_action('ims_timecard_punch_corrected', $log['user_id'], $log['work_date'], $corrected_mysql, $log_id);
-
         return [
             'ok'         => true,
             'code'       => 'ok',
@@ -778,6 +791,18 @@ final class PunchService
      * @return array{ok:bool, code:string, message:string, log_id?:int, punched_at?:string, work_date?:string, punch_type?:string}
      */
     private static function add_punch_core(int $actor_id, int $user_id, string $work_date, string $punch_type, string $punched_at, string $reason, bool $confirm_submitted): array
+    {
+        $result = self::with_punch_lock($user_id, static fn (): array => self::add_punch_locked($actor_id, $user_id, $work_date, $punch_type, $punched_at, $reason, $confirm_submitted));
+
+        if ($result['ok']) {
+            // 03_勤怠管理モジュールが日次集計（wp_daily_attendance）を再計算するための受け口。
+            do_action('ims_timecard_punch_added', $user_id, $work_date, $result['punched_at'], $result['log_id']);
+        }
+        return $result;
+    }
+
+    /** add_punch_core() のうち、ロックの中で行う判定と保存。 */
+    private static function add_punch_locked(int $actor_id, int $user_id, string $work_date, string $punch_type, string $punched_at, string $reason, bool $confirm_submitted): array
     {
         $reason = trim($reason);
         if ($reason === '') {
@@ -856,9 +881,6 @@ final class PunchService
             return self::fail('db_error', '打刻の追加に失敗しました。時間をおいて再度お試しください。', $work_date);
         }
 
-        // 03_勤怠管理モジュールが日次集計（wp_daily_attendance）を再計算するための受け口。
-        do_action('ims_timecard_punch_added', $user_id, $work_date, $new_mysql, $log_id);
-
         return [
             'ok'         => true,
             'code'       => 'ok',
@@ -883,6 +905,22 @@ final class PunchService
      * @return array{ok:bool, code:string, message:string, log_id?:int, work_date?:string}
      */
     public static function void_punch(int $user_id, int $log_id, string $reason, bool $confirm_submitted = false): array
+    {
+        $owner = self::accessible_log_owner($user_id, $log_id);
+        if ($owner === null) {
+            return self::fail('not_found', '対象の打刻が見つかりません。');
+        }
+        $result = self::with_punch_lock($owner, static fn (): array => self::void_punch_locked($user_id, $log_id, $reason, $confirm_submitted));
+
+        if ($result['ok']) {
+            // 03_勤怠管理モジュールが日次集計（wp_daily_attendance）を再計算するための受け口。
+            do_action('ims_timecard_punch_voided', $owner, $result['work_date'], $log_id);
+        }
+        return $result;
+    }
+
+    /** void_punch() の本体。対象の打刻はロックの中で読み直して判定する。 */
+    private static function void_punch_locked(int $user_id, int $log_id, string $reason, bool $confirm_submitted): array
     {
         $reason = trim($reason);
         if ($reason === '') {
@@ -952,9 +990,6 @@ final class PunchService
             return self::fail('db_error', '取り消しの保存に失敗しました。時間をおいて再度お試しください。', $log['work_date']);
         }
 
-        // 03_勤怠管理モジュールが日次集計（wp_daily_attendance）を再計算するための受け口。
-        do_action('ims_timecard_punch_voided', $log['user_id'], $log['work_date'], $log_id);
-
         return [
             'ok'        => true,
             'code'      => 'ok',
@@ -962,6 +997,36 @@ final class PunchService
             'work_date' => $log['work_date'],
             'log_id'    => $log_id,
         ];
+    }
+
+    /**
+     * 打刻の修正・追加・取り消しを、打刻ボタンと同じ「1人ずつ順番に」の中で行う（§7.1。修正管理表 A39）。
+     * 囲まないと、ほぼ同時の2つの操作が両方とも重複・順序の確認を通り、出勤が2件になる等が起きる。
+     * フックは打刻ボタンと同じく、呼び出し側がロックを解放してから出す。
+     *
+     * @param int             $owner_id 打刻の持ち主（操作した人ではない）
+     * @param callable():array $work
+     */
+    private static function with_punch_lock(int $owner_id, callable $work): array
+    {
+        if (!Repository::lock_user_punches($owner_id, self::LOCK_TIMEOUT_SEC)) {
+            return self::fail('duplicate', '打刻を処理中です。しばらくしてからお試しください。');
+        }
+        try {
+            return $work();
+        } finally {
+            Repository::unlock_user_punches($owner_id);
+        }
+    }
+
+    /** 操作者が扱える打刻の持ち主。無い打刻・権限の無い他人の打刻は区別せず null（IDOR対策）。 */
+    private static function accessible_log_owner(int $user_id, int $log_id): ?int
+    {
+        $log = Repository::find_log($log_id);
+        if ($log === null || ($log['user_id'] !== $user_id && !Capabilities::can_manage_users())) {
+            return null;
+        }
+        return (int) $log['user_id'];
     }
 
     // ── フック ──────────────────────────────────────────────

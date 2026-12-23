@@ -117,11 +117,12 @@ final class Repository
             'gps_latitude'   => $data['gps_latitude'] ?? null,
             'gps_longitude'  => $data['gps_longitude'] ?? null,
             'note'           => $data['note'] ?? null,
+            // DDL の既定値はデータベースの時計（世界標準時のことがある）なので、サイトの時刻を明示する（A41）
+            'created_at'     => current_time('mysql'),
         ];
-        // created_at は DDL の DEFAULT CURRENT_TIMESTAMP に任せる。
 
         // NULL を渡す列はフォーマット指定から外せないため、%s/%f を型に合わせて並べる。
-        $formats = ['%d', '%s', '%s', '%s', '%d', '%s', '%f', '%f', '%s'];
+        $formats = ['%d', '%s', '%s', '%s', '%d', '%s', '%f', '%f', '%s', '%s'];
 
         $ok = $wpdb->insert(Schema::logs_table(), $row, $formats);
 
@@ -323,8 +324,9 @@ final class Repository
                 'corrected_datetime' => $corrected_datetime,
                 'reason'             => $reason,
                 'corrected_by'       => $corrected_by,
+                'corrected_at'       => current_time('mysql'), // 取り消し日時と同じくサイトの時刻（A41）
             ],
-            ['%d', '%s', '%s', '%s', '%d']
+            ['%d', '%s', '%s', '%s', '%d', '%s']
         );
         if (!$inserted) {
             $wpdb->query('ROLLBACK');
@@ -373,8 +375,9 @@ final class Repository
                 'punch_type'     => $punch_type,
                 'punched_at'     => $punched_at,
                 'is_auto_filled' => 0,
+                'created_at'     => current_time('mysql'),
             ],
-            ['%d', '%s', '%s', '%s', '%d']
+            ['%d', '%s', '%s', '%s', '%d', '%s']
         );
         if (!$inserted_log) {
             $wpdb->query('ROLLBACK');
@@ -393,8 +396,9 @@ final class Repository
                 'corrected_datetime' => $punched_at,
                 'reason'             => $reason,
                 'corrected_by'       => $added_by,
+                'corrected_at'       => current_time('mysql'),
             ],
-            ['%d', '%s', '%s', '%s', '%d']
+            ['%d', '%s', '%s', '%s', '%d', '%s']
         );
         if (!$inserted_corr) {
             $wpdb->query('ROLLBACK');
