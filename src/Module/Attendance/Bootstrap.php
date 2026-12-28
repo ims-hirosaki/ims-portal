@@ -99,6 +99,7 @@ final class Bootstrap
             AdminTimeRoundingSettingsPage::init(); // ポータル設定 > 打刻丸め設定
             AdminWorkStartSettingsPage::init();    // ポータル設定 > 所定の始業時刻（有給日の自動割り当て）
             AdminConfirmationCancelSettingsPage::init(); // ポータル設定 > 確定の取り消し（3n-2）
+            AdminRemoteAllowancePage::init();      // ポータル設定 > 在宅ワーク手当（日額。5ac-3）
             AdminMonthlySubmissionsPage::init();   // 勤怠管理 > 月次提出状況（3f-4c）
             AdminAttendanceGridPage::init();       // 勤怠管理 > 勤務表の確認（3j-1）
             AdminHolidaySettingsPage::init();      // 勤怠管理 > 休日の設定（法定休日・所定休日。5j-1）

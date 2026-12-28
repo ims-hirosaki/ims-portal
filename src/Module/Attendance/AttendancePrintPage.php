@@ -110,6 +110,7 @@ final class AttendancePrintPage
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="<?php echo esc_url($css('ims-tokens.css')); ?>">
 <link rel="stylesheet" href="<?php echo esc_url($css('attendance-grid.css')); ?>">
+<link rel="stylesheet" href="<?php echo esc_url($css('attendance-remote.css')); ?>">
 <link rel="stylesheet" href="<?php echo esc_url($css('attendance-print.css')); ?>">
 </head>
 <body class="ap-print">

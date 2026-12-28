@@ -29,7 +29,7 @@ function selected($a,$b){} function disabled($c){} function current_time($f){ re
 function sanitize_text_field($s){ return trim((string)$s); } function wp_unslash($s){ return $s; } function nocache_headers(){}
 function add_query_arg($a,$u=''){ return $u.'?'.http_build_query($a); } function admin_url($p=''){ return '/wp-admin/'.$p; } function wp_nonce_url($u,$n){ return $u.'&_wpnonce=x'; }
 function wp_die($m,$t='',$a=[]){ throw new Done(($a['response'] ?? 0).':'.$m); }
-foreach (['AttendanceFlagCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','MonthlySummaryService','AttendanceGridPage','AttendancePrintCalculator','MonthlyStatementCalculator','AttendancePrintPage'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
+foreach (['AttendanceFlagCalculator','RemoteWorkCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','MonthlySummaryService','AttendanceGridPage','AttendancePrintCalculator','MonthlyStatementCalculator','AttendancePrintPage'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
 use IMS\Module\Attendance as A; use IMS\Support\Capabilities as C; use IMS\Support\UserRepository as U; use IMS\Module\User\EmployeeRepository as E;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
 // 事業別明細

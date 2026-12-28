@@ -21,15 +21,19 @@ final class CommutePlanner
     /**
      * その日の通勤費をどう扱うか。
      * ・有給／振替休 … 打刻の有無にかかわらず 0円処理
+     * ・出社していない在宅の日（完全在宅・半日休の残りを自宅で勤務）で出勤打刻あり … 0円処理（5ac-2。03 §3.6）
      * ・それ以外で出勤打刻あり … 全額（半日休も出勤した事実があるので全額）
      * ・出勤打刻なし（欠勤）… 生成しない
      */
-    public static function decide(string $attendance_flag, bool $has_clock_in): string
+    public static function decide(string $attendance_flag, bool $has_clock_in, bool $is_without_office = false): string
     {
         if (in_array($attendance_flag, self::ZERO_FLAGS, true)) {
             return self::ZERO;
         }
-        return $has_clock_in ? self::FULL : self::NONE;
+        if (!$has_clock_in) {
+            return self::NONE;
+        }
+        return $is_without_office ? self::ZERO : self::FULL;
     }
 
     /**

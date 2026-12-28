@@ -98,10 +98,11 @@ final class MonthlySummaryRepository
      * $base_salary が null（基本給の履歴が無い）の場合は snapshot_base_salary を NULL のままにする。
      * $travel_json は 04（交通費・車両借り上げ）の事業別集計のスナップショット（4s。無ければ NULL）。
      * $totals は最終承認の時点で計算し直した月の合計（修正管理表 A4。total_* 列）。null なら提出時の値のまま。
+     * $remote_json は在宅ワーク手当（日数・日額・金額。5ac-4）。
      *
      * @param array<string, int|float>|null $totals MonthlySummaryCalculator::aggregate() の結果
      */
-    public static function final_approve(int $id, int $actor_id, ?int $base_salary, string $allowances_json, ?string $travel_json = null, ?array $totals = null): bool
+    public static function final_approve(int $id, int $actor_id, ?int $base_salary, string $allowances_json, ?string $travel_json = null, ?array $totals = null, ?string $remote_json = null): bool
     {
         global $wpdb;
         $data = [
@@ -111,6 +112,7 @@ final class MonthlySummaryRepository
             'snapshot_base_salary' => $base_salary,
             'snapshot_allowances'  => $allowances_json,
             'snapshot_travel'      => $travel_json,
+            'snapshot_remote_allowance' => $remote_json,
         ];
         if ($totals !== null) {
             $data = array_merge($data, $totals);

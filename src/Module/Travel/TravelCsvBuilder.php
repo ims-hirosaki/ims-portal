@@ -36,7 +36,7 @@ final class TravelCsvBuilder
             $leg   = $record['commute_leg'] ?? null;
             $trip  = $leg === 'outbound' ? '往路' : ($leg === 'inbound' ? '復路' : ($type === 'one_way' ? '片道' : '往復'));
             $km    = ExpenseCalculator::commute_distance((float) $record['distance_km'], $type, $mode);
-            $note  = (int) $record['is_zero_suppressed'] === 1 ? '0円処理（有給・振替休）' : '';
+            $note  = (int) $record['is_zero_suppressed'] === 1 ? '0円処理（有給・振替休・在宅）' : '';
         } else {
             $round = (int) $record['is_round_trip'] === 1;
             $trip  = $round ? '往復' : '片道';

@@ -93,11 +93,22 @@ final class DailyAttendanceRepository
      */
     public static function save_approval_fields(int $user_id, string $work_date, int $scheduled_minutes, array $fields): bool
     {
-        global $wpdb;
         $fields = array_intersect_key($fields, array_flip(self::APPROVAL_FIELDS));
-        if ($fields === []) {
-            return false;
-        }
+        return $fields !== [] && self::save_fields($user_id, $work_date, $scheduled_minutes, $fields);
+    }
+
+    /**
+     * 在宅の区分だけを書く（§3.6。5ac-1）。その日の行が無ければ作る。労働時間・勤怠フラグは触らない。
+     */
+    public static function save_remote_work(int $user_id, string $work_date, int $scheduled_minutes, string $remote_work): bool
+    {
+        return self::save_fields($user_id, $work_date, $scheduled_minutes, ['remote_work' => $remote_work]);
+    }
+
+    /** @param array<string, int|string|null> $fields */
+    private static function save_fields(int $user_id, string $work_date, int $scheduled_minutes, array $fields): bool
+    {
+        global $wpdb;
         $existing_id = $wpdb->get_var($wpdb->prepare(
             'SELECT id FROM ' . self::table() . ' WHERE user_id = %d AND work_date = %s',
             $user_id,

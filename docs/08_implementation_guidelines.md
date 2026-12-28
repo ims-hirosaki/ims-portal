@@ -283,5 +283,5 @@ add_filter('ims_portal_summary_contribute', function (array $summary, int $user_
 |---|---|
 | ローカル開発環境 | `wp-env`（公式Docker）でプラグインをリポジトリ直下に置きマウント。Claude Code 連携の前提 |
 | 07 §10 のデザイン統一タスク（`--moss-tint` の値揺れ等） | 実装時に `ims-tokens.css` へ集約して解消 |
-| WFH手当計算・半休＋半在宅の運用ルール（03_04 申し送り） | 契約条件の確認後に確定 |
+| WFH手当計算・半休＋半在宅の運用ルール（03_04 申し送り） | **確定済み（2026-12-28 ユーザー確認）** → 03 §3.6 |
 | Tier3（Admin SDK ライフサイクル同期） | 運用開始6ヶ月以降に実装検討 |

@@ -18,6 +18,9 @@ t('半日休（午後）出勤 → 全額', P::decide('half_day_pm', true), 'ful
 t('時間休 出勤 → 全額', P::decide('hourly_leave', true), 'full');
 t('休日出勤 → 全額', P::decide('holiday_work', true), 'full');
 t('欠勤（打刻なし・フラグなし）→ 生成しない', P::decide('none', false), 'none');
+t('出社していない在宅 → 0円', P::decide('none', true, true), 'zero');
+t('半日休＋残りを自宅で勤務 → 0円', P::decide('half_day_am', true, true), 'zero');
+t('在宅を選んだだけで打刻なし → 生成しない', P::decide('none', false, true), 'none');
 t('打刻なしの半日休 → 生成しない', P::decide('half_day_am', false), 'none');
 
 t('単価：社員個別を優先', P::resolve_unit_price(25.0, '30.00'), '25.00');

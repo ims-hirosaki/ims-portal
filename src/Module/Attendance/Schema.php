@@ -63,6 +63,7 @@ final class Schema
         // rounded_clock_in_minutes/rounded_clock_out_minutes は要件定義書に無い追加仕様
         // （ユーザー確認済み）。打刻ログの生の実時刻とは別に、勤怠管理上の丸め後時刻
         // （work_date 0時からの経過分）を保持する。WorkTimeCalculator 冒頭コメント参照。
+        // remote_work は本人が月次勤務表で選んだ在宅の区分（§3.6。5ac-1）。勤怠フラグとは別に持つ。
         // overtime_approved / overtime_approved_minutes は 05 の残業申請の決裁完了で書く（05 §4.1。5k）。
         // note は 05 の遅刻・早退申請の決裁完了で「[申請番号N] …」の行を追記する（5k）。
         $ddls[] = "CREATE TABLE {$p}daily_attendance (
@@ -78,6 +79,7 @@ final class Schema
   overtime_legal_min int(11) DEFAULT NULL,
   overtime_illegal_min int(11) DEFAULT NULL,
   late_night_minutes int(11) DEFAULT NULL,
+  remote_work enum('none','full','half') NOT NULL DEFAULT 'none',
   overtime_approved tinyint(1) NOT NULL DEFAULT 0,
   overtime_approved_minutes int(11) DEFAULT NULL,
   note text DEFAULT NULL,
@@ -110,6 +112,7 @@ final class Schema
         // snapshot_travel：04（交通費・車両借り上げ）の事業別集計のスナップショット（DB_VERSION 14。04 §3.4「confirmed 後は
         // wp_monthly_summary のスナップショットに含めて固定する」。ユーザー確認済み）。最終承認で記録し、確定の取り消しで空に戻す
         // （snapshot_base_salary / snapshot_allowances と同じ扱い）。4r は列の追加だけで、記録は 4s で行う。
+        // snapshot_remote_allowance：在宅ワーク手当（日数・日額・金額。§3.6。5ac-4）。snapshot_travel と同じ扱い。
         // 月次締め・提出・承認（§3.4・§3.5・§5.5）。
         // total_* は提出時（3f）に確定する集計値。snapshot_* は最終承認（confirmed）確定時
         // にのみ書き込む（3g。MonthlySummaryService::final_approve()）。
@@ -131,6 +134,7 @@ final class Schema
   snapshot_base_salary int(11) DEFAULT NULL,
   snapshot_allowances json DEFAULT NULL,
   snapshot_travel json DEFAULT NULL,
+  snapshot_remote_allowance json DEFAULT NULL,
   submitted_at datetime DEFAULT NULL,
   first_approved_by bigint(20) unsigned DEFAULT NULL,
   first_approved_at datetime DEFAULT NULL,
@@ -161,10 +165,22 @@ final class Schema
   prev_final_approved_at datetime DEFAULT NULL,
   prev_snapshot_base_salary int(11) DEFAULT NULL,
   prev_snapshot_allowances json DEFAULT NULL,
+  prev_snapshot_remote_allowance json DEFAULT NULL,
   created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY  (id),
   KEY idx_user_month (user_id,target_year_month),
   KEY idx_summary (monthly_summary_id)
+) {$charset};";
+
+        // 在宅ワーク手当の日額（全社共通。§2.5・§5.6。5ac-3）。変更のたびに1行追記し、更新・削除はしない（変更履歴を兼ねる）。
+        $ddls[] = "CREATE TABLE {$p}ims_remote_allowance_rates (
+  id int(11) NOT NULL AUTO_INCREMENT,
+  full_amount int(11) NOT NULL,
+  half_amount int(11) NOT NULL,
+  apply_from char(7) NOT NULL,
+  changed_by bigint(20) unsigned NOT NULL,
+  changed_at datetime NOT NULL,
+  PRIMARY KEY  (id)
 ) {$charset};";
 
         return $ddls;
@@ -196,6 +212,13 @@ final class Schema
     {
         global $wpdb;
         return $wpdb->prefix . 'monthly_confirmation_cancellations';
+    }
+
+    /** 在宅ワーク手当の日額テーブルの物理名（5ac-3）。 */
+    public static function remote_allowance_rates_table(): string
+    {
+        global $wpdb;
+        return $wpdb->prefix . 'ims_remote_allowance_rates';
     }
 
     /** 月次締め・提出・承認テーブルの物理名。 */

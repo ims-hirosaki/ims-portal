@@ -18,6 +18,7 @@ namespace IMS\Module\User {
   final class MasterRepository { public static function all(string $t, bool $i=true): array { return []; } }
 }
 namespace IMS\Module\Attendance {
+  final class RemoteAllowanceRepository { public static $rates=null; public static function rates_for_month(string $ym): ?array { return self::$rates; } }
   final class SalarySnapshotRepository { public static function values_for_month(int $u,string $ym): array { return ['base_salary'=>null,'allowances_json'=>'{}']; } }
   final class MonthlySummaryRepository { public static $canc=[]; public static function find(int $u,string $ym): ?array { return $u===2 ? ['status'=>'submitted','rejection_comment'=>null] : null; } public static function cancellations(int $u,string $ym): array { return self::$canc; } }
   final class AttendanceGridService { public static function month_data(int $u,string $ym): array {
@@ -46,7 +47,7 @@ function wp_nonce_url($u,$n){ return $u.'&_wpnonce=x'; } function wp_nonce_field
 function sanitize_key($s){ return strtolower(preg_replace('/[^a-z0-9_\-]/i','',(string)$s)); }
 function get_userdata($i){ return new WP_User($i,'佐藤'); }
 function wp_die($m){ throw new Exception('die:'.$m); }
-foreach (['BusinessTextColor','AttendanceFlagCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','MonthlySummaryService','ConfirmationCancelCalculator','AttendanceGridPage','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView','AttendancePrintPage','AdminAttendanceGridPage','AdminMonthlySubmissionsPage'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
+foreach (['BusinessTextColor','AttendanceFlagCalculator','RemoteWorkCalculator','RemoteAllowanceCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','MonthlySummaryService','ConfirmationCancelCalculator','AttendanceGridPage','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView','AttendancePrintPage','AdminAttendanceGridPage','AdminMonthlySubmissionsPage'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
 use IMS\Module\Attendance as A; use IMS\Support\Capabilities as C; use IMS\Support\UserRepository as U; use IMS\Module\User\EmployeeRepository as E;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
 function page($get){ $_GET=$get; ob_start(); A\AdminAttendanceGridPage::render(); return ob_get_clean(); }

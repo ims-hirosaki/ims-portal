@@ -15,6 +15,7 @@ if (!defined('ABSPATH')) {
  *
  * ルート：
  *   POST /wp-json/ims/v1/attendance/day/{date}/flag           … 勤怠フラグの設定
+ *   POST /wp-json/ims/v1/attendance/day/{date}/remote-work    … 在宅の区分の設定（5ac-1）
  *   POST /wp-json/ims/v1/attendance/day/{date}/project-hours  … 事業別時間割当ての保存
  *   POST /wp-json/ims/v1/attendance/month/{year_month}/submit … 月次勤務表の提出（3f-4b）
  *
@@ -33,6 +34,7 @@ final class RestController
 {
     private const NAMESPACE = 'ims/v1';
     private const ROUTE_FLAG          = '/attendance/day/(?P<date>\d{4}-\d{2}-\d{2})/flag';
+    private const ROUTE_REMOTE_WORK   = '/attendance/day/(?P<date>\d{4}-\d{2}-\d{2})/remote-work';
     private const ROUTE_PROJECT_HOURS = '/attendance/day/(?P<date>\d{4}-\d{2}-\d{2})/project-hours';
     private const ROUTE_SUBMIT        = '/attendance/month/(?P<year_month>\d{4}-\d{2})/submit';
 
@@ -75,6 +77,23 @@ final class RestController
                 'hourly_leave_minutes' => [
                     'required' => false,
                     'type'     => 'integer',
+                ],
+            ],
+        ]);
+
+        register_rest_route(self::NAMESPACE, self::ROUTE_REMOTE_WORK, [
+            'methods'             => 'POST',
+            'callback'            => [self::class, 'handle_set_remote_work'],
+            'permission_callback' => [self::class, 'can_use'],
+            'args'                => [
+                'date' => [
+                    'required' => true,
+                    'type'     => 'string',
+                ],
+                'remote_work' => [
+                    'required' => true,
+                    'type'     => 'string',
+                    'enum'     => RemoteWorkCalculator::VALUES,
                 ],
             ],
         ]);
@@ -141,6 +160,15 @@ final class RestController
         $result = AttendanceFlagService::set_flag($user_id, $date, $flag, $hourly_leave_minutes);
 
         return self::respond($result, $user_id, $date);
+    }
+
+    /** 在宅の区分の設定（§3.6。本人の分だけ）。 */
+    public static function handle_set_remote_work(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $user_id = get_current_user_id();
+        $date    = (string) $request->get_param('date');
+
+        return self::respond(RemoteWorkService::set($user_id, $date, (string) $request->get_param('remote_work')), $user_id, $date);
     }
 
     /**

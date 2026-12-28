@@ -2,6 +2,7 @@
  * 月次勤務表グリッド（/portal/attendance/）の書き込み操作（3e-2）。
  *
  * ・勤怠フラグの変更（.ag-flag-select の change）
+ * ・在宅の区分の変更（.ag-remote-select の change。5ac-1。ほかの表示に影響しないので読み込み直さない）
  * ・事業別時間割当てモーダル（グリッドセルの dblclick）
  * ・月次提出ボタン（3f-4b。#ag-submit-btn）
  *
@@ -34,6 +35,7 @@
     }
 
     initFlagSelects(table);
+    initRemoteSelects(table);
     initModal(table);
   });
 
@@ -168,6 +170,37 @@
     document.addEventListener('keydown', onKey);
     document.body.appendChild(dialog);
     (actions.querySelector('a') || cancel).focus();
+  }
+
+  // ── 在宅の区分（5ac-1） ─────────────────────────────────
+
+  function initRemoteSelects(table) {
+    table.addEventListener('change', function (e) {
+      var select = e.target.closest('.ag-remote-select');
+      if (!select || !imsAttendanceGrid.isEditable || select.value === select.dataset.current) {
+        return;
+      }
+      var value = select.value;
+      select.disabled = true;
+      postJson(routeFor('remoteWork', select.dataset.date), { remote_work: value })
+        .then(function (res) {
+          if (res.ok) {
+            select.classList.remove('is-' + select.dataset.current);
+            select.classList.add('is-' + value);
+            select.dataset.current = value;
+          } else {
+            select.value = select.dataset.current;
+            window.alert(res.data.message || '保存に失敗しました。');
+          }
+        })
+        .catch(function () {
+          select.value = select.dataset.current;
+          window.alert('通信に失敗しました。時間をおいて再度お試しください。');
+        })
+        .then(function () {
+          select.disabled = false;
+        });
+    });
   }
 
   // ── 事業別時間割当てモーダル ──────────────────────────────
