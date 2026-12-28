@@ -242,11 +242,20 @@ final class MonthlySummaryService
      * 提出後に人事・管理者が打刻を直した分（A5。確認を経て直せる）が、最終承認・弥生CSVに反映されるように。
      * 計算は提出時と同じ MonthlySummaryCalculator::aggregate()。
      *
+     * 5ac-4：在宅ワーク手当（日数 × その月度の日額）も同じ更新で固定する。在宅の日があるのに日額が未設定なら、
+     * 0円のまま確定してしまわないよう承認を止める（支給しない場合は日額を0円で登録する）。
+     *
      * @return true|\WP_Error
      */
     public static function final_approve(int $actor_id, int $target_user_id, string $year_month)
     {
-        return self::run_final_transition($actor_id, $target_user_id, $year_month, static function (int $id) use ($actor_id, $target_user_id, $year_month): bool {
+        return self::run_final_transition($actor_id, $target_user_id, $year_month, static function (int $id) use ($actor_id, $target_user_id, $year_month) {
+            $days   = AttendanceGridService::month_data($target_user_id, $year_month)['days'];
+            $remote = RemoteAllowanceCalculator::calculate(RemoteWorkCalculator::counts($days), RemoteAllowanceRepository::rates_for_month($year_month));
+            if ($remote['is_unset']) {
+                return new \WP_Error('remote_allowance_unset', '在宅勤務の日がありますが、在宅ワーク手当の日額が設定されていません。「ポータル設定 > 在宅ワーク手当」で、' . $year_month . '月度から使う日額を登録してから承認してください（支給しない場合は0円で登録します）。');
+            }
+
             // 対象月末日時点の基本給・手当（集計表の見込み表示と同じ取得処理。4af）
             $values          = SalarySnapshotRepository::values_for_month($target_user_id, $year_month);
             $base_salary     = $values['base_salary'];
@@ -256,9 +265,9 @@ final class MonthlySummaryService
             $travel_json = apply_filters('ims_monthly_summary_final_snapshot', null, $target_user_id, $year_month);
 
             // 月の合計を、承認する時点の日別データで計算し直す（A4）
-            $totals = MonthlySummaryCalculator::aggregate(AttendanceGridService::month_data($target_user_id, $year_month)['days']);
+            $totals = MonthlySummaryCalculator::aggregate($days);
 
-            return MonthlySummaryRepository::final_approve($id, $actor_id, $base_salary, $allowances_json, is_string($travel_json) ? $travel_json : null, $totals);
+            return MonthlySummaryRepository::final_approve($id, $actor_id, $base_salary, $allowances_json, is_string($travel_json) ? $travel_json : null, $totals, RemoteAllowanceCalculator::to_json($remote));
         });
     }
 
@@ -283,7 +292,7 @@ final class MonthlySummaryService
     /**
      * 最終承認・差し戻し共通の前処理（権限・自己承認禁止・ステータス検証）。
      *
-     * @param callable(int): bool $save
+     * @param callable(int): (bool|\WP_Error) $save
      * @return true|\WP_Error
      */
     private static function run_final_transition(int $actor_id, int $target_user_id, string $year_month, callable $save)
@@ -303,7 +312,11 @@ final class MonthlySummaryService
             return new \WP_Error('invalid_status', 'この月度は現在最終承認できる状態ではありません。');
         }
 
-        if (!$save((int) $existing['id'])) {
+        $saved = $save((int) $existing['id']);
+        if ($saved instanceof \WP_Error) {
+            return $saved;
+        }
+        if (!$saved) {
             return new \WP_Error('db_error', '保存に失敗しました。');
         }
 

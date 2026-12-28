@@ -66,4 +66,51 @@ final class RemoteAllowanceCalculator
         }
         return $out;
     }
+
+    /**
+     * 在宅ワーク手当（日数 × 日額）。日数は RemoteWorkCalculator::counts()。
+     *
+     * @param array{full:int, half:int} $counts
+     * @param array{full:int, half:int}|null $rates 未設定なら null
+     * @return array{full_days:int, half_days:int, full_rate:?int, half_rate:?int, amount:int, is_unset:bool}
+     *         is_unset … 在宅の日があるのに日額が未設定
+     */
+    public static function calculate(array $counts, ?array $rates): array
+    {
+        return [
+            'full_days' => $counts['full'],
+            'half_days' => $counts['half'],
+            'full_rate' => $rates['full'] ?? null,
+            'half_rate' => $rates['half'] ?? null,
+            'amount'    => $counts['full'] * ($rates['full'] ?? 0) + $counts['half'] * ($rates['half'] ?? 0),
+            'is_unset'  => $rates === null && $counts['full'] + $counts['half'] > 0,
+        ];
+    }
+
+    /** wp_monthly_summary.snapshot_remote_allowance に保存する形。 @param array<string, mixed> $allowance calculate() の結果 */
+    public static function to_json(array $allowance): string
+    {
+        return (string) json_encode(array_diff_key($allowance, ['is_unset' => true]));
+    }
+
+    /**
+     * 確定済みの月の、記録された手当。記録が無い（在宅ワーク手当を始める前に確定した月）なら null。
+     *
+     * @return array{full_days:int, half_days:int, full_rate:?int, half_rate:?int, amount:int, is_unset:bool}|null
+     */
+    public static function from_json(mixed $json): ?array
+    {
+        $data = is_string($json) ? json_decode($json, true) : null;
+        if (!is_array($data) || !isset($data['amount'])) {
+            return null;
+        }
+        return [
+            'full_days' => (int) ($data['full_days'] ?? 0),
+            'half_days' => (int) ($data['half_days'] ?? 0),
+            'full_rate' => isset($data['full_rate']) ? (int) $data['full_rate'] : null,
+            'half_rate' => isset($data['half_rate']) ? (int) $data['half_rate'] : null,
+            'amount'    => (int) $data['amount'],
+            'is_unset'  => false,
+        ];
+    }
 }

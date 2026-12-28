@@ -7,6 +7,7 @@ define('IMS_SMOKE_ROOT', dirname(__DIR__, 2));
 
 namespace IMS\Module\User { final class MasterRepository { public static $rows=[]; public static function all(string $t, bool $i=true): array { return self::$rows; } } }
 namespace IMS\Module\Attendance {
+  final class RemoteAllowanceRepository { public static $rates=null; public static function rates_for_month(string $ym): ?array { return self::$rates; } }
   final class MonthlySummaryRepository { public static $row=null; public static function find(int $u,string $ym): ?array { return self::$row; } }
   final class AttendanceGridService { public static $days=[]; public static function month_data(int $u,string $ym): array { return ['days'=>self::$days]; } }
   final class SalarySnapshotRepository { public static $values=['base_salary'=>null,'allowances_json'=>'{}']; public static $calls=0; public static function values_for_month(int $u,string $ym): array { self::$calls++; return self::$values; } }
@@ -17,7 +18,7 @@ class WP_User { public $ID; public $display_name; function __construct($id,$n){$
 function get_userdata($i){ return new WP_User($i,'佐藤 一郎'); } function get_user_meta($i,$k,$s){ return 'E001'; }
 function esc_html($s){ return htmlspecialchars((string)$s,ENT_QUOTES); } function esc_attr($s){ return esc_html($s); }
 $EXPENSES=null; function apply_filters($n,$v,...$a){ global $EXPENSES; return $n==='ims_monthly_statement_expenses' ? $EXPENSES : $v; }
-foreach (['AttendanceFlagCalculator','RemoteWorkCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
+foreach (['AttendanceFlagCalculator','RemoteWorkCalculator','RemoteAllowanceCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
 use IMS\Module\Attendance as A; use IMS\Module\Attendance\MonthlyStatementCalculator as C;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
 $days=['2026-09-01'=>['attendance_flag'=>'none','clock_in_minutes'=>540,'actual_minutes'=>480,'rounded_actual_minutes'=>480,'overtime_legal_min'=>0,'overtime_illegal_min'=>0,'late_night_minutes'=>0],
@@ -115,5 +116,18 @@ t('描画（見込み）：見込みの説明', [str_contains($h,'今の給与�
 A\SalarySnapshotRepository::$calls=0; A\MonthlySummaryRepository::$row=$conf2;
 ob_start(); A\MonthlyStatementView::render(1,'2026-09'); $h=ob_get_clean();
 t('描画（確定済み）：見込みの印なし・給与設定を読まない', [str_contains($h,'見込み'),A\SalarySnapshotRepository::$calls], [false,0]);
+// 5ac-4 在宅ワーク手当
+$DAY=['attendance_flag'=>'none','clock_in_minutes'=>540,'actual_minutes'=>480,'rounded_actual_minutes'=>480,'overtime_legal_min'=>0,'overtime_illegal_min'=>0,'late_night_minutes'=>0];
+A\AttendanceGridService::$days=['a'=>$DAY+['remote_work'=>'full'],'b'=>$DAY+['remote_work'=>'full'],'c'=>$DAY+['remote_work'=>'half']];
+$draw=function($row,$rates){ A\MonthlySummaryRepository::$row=$row; A\RemoteAllowanceRepository::$rates=$rates; ob_start(); A\MonthlyStatementView::render(1,'2026-09'); return ob_get_clean(); };
+t('在宅：手当が無い月は総支給額が変わらない', C::gross_total($e,$EXPENSES,0), 248910);
+$h=$draw(null,['full'=>250,'half'=>100]);
+t('在宅（見込み）：内訳・日数・総支給額・印', [str_contains($h,'完全在宅（2日 × 250円）'),str_contains($h,'半日在宅（1日 × 100円）'),str_contains($h,'600円'),str_contains($h,'完全在宅 2日／半日在宅 1日'),str_contains($h,'249,510円'),substr_count($h,'最終承認前のため見込み')], [true,true,true,true,true,3]);
+$h=$draw(null,null);
+t('在宅：日額が未設定', [str_contains($h,'日額がまだ設定されていない'),str_contains($h,'248,910円')], [true,true]);
+$h=$draw(['snapshot_remote_allowance'=>'{"full_days":2,"half_days":0,"full_rate":300,"half_rate":0,"amount":600}']+$conf2,['full'=>999,'half'=>999]);
+t('在宅（確定済み）：記録した値を使う', [str_contains($h,'完全在宅（2日 × 300円）'),str_contains($h,'249,510円'),str_contains($h,'999'),str_contains($h,'見込み')], [true,true,false,false]);
+$h=$draw($conf2,['full'=>999,'half'=>999]);
+t('在宅（確定済み・記録なし）：手当を足さない', [str_contains($h,'在宅ワーク手当'),str_contains($h,'248,910円')], [false,true]);
 echo $f? "FAILED $f\n" : "ALL PASS\n"; exit($f?1:0);
 }

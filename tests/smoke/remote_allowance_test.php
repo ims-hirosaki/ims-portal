@@ -24,4 +24,14 @@ t('次の変更の前まで', C::rates_for_month($h,'2027-03'), ['full'=>300,'ha
 t('並び順によらない', C::rates_for_month(array_reverse($h),'2027-01'), ['full'=>300,'half'=>0]);
 t('今後の日額', C::upcoming($h,'2026-12'), ['2027-01'=>['full'=>300,'half'=>0],'2027-04'=>['full'=>400,'half'=>200]]);
 t('履歴なし', [C::rates_for_month([],'2026-12'),C::upcoming([],'2026-12')], [null,[]]);
+
+// 5ac-4 手当の計算
+$a=C::calculate(['full'=>3,'half'=>1],['full'=>250,'half'=>100]);
+t('日数×日額', $a, ['full_days'=>3,'half_days'=>1,'full_rate'=>250,'half_rate'=>100,'amount'=>850,'is_unset'=>false]);
+t('半日在宅が0円', C::calculate(['full'=>1,'half'=>5],['full'=>250,'half'=>0])['amount'], 250);
+t('日額が未設定で在宅の日がある', array_intersect_key(C::calculate(['full'=>0,'half'=>1],null),['amount'=>1,'is_unset'=>1]), ['amount'=>0,'is_unset'=>true]);
+t('在宅の日が無ければ未設定でもよい', C::calculate(['full'=>0,'half'=>0],null)['is_unset'], false);
+t('0円で登録していれば未設定ではない', C::calculate(['full'=>1,'half'=>0],['full'=>0,'half'=>0])['is_unset'], false);
+t('保存して読み戻しても同じ', C::from_json(C::to_json($a)), $a);
+t('記録なし・壊れた記録', [C::from_json(null),C::from_json(''),C::from_json('{}')], [null,null,null]);
 echo $f ? "\n$f FAILED\n" : "\nALL PASS\n"; exit($f?1:0);

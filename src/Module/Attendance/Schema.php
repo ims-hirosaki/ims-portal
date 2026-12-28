@@ -112,6 +112,7 @@ final class Schema
         // snapshot_travel：04（交通費・車両借り上げ）の事業別集計のスナップショット（DB_VERSION 14。04 §3.4「confirmed 後は
         // wp_monthly_summary のスナップショットに含めて固定する」。ユーザー確認済み）。最終承認で記録し、確定の取り消しで空に戻す
         // （snapshot_base_salary / snapshot_allowances と同じ扱い）。4r は列の追加だけで、記録は 4s で行う。
+        // snapshot_remote_allowance：在宅ワーク手当（日数・日額・金額。§3.6。5ac-4）。snapshot_travel と同じ扱い。
         // 月次締め・提出・承認（§3.4・§3.5・§5.5）。
         // total_* は提出時（3f）に確定する集計値。snapshot_* は最終承認（confirmed）確定時
         // にのみ書き込む（3g。MonthlySummaryService::final_approve()）。
@@ -133,6 +134,7 @@ final class Schema
   snapshot_base_salary int(11) DEFAULT NULL,
   snapshot_allowances json DEFAULT NULL,
   snapshot_travel json DEFAULT NULL,
+  snapshot_remote_allowance json DEFAULT NULL,
   submitted_at datetime DEFAULT NULL,
   first_approved_by bigint(20) unsigned DEFAULT NULL,
   first_approved_at datetime DEFAULT NULL,
@@ -163,6 +165,7 @@ final class Schema
   prev_final_approved_at datetime DEFAULT NULL,
   prev_snapshot_base_salary int(11) DEFAULT NULL,
   prev_snapshot_allowances json DEFAULT NULL,
+  prev_snapshot_remote_allowance json DEFAULT NULL,
   created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY  (id),
   KEY idx_user_month (user_id,target_year_month),

@@ -58,6 +58,7 @@ final class ConfirmationCancelCalculator
             'snapshot_base_salary' => null,
             'snapshot_allowances'  => null,
             'snapshot_travel'      => null, // 04（交通費・車両借り上げ）の事業別集計のスナップショットも空に戻す（4s）
+            'snapshot_remote_allowance' => null, // 在宅ワーク手当も同じ（5ac-4）
         ];
         if ($returned_status === MonthlySummaryCalculator::REJECTED_BY_ADMIN) {
             $data['last_rejected_by']  = $actor_id;
@@ -87,6 +88,7 @@ final class ConfirmationCancelCalculator
             'prev_final_approved_at'    => $summary['final_approved_at'] ?? null,
             'prev_snapshot_base_salary' => $summary['snapshot_base_salary'] ?? null,
             'prev_snapshot_allowances'  => $summary['snapshot_allowances'] ?? null,
+            'prev_snapshot_remote_allowance' => $summary['snapshot_remote_allowance'] ?? null,
         ];
     }
 

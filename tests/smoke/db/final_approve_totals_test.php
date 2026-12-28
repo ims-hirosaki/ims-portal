@@ -31,7 +31,7 @@ use IMS\Module\Attendance\MonthlySummaryRepository as R;
 use IMS\Module\Attendance\MonthlySummaryCalculator as C;
 use IMS\Module\Attendance\AttendanceGridService as G;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
-$wpdb->query('DELETE FROM wp_monthly_summary');
+$wpdb->query('DELETE FROM wp_monthly_summary'); $wpdb->query('DELETE FROM wp_ims_remote_allowance_rates'); $wpdb->query('DELETE FROM wp_monthly_confirmation_cancellations');
 $day = fn(int $actual, int $illegal) => ['attendance_flag'=>'none','clock_in_minutes'=>540,'actual_minutes'=>$actual,'overtime_legal_min'=>0,'overtime_illegal_min'=>$illegal,'late_night_minutes'=>0];
 
 // 提出時：12/10 は 9:00〜18:00（実労働8時間）
@@ -65,5 +65,23 @@ t('最終承認し直すと、その時点の値', (int)$row()['total_actual_min
 $wpdb->query("UPDATE wp_monthly_summary SET status='checked', total_actual_minutes=1 WHERE user_id=2");
 M::final_reject(1, 2, '2026-12', '確認して');
 t('差し戻しでは合計を書き換えない', (int)$row()['total_actual_minutes'], 1);
+
+// 5ac-4 在宅ワーク手当：最終承認で日数・日額・金額を固定する
+use IMS\Module\Attendance\RemoteAllowanceRepository as RA;
+$snap = fn() => $row()['snapshot_remote_allowance'];
+$wpdb->query("UPDATE wp_monthly_summary SET status='checked' WHERE user_id=2");
+G::$days = ['2026-12-10'=>$day(480,0)+['remote_work'=>'full','rounded_actual_minutes'=>480], '2026-12-11'=>$day(480,0)+['remote_work'=>'half','rounded_actual_minutes'=>480]];
+$r = M::final_approve(1, 2, '2026-12');
+t('日額が未設定なら承認を止める', [is_wp_error($r) ? $r->get_error_code() : 'ok', $row()['status']], ['remote_allowance_unset','checked']);
+RA::add(250, 100, '2026-12', 1); RA::add(999, 999, '2027-01', 1);
+t('日額を登録すれば承認できる', M::final_approve(1, 2, '2026-12'), true);
+t('日数・日額・金額を記録', json_decode($snap(), true), ['full_days'=>1,'half_days'=>1,'full_rate'=>250,'half_rate'=>100,'amount'=>350]);
+RA::add(500, 500, '2026-12', 1);
+t('確定後に日額を変えても記録は変わらない', json_decode($snap(), true)['amount'], 350);
+M::cancel_confirmation(1, 2, '2026-12', 'checked', '日額の修正');
+t('確定の取り消しで空に戻る', $snap(), null);
+t('取り消し前の値は取り消し記録に残る', json_decode((string) $wpdb->get_var("SELECT prev_snapshot_remote_allowance FROM wp_monthly_confirmation_cancellations ORDER BY id DESC LIMIT 1"), true)['amount'], 350);
+M::final_approve(1, 2, '2026-12');
+t('承認し直すと新しい日額', json_decode($snap(), true)['amount'], 1000);
 echo $f?"FAILED $f\n":"ALL PASS\n"; exit($f?1:0);
 }
