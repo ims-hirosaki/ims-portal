@@ -88,7 +88,7 @@ final class CommuteEditService
             return new \WP_Error('validation', '往復の通勤だけ、往路・復路に分けられます。');
         }
         if ((int) $record['is_zero_suppressed'] === 1) {
-            return new \WP_Error('validation', '有給・振替休の日（0円）は、往路・復路に分けられません。');
+            return new \WP_Error('validation', '有給・振替休・在宅の日（0円）は、往路・復路に分けられません。');
         }
 
         $amount = ExpenseCalculator::commute_amount((float) $record['distance_km'], 'one_way', (float) $record['unit_price'], CalcSettings::rounding_mode());

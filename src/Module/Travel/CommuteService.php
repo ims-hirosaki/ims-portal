@@ -7,6 +7,7 @@ namespace IMS\Module\Travel;
 use IMS\Module\Attendance\BusinessRepository;
 use IMS\Module\Attendance\DailyAttendanceRepository;
 use IMS\Module\Attendance\MonthlySummaryService;
+use IMS\Module\Attendance\RemoteWorkCalculator;
 use IMS\Module\Attendance\SalaryCycleSettings;
 use IMS\Module\Timecard\Repository as TimecardRepository;
 
@@ -84,7 +85,10 @@ final class CommuteService
             }
         }
 
-        $decision = CommutePlanner::decide($flag, $has_clock_in);
+        $without_office = RemoteWorkCalculator::is_without_office($flag, (string) ($daily['remote_work'] ?? RemoteWorkCalculator::NONE));
+        $decision       = CommutePlanner::decide($flag, $has_clock_in, $without_office);
+        // 有給用の既定の事業を入れるのは、有給・振替休で0円にする日だけ。在宅の日は働いた事業が事業別時間から入る。
+        $zero_business_id = $without_office ? null : self::zero_business_id();
         $mode     = CalcSettings::rounding_mode();
         $existing = ExpenseRepository::commutes_for_date($user_id, $work_date);
 
@@ -95,7 +99,7 @@ final class CommuteService
             // 往路・復路に分けた日は2件。それぞれを判定に合わせて直す。
             $result = self::RESULT_UNCHANGED;
             foreach ($existing as $rec) {
-                $update = CommutePlanner::reconcile($rec, $decision, $mode, self::zero_business_id());
+                $update = CommutePlanner::reconcile($rec, $decision, $mode, $zero_business_id);
                 if ($update === null) {
                     continue;
                 }
@@ -104,7 +108,7 @@ final class CommuteService
                 }
                 $result = self::RESULT_UPDATED;
                 if (($update['amount'] ?? null) === 0 && (int) $rec['amount'] > 0) {
-                    // 金額の入っていた通勤を0円にした（有給・振替休）。05 がスタッフへのお知らせに使う（04 §3.1。5o-3）。
+                    // 金額の入っていた通勤を0円にした（有給・振替休・在宅）。05 がスタッフへのお知らせに使う（04 §3.1。5o-3）。
                     do_action('ims_travel_commute_zeroed', $user_id, $work_date, (int) $rec['amount']);
                 }
             }
@@ -112,7 +116,7 @@ final class CommuteService
         }
 
         $price = TravelConditionService::unit_price($user_id, $work_date); // その日に効いている単価（4aa・A12）
-        $row   = CommutePlanner::new_record($user_id, $work_date, $decision, TravelConditionService::one_way_km($user_id, $work_date), $price, $mode, self::zero_business_id());
+        $row   = CommutePlanner::new_record($user_id, $work_date, $decision, TravelConditionService::one_way_km($user_id, $work_date), $price, $mode, $zero_business_id);
         if ($row === null) {
             return self::RESULT_UNCHANGED;
         }

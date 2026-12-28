@@ -8,6 +8,7 @@ use IMS\Module\Attendance\AttendanceFlagCalculator;
 use IMS\Module\Attendance\AttendanceGridService;
 use IMS\Module\Attendance\BusinessRepository;
 use IMS\Module\Attendance\MonthlySummaryService;
+use IMS\Module\Attendance\RemoteWorkCalculator;
 
 if (!defined('ABSPATH')) {
     exit;
@@ -67,7 +68,8 @@ final class TravelTabView
         }
         $flags = [];
         foreach (AttendanceGridService::month_data($user_id, $year_month)['days'] as $date => $day) {
-            $flags[$date] = (string) $day['attendance_flag'];
+            $flag         = (string) $day['attendance_flag'];
+            $flags[$date] = RemoteWorkCalculator::is_without_office($flag, (string) ($day['remote_work'] ?? RemoteWorkCalculator::NONE)) ? TravelTabCalculator::REMOTE : $flag;
         }
 
         $commutes = ExpenseRepository::commutes_in_range($user_id, $start, $end);
@@ -108,7 +110,7 @@ final class TravelTabView
                         </tfoot>
                     </table>
                 </div>
-                <p class="tv-note">通勤の交通費は、出勤の打刻をした日に自動で作られます。有給・振替休の日は0円になります。距離は通勤の往復距離（片道のときは片道）を、計算ルールに沿って丸めた値です。</p>
+                <p class="tv-note">通勤の交通費は、出勤の打刻をした日に自動で作られます。有給・振替休の日と、出社していない在宅の日は0円になります。距離は通勤の往復距離（片道のときは片道）を、計算ルールに沿って丸めた値です。</p>
             </div>
 
             <aside class="tv-side">

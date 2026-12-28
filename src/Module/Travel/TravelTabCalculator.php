@@ -9,11 +9,14 @@ namespace IMS\Module\Travel;
  */
 final class TravelTabCalculator
 {
+    public const REMOTE = 'remote'; // 出社していない在宅の日（勤怠フラグではない。5ac-2）
+
     /** 0円処理になる勤怠フラグ（CommutePlanner と同じ）と、画面の理由ラベル。 */
     private const ZERO_REASON = [
         'paid_leave'           => '有給',
         'legal_substitute'     => '法定振替休',
         'scheduled_substitute' => '所定振替休',
+        self::REMOTE           => '在宅',
     ];
 
     /**
@@ -22,7 +25,7 @@ final class TravelTabCalculator
      *
      * @param array<int, array<string, mixed>>           $commutes         期間内の通勤レコード（work_date を持つ。同じ日は往路→復路の順）
      * @param array<int, array{id:int, name:string, color:string}> $businesses 事業ID → 事業
-     * @param array<string, string>                      $flags_by_date    勤務日 → 勤怠フラグ
+     * @param array<string, string>                      $flags_by_date    勤務日 → 勤怠フラグ（出社していない在宅の日は self::REMOTE）
      * @param array<string, int>                         $suggested_by_date 勤務日 → 複数事業の日の最多の事業ID（未設定なら候補、同じ事業が設定済みなら business_is_top）
      * @return array<int, array<string, mixed>>
      */

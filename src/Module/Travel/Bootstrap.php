@@ -41,6 +41,7 @@ final class Bootstrap
         add_action('ims_timecard_punch_added', [CommuteService::class, 'on_day_changed'], 10, 2);  // 打刻の追加（出勤の追加を含む）
         add_action('ims_timecard_punch_voided', [CommuteService::class, 'on_day_changed'], 10, 2); // 打刻の取り消し（出勤が無くなった日の通勤費を片付ける。4q）
         add_action('ims_attendance_flag_changed', [CommuteService::class, 'on_day_changed'], 10, 2); // 勤怠フラグの変更
+        add_action('ims_attendance_remote_work_changed', [CommuteService::class, 'on_day_changed'], 10, 2); // 在宅の区分の変更（5ac-2）
 
         add_action(\IMS\Module\User\TravelConditionRepository::HOOK, [TravelConditionService::class, 'on_changed'], 10, 2); // 社員の単価・通勤距離の変更（A12）
 
