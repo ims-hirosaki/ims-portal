@@ -20,7 +20,6 @@ if (!defined('ABSPATH')) {
  *   渡す値を表示する（03は04を知らない。フィルタに応答が無ければ「準備中」と出す。4i）
  * ・欠勤日数 … 稼働日カレンダー未実装（弥生CSVと同じく集計しない。ユーザー確認済み）
  * ・遅刻早退 … 所定の始業・終業時刻のデータが無い
- * ・在宅日数 … 在宅を表す勤怠フラグが無い
  */
 final class MonthlyStatementView
 {
@@ -33,6 +32,7 @@ final class MonthlyStatementView
 
         $totals = MonthlyStatementCalculator::totals($summary, $data['days']);
         $hourly = MonthlyStatementCalculator::hourly_leave($data['days']);
+        $remote = RemoteWorkCalculator::counts($data['days']); // 在宅の日数（§3.6）
         $confirmed = MonthlyStatementCalculator::is_confirmed($summary);
         // 最終承認前は、今の給与設定（対象月末日時点）から見込みを出す（4af）。確定済みの月は記録した値だけを使う。
         $estimate = $confirmed ? null : SalarySnapshotRepository::values_for_month($user_id, $year_month);
@@ -93,9 +93,9 @@ final class MonthlyStatementView
                     <tr><th>時間休</th><td class="ag-st-num"><?php echo esc_html($hourly['days'] . '日（' . AttendancePrintCalculator::format_hours($hourly['minutes']) . '）'); ?></td></tr>
                     <tr><th>欠勤</th><td class="ag-st-num ag-st-muted">集計していません</td></tr>
                     <tr><th>遅刻・早退</th><td class="ag-st-num ag-st-muted">集計していません</td></tr>
-                    <tr><th>在宅</th><td class="ag-st-num ag-st-muted">集計していません</td></tr>
+                    <tr><th>在宅</th><td class="ag-st-num"><?php echo esc_html(RemoteWorkCalculator::counts_label($remote)); ?></td></tr>
                 </table>
-                <p class="ag-st-note">欠勤・遅刻早退・在宅は、会社の稼働日や始業時刻などの設定がまだ無いため集計していません。</p>
+                <p class="ag-st-note">在宅は、出勤と退勤の打刻がそろった日を数えます。半日休の残りを自宅で働いた日は「半日在宅」に入ります。<br>欠勤・遅刻早退は、会社の稼働日や始業時刻などの設定がまだ無いため集計していません。</p>
             </section>
 
             <?php if ($expenses === null) : ?>

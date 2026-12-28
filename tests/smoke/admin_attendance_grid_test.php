@@ -46,7 +46,7 @@ function wp_nonce_url($u,$n){ return $u.'&_wpnonce=x'; } function wp_nonce_field
 function sanitize_key($s){ return strtolower(preg_replace('/[^a-z0-9_\-]/i','',(string)$s)); }
 function get_userdata($i){ return new WP_User($i,'佐藤'); }
 function wp_die($m){ throw new Exception('die:'.$m); }
-foreach (['BusinessTextColor','AttendanceFlagCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','MonthlySummaryService','ConfirmationCancelCalculator','AttendanceGridPage','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView','AttendancePrintPage','AdminAttendanceGridPage','AdminMonthlySubmissionsPage'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
+foreach (['BusinessTextColor','AttendanceFlagCalculator','RemoteWorkCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','MonthlySummaryService','ConfirmationCancelCalculator','AttendanceGridPage','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView','AttendancePrintPage','AdminAttendanceGridPage','AdminMonthlySubmissionsPage'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
 use IMS\Module\Attendance as A; use IMS\Support\Capabilities as C; use IMS\Support\UserRepository as U; use IMS\Module\User\EmployeeRepository as E;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
 function page($get){ $_GET=$get; ob_start(); A\AdminAttendanceGridPage::render(); return ob_get_clean(); }

@@ -17,7 +17,7 @@ class WP_User { public $ID; public $display_name; function __construct($id,$n){$
 function get_userdata($i){ return new WP_User($i,'佐藤 一郎'); } function get_user_meta($i,$k,$s){ return 'E001'; }
 function esc_html($s){ return htmlspecialchars((string)$s,ENT_QUOTES); } function esc_attr($s){ return esc_html($s); }
 $EXPENSES=null; function apply_filters($n,$v,...$a){ global $EXPENSES; return $n==='ims_monthly_statement_expenses' ? $EXPENSES : $v; }
-foreach (['AttendanceFlagCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
+foreach (['AttendanceFlagCalculator','RemoteWorkCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
 use IMS\Module\Attendance as A; use IMS\Module\Attendance\MonthlyStatementCalculator as C;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
 $days=['2026-09-01'=>['attendance_flag'=>'none','clock_in_minutes'=>540,'actual_minutes'=>480,'rounded_actual_minutes'=>480,'overtime_legal_min'=>0,'overtime_illegal_min'=>0,'late_night_minutes'=>0],

@@ -19,7 +19,7 @@ function esc_attr_e($s,$d=''){ echo esc_attr($s); } function __($s,$d=''){ retur
 function add_query_arg($a,$u=''){ return $u.'?'.http_build_query($a); } function home_url($p){ return 'https://x'.$p; }
 $GLOBALS['ims_test_extra_tabs']=[]; function apply_filters($h,$v){ return $h==='ims_attendance_extra_tabs' ? $GLOBALS['ims_test_extra_tabs'] : $v; }
 function sanitize_key($s){ return strtolower(preg_replace('/[^a-z0-9_\-]/i','',(string)$s)); } function wp_unslash($s){ return $s; }
-foreach (['AttendanceFlagCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','AttendanceGridPage','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
+foreach (['AttendanceFlagCalculator','RemoteWorkCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','AttendanceGridPage','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
 use IMS\Module\Attendance as A;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
 $call=function($m,...$a){ $r=new ReflectionMethod(A\AttendanceGridPage::class,$m); $r->setAccessible(true); return $r->invoke(null,...$a); };

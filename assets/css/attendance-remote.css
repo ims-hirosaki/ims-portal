@@ -1,0 +1,14 @@
+/* 月次勤務表の「在宅」行（03 §3.6。5ac-1）。勤怠画面・勤務表の確認・印刷用勤務表で共通。 */
+.ag-table .ag-remote-select {
+  max-width: 90px;
+  font-size: 10.5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-raised);
+  color: var(--sub);
+}
+.ag-table .ag-remote-select.is-full { background: var(--indigo-tint); color: var(--ink); font-weight: 700; }
+.ag-table .ag-remote-select.is-half { background: var(--gold-tint); color: var(--ink); font-weight: 700; }
+.ag-table .ag-remote-text { font-size: 10.5px; font-weight: 700; color: var(--ink); }
+.ap-print .ag-table .ag-remote-text { font-size: 5pt; font-weight: 400; }
+.ap-print .ag-row-remote td { white-space: normal; }

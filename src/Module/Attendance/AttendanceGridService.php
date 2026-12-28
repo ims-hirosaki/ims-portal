@@ -42,7 +42,7 @@ final class AttendanceGridService
      *     date:string, day:int, dow:int,
      *     clock_in_minutes:?int, clock_out_minutes:?int,
      *     breaks: array<int, array{0:int, 1:int}>,
-     *     attendance_flag:string, flag_label:string, hourly_leave_minutes:?int,
+     *     attendance_flag:string, flag_label:string, hourly_leave_minutes:?int, remote_work:string,
      *     actual_minutes:?int, overtime_legal_min:?int, overtime_illegal_min:?int, late_night_minutes:?int,
      *     rounded_actual_minutes:?int,
      *     allocations: array<int, array{business_id:int, start_minutes:int, end_minutes:int}>,
@@ -182,6 +182,7 @@ final class AttendanceGridService
             'attendance_flag'     => $flag,
             'flag_label'          => AttendanceFlagCalculator::label($flag),
             'hourly_leave_minutes' => $hourly_leave_minutes,
+            'remote_work'         => RemoteWorkCalculator::effective($flag, (string) ($daily['remote_work'] ?? RemoteWorkCalculator::NONE)), // 在宅の区分（5ac-1）
 
             'actual_minutes'       => $daily['actual_minutes'] ?? null,
             'overtime_legal_min'   => $daily['overtime_legal_min'] ?? null,

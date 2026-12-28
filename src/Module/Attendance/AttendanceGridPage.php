@@ -94,6 +94,12 @@ final class AttendanceGridPage
             ['ims-attendance-grid'],
             IMS_PORTAL_VERSION
         );
+        wp_enqueue_style(
+            'ims-attendance-remote',
+            IMS_PORTAL_URL . 'assets/css/attendance-remote.css',
+            ['ims-attendance-grid'],
+            IMS_PORTAL_VERSION
+        );
         wp_enqueue_script(
             'ims-attendance-grid',
             IMS_PORTAL_URL . 'assets/js/attendance-grid.js',
@@ -136,6 +142,7 @@ final class AttendanceGridPage
         wp_localize_script('ims-attendance-grid', 'imsAttendanceGrid', [
             'routes' => [
                 'flag'          => 'attendance/day/{date}/flag',
+                'remoteWork'    => 'attendance/day/{date}/remote-work',
                 'projectHours'  => 'attendance/day/{date}/project-hours',
                 'submit'        => 'attendance/month/{year_month}/submit',
             ],
@@ -296,7 +303,7 @@ final class AttendanceGridPage
             <?php endif; ?>
         </p>
         <p class="ag-note">
-            <?php esc_html_e('セルをダブルクリックすると、その日の事業別時間を入力できます。勤怠フラグは下の「勤怠フラグ」行から変更できます。入力が終わったら、下の「提出する」ボタンから提出してください。', 'ims-portal'); ?>
+            <?php esc_html_e('セルをダブルクリックすると、その日の事業別時間を入力できます。勤怠フラグは下の「勤怠フラグ」行から変更できます。自宅で働いた日は、その下の「在宅」行で選んでください。入力が終わったら、下の「提出する」ボタンから提出してください。', 'ims-portal'); ?>
         </p>
         <?php
     }
@@ -386,6 +393,7 @@ final class AttendanceGridPage
                             </td>
                         <?php endforeach; ?>
                     </tr>
+                    <?php self::render_remote_row($days, $is_editable); ?>
                     <tr class="ag-row-summary">
                         <th class="ag-col-time"><?php esc_html_e('出勤', 'ims-portal'); ?></th>
                         <?php foreach ($days as $day) : ?>
@@ -429,6 +437,43 @@ final class AttendanceGridPage
                 </tbody>
             </table>
         </div>
+        <?php
+    }
+
+    /**
+     * 在宅の行（§3.6。5ac-1）。編集できるときはプルダウン、読み取り専用（提出後・管理者の確認画面・印刷）では文字で出す。
+     * 読み取り専用で在宅の日が1日も無ければ、行ごと出さない。
+     *
+     * @param array<string, array<string, mixed>> $days
+     */
+    private static function render_remote_row(array $days, bool $is_editable): void
+    {
+        $value_of = static fn(array $day): string => (string) ($day['remote_work'] ?? RemoteWorkCalculator::NONE);
+        if (!$is_editable && array_filter($days, static fn(array $day): bool => $value_of($day) !== RemoteWorkCalculator::NONE) === []) {
+            return;
+        }
+        ?>
+                    <tr class="ag-row-summary ag-row-remote">
+                        <th class="ag-col-time"><?php esc_html_e('在宅', 'ims-portal'); ?></th>
+                        <?php foreach ($days as $day) : ?>
+                            <?php
+                            $value   = $value_of($day);
+                            $flag    = (string) $day['attendance_flag'];
+                            $options = RemoteWorkCalculator::options($flag);
+                            ?>
+                            <td class="<?php echo esc_attr(self::day_cell_class($day)); ?>">
+                                <?php if ($is_editable && $options !== []) : ?>
+                                    <select class="ag-remote-select is-<?php echo esc_attr($value); ?>" data-date="<?php echo esc_attr($day['date']); ?>" data-current="<?php echo esc_attr($value); ?>" aria-label="<?php echo esc_attr((int) $day['day'] . '日の在宅'); ?>">
+                                        <?php foreach ($options as $option) : ?>
+                                            <option value="<?php echo esc_attr($option); ?>" <?php selected($value, $option); ?>><?php echo esc_html(RemoteWorkCalculator::label($option, $flag)); ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                <?php elseif ($value !== RemoteWorkCalculator::NONE) : ?>
+                                    <span class="ag-remote-text is-<?php echo esc_attr($value); ?>"><?php echo esc_html(RemoteWorkCalculator::label($value, $flag)); ?></span>
+                                <?php endif; ?>
+                            </td>
+                        <?php endforeach; ?>
+                    </tr>
         <?php
     }
 

@@ -59,6 +59,7 @@ final class AdminAttendanceGridPage
         wp_enqueue_style('ims-portal-tokens', IMS_PORTAL_URL . 'assets/css/ims-tokens.css', [], IMS_PORTAL_VERSION);
         wp_enqueue_style('ims-admin', IMS_PORTAL_URL . 'assets/css/admin.css', ['ims-portal-tokens'], IMS_PORTAL_VERSION);
         wp_enqueue_style('ims-attendance-grid', IMS_PORTAL_URL . 'assets/css/attendance-grid.css', ['ims-portal-tokens'], IMS_PORTAL_VERSION);
+        wp_enqueue_style('ims-attendance-remote', IMS_PORTAL_URL . 'assets/css/attendance-remote.css', ['ims-attendance-grid'], IMS_PORTAL_VERSION);
         wp_enqueue_style('ims-attendance-statement', IMS_PORTAL_URL . 'assets/css/attendance-statement.css', ['ims-attendance-grid'], IMS_PORTAL_VERSION);
         wp_enqueue_style('ims-admin-attendance-grid', IMS_PORTAL_URL . 'assets/css/admin-attendance-grid.css', ['ims-attendance-grid'], IMS_PORTAL_VERSION);
     }
