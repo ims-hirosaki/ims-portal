@@ -169,6 +169,17 @@ final class Schema
   KEY idx_summary (monthly_summary_id)
 ) {$charset};";
 
+        // 在宅ワーク手当の日額（全社共通。§2.5・§5.6。5ac-3）。変更のたびに1行追記し、更新・削除はしない（変更履歴を兼ねる）。
+        $ddls[] = "CREATE TABLE {$p}ims_remote_allowance_rates (
+  id int(11) NOT NULL AUTO_INCREMENT,
+  full_amount int(11) NOT NULL,
+  half_amount int(11) NOT NULL,
+  apply_from char(7) NOT NULL,
+  changed_by bigint(20) unsigned NOT NULL,
+  changed_at datetime NOT NULL,
+  PRIMARY KEY  (id)
+) {$charset};";
+
         return $ddls;
     }
 
@@ -198,6 +209,13 @@ final class Schema
     {
         global $wpdb;
         return $wpdb->prefix . 'monthly_confirmation_cancellations';
+    }
+
+    /** 在宅ワーク手当の日額テーブルの物理名（5ac-3）。 */
+    public static function remote_allowance_rates_table(): string
+    {
+        global $wpdb;
+        return $wpdb->prefix . 'ims_remote_allowance_rates';
     }
 
     /** 月次締め・提出・承認テーブルの物理名。 */
