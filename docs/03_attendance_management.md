@@ -76,6 +76,7 @@
 | `business_code` | VARCHAR(20) | 事業コード（一意） |
 | `business_name` | VARCHAR(100) | 事業名（例：本社業務、氷河期事業） |
 | `color_code` | VARCHAR(7) | 表示カラー（HEX例：`#3B82F6`）。全画面の色分け表示に使用 |
+| `text_color` | VARCHAR(7) | 表示カラーの上に載せる文字の色（HEX）。NULL＝自動（追記・Phase 5ab-13。→ 4.1「事業カラー」） |
 | `client_name` | VARCHAR(100) | 委託元名（請求先。空欄可） |
 | `is_default_for_paid_leave` | TINYINT(1) | 有給日のデフォルト割り当て事業フラグ（1つのみ有効） |
 | `is_active` | TINYINT(1) | 有効フラグ（論理削除） |
@@ -414,6 +415,8 @@ draft → submitted → checked → confirmed
   - **有給日：** 時間帯の色塗りは行わず、セルに「有給」表示のみとする。所定労働時間（`scheduled_work_hours`）を量として `is_default_for_paid_leave = 1` の事業の集計に算入する（時刻では描画しない）。
 - **右端／右パネル：** 月次の事業別合計時間と事業カラーのサマリーをグリッド外の独立パネルとして表示する（sticky 固定）。
 - **事業カラー：** 各事業の表示色は事業マスタ（`wp_businesses.color_code`）に従う。黄色系など明度の高い背景色の事業は、セル内テキストを濃色にして可読性を確保する。
+  - （追記・ユーザー依頼。Phase 5ab-13）事業マスタの「文字の色」が「自動」（初期値）なら、白（`#FFFFFF`）と濃色（`#23221E`）のうち背景とのコントラスト比が高いほうを使う。「自分で選ぶ」ならその色（`text_color`）を使う。判定は `BusinessTextColor`（画面・印刷用勤務表・事業マスタの見本で共通）。
+  - 選んだ色のコントラスト比が3未満なら事業マスタの画面で「見づらい組み合わせです」と知らせる（保存は止めない）。
 #### セルへの編集操作
  
 - 未割り当て（白紙）のある日のセルをオレンジでハイライトし、「⚠️ 要入力」を表示する。
@@ -528,6 +531,7 @@ CREATE TABLE wp_businesses (
     business_code             VARCHAR(20)  NOT NULL UNIQUE,
     business_name             VARCHAR(100) NOT NULL,
     color_code                VARCHAR(7)   NOT NULL,          -- HEX例: #3B82F6
+    text_color                VARCHAR(7)   DEFAULT NULL,      -- 文字の色（HEX）。NULL = 自動
     client_name               VARCHAR(100) DEFAULT NULL,     -- 委託元名
     is_default_for_paid_leave TINYINT(1)   NOT NULL DEFAULT 0, -- 1件のみ許容
     is_active                 TINYINT(1)   NOT NULL DEFAULT 1,

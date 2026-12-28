@@ -261,6 +261,10 @@
   color: inherit;
   text-shadow: 0 0 2px rgba(0, 0, 0, .35);
 }
+/* 背景より暗い文字は、影を付けるとにじんで見えるため付けない（5ab-13）。 */
+.ag-cell-dark-text .ag-cell-label {
+  text-shadow: none;
+}
 
 .ag-col-flagged {
   filter: saturate(.4) brightness(1.05);

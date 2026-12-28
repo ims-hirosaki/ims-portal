@@ -69,7 +69,7 @@ final class BusinessRepository
     }
 
     /**
-     * 新規登録。$data: business_code / business_name / color_code / client_name / sort_order
+     * 新規登録。$data: business_code / business_name / color_code / text_color（空なら自動） / client_name / sort_order
      * @param array<string, mixed> $data
      * @return int|\WP_Error 挿入されたID、または検証エラー
      */
@@ -182,6 +182,7 @@ final class BusinessRepository
         $code   = trim((string) ($data['business_code'] ?? ''));
         $name   = trim((string) ($data['business_name'] ?? ''));
         $color  = trim((string) ($data['color_code'] ?? ''));
+        $text   = trim((string) ($data['text_color'] ?? ''));
         $client = trim((string) ($data['client_name'] ?? ''));
 
         if ($code === '') {
@@ -193,11 +194,15 @@ final class BusinessRepository
         if (!preg_match('/^#[0-9A-Fa-f]{6}$/', $color)) {
             return new \WP_Error('validation', '表示カラーは #RRGGBB 形式で指定してください。');
         }
+        if ($text !== '' && !BusinessTextColor::is_hex($text)) {
+            return new \WP_Error('validation', '文字の色は #RRGGBB 形式で指定してください。');
+        }
 
         return [
             'business_code' => $code,
             'business_name' => $name,
             'color_code'    => strtoupper($color),
+            'text_color'    => $text !== '' ? strtoupper($text) : null, // null＝背景に合わせて自動
             'client_name'   => $client !== '' ? $client : null,
             'sort_order'    => (int) ($data['sort_order'] ?? 0),
         ];

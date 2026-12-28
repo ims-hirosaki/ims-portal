@@ -47,6 +47,7 @@ final class Schema
   business_code varchar(20) NOT NULL,
   business_name varchar(100) NOT NULL,
   color_code varchar(7) NOT NULL,
+  text_color varchar(7) DEFAULT NULL,
   client_name varchar(100) DEFAULT NULL,
   is_default_for_paid_leave tinyint(1) NOT NULL DEFAULT 0,
   is_active tinyint(1) NOT NULL DEFAULT 1,
