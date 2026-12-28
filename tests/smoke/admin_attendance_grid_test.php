@@ -26,7 +26,7 @@ namespace IMS\Module\Attendance {
       'actual_minutes'=>60,'overtime_legal_min'=>0,'overtime_illegal_min'=>0,'late_night_minutes'=>0,'rounded_actual_minutes'=>60,
       'allocations'=>[['business_id'=>5,'start_minutes'=>540,'end_minutes'=>600]],'needs_allocation'=>false];
     return ['year_month'=>$ym,'period'=>['start'=>'2026-09-01','end'=>'2026-09-30','deadline'=>'2026-09-30'],
-      'businesses'=>[['id'=>5,'name'=>'本社業務','color'=>'#1E3A5F']],'days'=>['2026-09-07'=>$day],'business_totals'=>[5=>60]]; } }
+      'businesses'=>[['id'=>5,'name'=>'本社業務','color'=>'#1E3A5F','text_color'=>'#FFFFFF']],'days'=>['2026-09-07'=>$day],'business_totals'=>[5=>60]]; } }
   final class SalaryCycleSettings { public static function year_month_for_date(string $d): string { return '2026-09'; } }
 }
 namespace {
@@ -46,7 +46,7 @@ function wp_nonce_url($u,$n){ return $u.'&_wpnonce=x'; } function wp_nonce_field
 function sanitize_key($s){ return strtolower(preg_replace('/[^a-z0-9_\-]/i','',(string)$s)); }
 function get_userdata($i){ return new WP_User($i,'佐藤'); }
 function wp_die($m){ throw new Exception('die:'.$m); }
-foreach (['AttendanceFlagCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','MonthlySummaryService','ConfirmationCancelCalculator','AttendanceGridPage','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView','AttendancePrintPage','AdminAttendanceGridPage','AdminMonthlySubmissionsPage'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
+foreach (['BusinessTextColor','AttendanceFlagCalculator','WeeklyOvertimeCalculator','MonthlySummaryCalculator','MonthlySummaryService','ConfirmationCancelCalculator','AttendanceGridPage','AttendancePrintCalculator','MonthlyStatementCalculator','MonthlyStatementView','AttendancePrintPage','AdminAttendanceGridPage','AdminMonthlySubmissionsPage'] as $c) require IMS_SMOKE_ROOT."/src/Module/Attendance/$c.php";
 use IMS\Module\Attendance as A; use IMS\Support\Capabilities as C; use IMS\Support\UserRepository as U; use IMS\Module\User\EmployeeRepository as E;
 $f=0; function t($n,$a,$e){global $f; if($a===$e){echo "OK  $n\n";}else{$f++;echo "NG  $n: ".var_export($a,true)." != ".var_export($e,true)."\n";}}
 function page($get){ $_GET=$get; ob_start(); A\AdminAttendanceGridPage::render(); return ob_get_clean(); }

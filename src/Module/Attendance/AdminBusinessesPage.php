@@ -28,12 +28,15 @@ final class AdminBusinessesPage
     private const CAP         = 'ims_manage_masters';
     private const NONCE_SAVE  = 'ims_save_business';
     private const NONCE_STATE = 'ims_business_state';
+    private const NONCE_PREVIEW = 'ims_business_color_preview';
+    private const HARD_TO_READ  = '表示カラーと文字の色が近く、見づらい組み合わせです。';
 
     public static function init(): void
     {
         add_action('admin_menu', [self::class, 'register_menu']);
         add_action('admin_post_ims_save_business', [self::class, 'handle_save']);
         add_action('admin_post_ims_business_state', [self::class, 'handle_state']);
+        add_action('wp_ajax_ims_business_color_preview', [self::class, 'handle_color_preview']);
         add_action('admin_enqueue_scripts', [self::class, 'enqueue']);
     }
 
@@ -55,9 +58,11 @@ final class AdminBusinessesPage
             return;
         }
         // 一覧・フォームは Module\User\AdminMastersPage と同じ共有クラス（ims-master-section等）を
-        // そのまま流用するため、本画面専用のCSSファイルは追加しない。
+        // そのまま流用する。本画面専用のCSS・JSは文字の色の見本（5ab-13）の分だけ。
         wp_enqueue_style('ims-portal-tokens', IMS_PORTAL_URL . 'assets/css/ims-tokens.css', [], IMS_PORTAL_VERSION);
         wp_enqueue_style('ims-admin', IMS_PORTAL_URL . 'assets/css/admin.css', ['ims-portal-tokens'], IMS_PORTAL_VERSION);
+        wp_enqueue_style('ims-businesses', IMS_PORTAL_URL . 'assets/css/businesses.css', ['ims-admin'], IMS_PORTAL_VERSION);
+        wp_enqueue_script('ims-businesses', IMS_PORTAL_URL . 'assets/js/businesses.js', [], IMS_PORTAL_VERSION, true);
     }
 
     // ── フォーム処理（admin-post.php） ─────────────────────────
@@ -72,6 +77,10 @@ final class AdminBusinessesPage
             'business_code' => sanitize_text_field(wp_unslash($_POST['business_code'] ?? '')),
             'business_name' => sanitize_text_field(wp_unslash($_POST['business_name'] ?? '')),
             'color_code'    => sanitize_text_field(wp_unslash($_POST['color_code'] ?? '')),
+            // 「自動」のときは空で渡す（色の欄は常に値を持つため、選択を見て決める）
+            'text_color'    => sanitize_key($_POST['text_color_mode'] ?? '') === 'custom'
+                ? sanitize_text_field(wp_unslash($_POST['text_color'] ?? ''))
+                : '',
             'client_name'   => sanitize_text_field(wp_unslash($_POST['client_name'] ?? '')),
             'sort_order'    => (int) ($_POST['sort_order'] ?? 0),
         ];
@@ -98,6 +107,27 @@ final class AdminBusinessesPage
         }
 
         self::redirect('success', $id > 0 ? 'updated' : 'created');
+    }
+
+    /**
+     * 入力中の色の見本（5ab-13）。文字の色の決め方を画面側（JS）に二重に書かないため、ここで計算して返す。
+     * 読み取りだけで、何も保存しない。
+     */
+    public static function handle_color_preview(): void
+    {
+        if (!current_user_can(self::CAP) || !check_ajax_referer(self::NONCE_PREVIEW, false, false)) {
+            wp_send_json_error(null, 403);
+        }
+        $background = sanitize_text_field(wp_unslash($_POST['color_code'] ?? ''));
+        $text       = sanitize_text_field(wp_unslash($_POST['text_color'] ?? ''));
+        if (!BusinessTextColor::is_hex($background)) {
+            wp_send_json_error(null, 400);
+        }
+        $resolved = BusinessTextColor::resolve($background, $text);
+        wp_send_json_success([
+            'text_color'   => $resolved,
+            'hard_to_read' => BusinessTextColor::is_hard_to_read($background, $resolved),
+        ]);
     }
 
     public static function handle_state(): void
@@ -192,8 +222,9 @@ final class AdminBusinessesPage
                                         <td><?php echo esc_html($row['business_code']); ?></td>
                                         <td><?php echo esc_html($row['business_name']); ?></td>
                                         <td>
-                                            <span class="ims-chip" style="background:<?php echo esc_attr($row['color_code']); ?>;color:#fff;">&nbsp;&nbsp;&nbsp;</span>
+                                            <span class="ims-chip" style="background:<?php echo esc_attr($row['color_code']); ?>;color:<?php echo esc_attr(BusinessTextColor::resolve((string) $row['color_code'], $row['text_color'] ?? null)); ?>;">文字</span>
                                             <?php echo esc_html($row['color_code']); ?>
+                                            <br><span class="ims-sub">文字：<?php echo esc_html($row['text_color'] ?? '自動'); ?></span>
                                         </td>
                                         <td><?php echo esc_html($row['client_name'] ?? '—'); ?></td>
                                         <td>
@@ -246,6 +277,8 @@ final class AdminBusinessesPage
                                        value="<?php echo esc_attr($edit_row['color_code'] ?? '#1E3A5F'); ?>">
                             </p>
 
+                            <?php self::render_text_color_field($edit_row); ?>
+
                             <p>
                                 <label class="ims-label">委託元名</label>
                                 <input type="text" name="client_name" class="regular-text"
@@ -280,6 +313,34 @@ final class AdminBusinessesPage
                 </div>
             </div>
         </div>
+        <?php
+    }
+
+    /**
+     * 文字の色（5ab-13）。自動（背景に合わせて白か濃色）か、自分で選ぶ。
+     *
+     * @param array<string, mixed>|null $edit_row
+     */
+    private static function render_text_color_field(?array $edit_row): void
+    {
+        $background = (string) ($edit_row['color_code'] ?? '#1E3A5F');
+        $saved      = $edit_row['text_color'] ?? null;
+        $resolved   = BusinessTextColor::resolve($background, $saved);
+        $name       = (string) ($edit_row['business_name'] ?? '');
+        ?>
+        <fieldset class="ims-biz-text" data-ims-biz-text
+                  data-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>"
+                  data-nonce="<?php echo esc_attr(wp_create_nonce(self::NONCE_PREVIEW)); ?>">
+            <legend class="ims-label">文字の色</legend>
+            <label><input type="radio" name="text_color_mode" value="auto" <?php checked($saved === null); ?>> 自動（表示カラーに合わせて、白か黒の見やすいほうにする）</label>
+            <label><input type="radio" name="text_color_mode" value="custom" <?php checked($saved !== null); ?>> 自分で選ぶ</label>
+            <input type="color" name="text_color" aria-label="文字の色" value="<?php echo esc_attr($resolved); ?>">
+            <div class="ims-biz-preview">見え方：
+                <span data-ims-biz-sample style="background:<?php echo esc_attr($background); ?>;color:<?php echo esc_attr($resolved); ?>;"><?php echo esc_html($name !== '' ? $name : '事業名'); ?></span>
+            </div>
+            <p class="ims-biz-warn" data-ims-biz-warn data-message="<?php echo esc_attr(self::HARD_TO_READ); ?>" role="status"><?php echo BusinessTextColor::is_hard_to_read($background, $resolved) ? esc_html(self::HARD_TO_READ) : ''; ?></p>
+            <span class="ims-sub">月次勤務表のマス目に出る事業名の色です。</span>
+        </fieldset>
         <?php
     }
 

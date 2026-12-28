@@ -61,6 +61,7 @@ final class AttendanceGridService
                 'id'    => (int) $row['business_id'],
                 'name'  => (string) $row['business_name'],
                 'color' => (string) $row['color_code'],
+                'text_color' => BusinessTextColor::resolve((string) $row['color_code'], $row['text_color'] ?? null),
             ];
         }
 

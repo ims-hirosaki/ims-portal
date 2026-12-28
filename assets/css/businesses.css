@@ -1,0 +1,26 @@
+/* 事業マスタ画面（5ab-13）：文字の色の選択と見本 */
+.ims-admin .ims-biz-text {
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.ims-admin .ims-biz-text label {
+  display: block;
+  margin-bottom: 6px;
+}
+.ims-admin .ims-biz-text.is-auto input[type="color"] { display: none; }
+.ims-admin .ims-biz-preview { margin-top: 8px; }
+.ims-admin .ims-biz-preview span {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.ims-admin .ims-biz-warn {
+  margin: 6px 0;
+  font-size: 12px;
+  color: var(--vermillion);
+}
+.ims-admin .ims-biz-warn:empty { display: none; }

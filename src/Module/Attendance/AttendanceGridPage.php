@@ -434,7 +434,7 @@ final class AttendanceGridPage
 
     /**
      * @param array<string, mixed> $day
-     * @param array<int, array{id:int, name:string, color:string}> $business_by_id
+     * @param array<int, array{id:int, name:string, color:string, text_color:string}> $business_by_id
      */
     private static function render_slot_cell(array $day, int $t, array $business_by_id): void
     {
@@ -460,7 +460,10 @@ final class AttendanceGridPage
                 $classes[] = 'ag-cell-business';
                 $business = $business_by_id[$alloc['business_id']] ?? null;
                 if ($business !== null) {
-                    $style = 'background:' . esc_attr($business['color']) . ';';
+                    $style = 'background:' . esc_attr($business['color']) . ';color:' . esc_attr($business['text_color']) . ';';
+                    if (BusinessTextColor::is_darker_than_background($business['color'], $business['text_color'])) {
+                        $classes[] = 'ag-cell-dark-text';
+                    }
                     if ($t === $alloc['start_minutes']) {
                         $label = $business['name'];
                     }
